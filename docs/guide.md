@@ -98,7 +98,7 @@ You can also choose **Move into current tab…** in a session menu, **Move pane�
 
 To give a desktop workspace more room, choose **Enter focus mode** at the right of the tab bar or in the command palette. The sidebar and secondary controls disappear. Tabs, input lock and pending work stay accessible. Choose **More layout actions** for splits, pane history and zoom, including when a narrow window leaves little room. Choose **Maximize pane** to enlarge just the focused pane. **Exit focus mode** restores the toolbar and your previous sidebar visibility. Reloading clears focus mode.
 
-The controls at the right end of the tab bar split or maximize the focused pane. Drag a divider to resize or double-click it for equal sizes. A number on the tab shows its pane count and a colored dot summarizes activity. See [a terminal, agent, diff and tree in one tab](assets/ade-host.png).
+The controls at the right end of the tab bar split or maximize the focused pane. Drag a divider to resize or double-click it for equal sizes. During a drag, terminals that can automatically resize show the proposed columns × rows. Release the divider to apply the size so a full-screen editor can keep its grid while you adjust the split. A number on the tab shows its pane count and a colored dot summarizes activity. See [a terminal, agent, diff and tree in one tab](assets/ade-host.png).
 
 Each terminal pane has a **…** menu for terminal details, fitting, reconnecting, file transfers and layout actions. The copy button appears when you select text.
 

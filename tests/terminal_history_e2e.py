@@ -56,6 +56,13 @@ async def exercise(pg, root):
         },
     )
     sid, keys = "term:" + row["id"], root / "keys"
+    icons = asyncio.Event()
+
+    async def late_icons(route):
+        await icons.wait()
+        await route.continue_()
+
+    await pg.route("**/nerd.woff2*", late_icons)
     await sign_in(pg, "en", direct_keys=True)
     await select_session(pg, sid, host="studio")
     await until(pg, 'active.owner === "self"')
@@ -68,10 +75,45 @@ async def exercise(pg, root):
         };
         active.focus();
     }""")
-    await until(pg, "inView('READY')")
+    # A late initial PTY resize clears the selection in Ghostty.
+    await until(
+        pg,
+        "inView('READY') && term.cols === term.proposeDimensions().cols "
+        "&& term.rows === term.proposeDimensions().rows",
+    )
     bar = pg.locator("article.focused .terminalFind")
     query, status = bar.locator("input"), bar.locator("output")
     press = pg.keyboard.press
+    # The selection must reach Find before Ghostty handles the toolbar click.
+    await pg.evaluate("term.select(0, 0, 5)")
+    icons.set()
+    await until(pg, "iconsReady")
+    assert await pg.evaluate("term.getSelection()") == "READY"
+    await part(pg, "historyOpen").click()
+    await expect(query).to_have_value("READY")
+    await expect(status).to_have_text("1 / 1")
+
+    await press("Escape")
+    await until(pg, """term.options.fontFamily.includes('Portico Icons')""")
+    await part(pg, "historyOpen").click()
+
+    # Keep the native field and caret, even while there is no renderer.
+    await query.fill("READ")
+    await pg.evaluate("window.oldStream = socket; oldStream.close()")
+    await expect(status).to_have_text("Reconnecting…")
+    await expect(query).to_be_focused()
+    await press("Enter")
+    await pg.locator(".recoveryRetry").click()
+    await until(pg, "socket !== oldStream && active.reusable()")
+    await expect(query).to_be_focused()
+    await expect(query).to_have_value("READ")
+    await expect(status).to_have_text("Enter to search again")
+    await press("Y")
+    await expect(query).to_have_value("READY")
+    await press("Enter")
+    await expect(status).to_have_text("1 / 1")
+    await press("Escape")
+    await expect(pg.locator(".terminalInput")).to_be_focused()
     # No split exists. A bound but unavailable action must not leak to the PTY.
     await press("Alt+z")
     await press("s")
@@ -139,15 +181,25 @@ async def exercise(pg, root):
     await expect(status).to_have_text("Jump to prompt")
     assert keys.read_bytes() == b"spm"
 
-    # Enter a TUI while the find field owns focus. Native controls and
-    # cursor keys must still reach the process after the screen switch.
+    # Enter a TUI while typing a query. Only an explicit dismissal should
+    # redirect keys to the terminal.
+    await query.fill("AL")
     await pg.evaluate("term.input('a')")
+    await until(pg, "term.buffer.active.type==='alternate'")
+    await expect(status).to_have_text("Enter to search again")
+    await expect(query).to_be_focused()
+    await press("T")
+    await expect(query).to_have_value("ALT")
+    await expect(status).to_have_text("1 / 1")
+    await press("Escape")
     await expect(bar).to_be_hidden()
     await expect(pg.locator(".terminalInput")).to_be_focused()
     await press("Control+f")
     await press("Control+v")
     await press("ArrowUp")
+    await pg.evaluate("term.select(0, 0, 3)")
     await press("Control+Shift+f")
+    await expect(query).to_have_value("")
     await expect(bar.get_by_role("button", name="Previous match")).to_be_disabled()
     await press("Escape")
     await press("q")

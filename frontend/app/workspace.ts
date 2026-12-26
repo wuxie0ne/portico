@@ -77,7 +77,19 @@ export function loadTerminalIcons() {
       if (!faces.length) return;
       iconsReady = true;
       for (const pane of [...panels, ...terminalCache]) {
-        if (pane.term) pane.term.options.fontFamily = terminalFontFamily();
+        const term = pane.term;
+        if (!term) continue;
+        // Ghostty clears selections on a font change. Defer this optional
+        // face until the selection is gone. Remove when the late-font
+        // case in "check prompts" passes with immediate assignment.
+        if (!term.hasSelection()) term.options.fontFamily = terminalFontFamily();
+        else {
+          const pending = term.onRender(() => {
+            if (term.hasSelection()) return;
+            pending.dispose();
+            term.options.fontFamily = terminalFontFamily();
+          });
+        }
       }
     })
     .catch(() => {});
@@ -89,10 +101,6 @@ export function appearance() {
     scrollback: [5000, 10000, 50000].includes(prefs.scrollback)
       ? prefs.scrollback
       : 5000,
-    smoothScrollDuration:
-      small.matches || matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? 0
-        : 75,
     fontFamily: terminalFontFamily(),
     fontSize: small.matches ? Math.min(14, prefs.fontSize) : prefs.fontSize,
     theme: night
@@ -259,22 +267,46 @@ export function splitGroup(direction, first, second, ratio = 1) {
   group.append(first);
   const bar = element("div", "", group);
   bar.className = "divider";
+  let frame = 0, pointer: number | undefined, position: number;
   bar.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0 || pointer !== undefined) return;
     e.preventDefault();
+    pointer = e.pointerId;
     bar.setPointerCapture(e.pointerId);
   };
-  bar.onpointermove = (e) => {
-    if (!bar.hasPointerCapture(e.pointerId)) return;
+  function applyPosition() {
+    frame = 0;
+    if (!group.isConnected) return;
     const r = group.getBoundingClientRect();
+    if (!r.width || !r.height) return;
     const fraction =
       direction === "horizontal"
-        ? (e.clientX - r.left) / r.width
-        : (e.clientY - r.top) / r.height;
+        ? (position - r.left) / r.width
+        : (position - r.top) / r.height;
     const part = Math.min(1.65, Math.max(0.35, 2 * fraction));
     (group.firstElementChild as HTMLElement).style.flexGrow = String(part);
     (group.lastElementChild as HTMLElement).style.flexGrow = String(2 - part);
+  }
+  bar.onpointermove = (e) => {
+    if (e.pointerId !== pointer || !bar.hasPointerCapture(e.pointerId)) return;
+    group.classList.add("resizing");
+    position = direction === "horizontal" ? e.clientX : e.clientY;
+    if (!frame) frame = requestAnimationFrame(applyPosition);
   };
-  bar.onlostpointercapture = saveLayout;
+  // Browsers release capture on both pointerup and pointercancel. Commit
+  // the last move even if it arrived just before the next animation frame.
+  bar.onlostpointercapture = (e) => {
+    if (e.pointerId !== pointer) return;
+    pointer = undefined;
+    if (!group.classList.contains("resizing")) return;
+    if (frame) {
+      cancelAnimationFrame(frame);
+      applyPosition();
+    }
+    group.classList.remove("resizing");
+    for (const p of panels) if (group.contains(p.root)) p.queueFit();
+    saveLayout();
+  };
   bar.ondblclick = () => {
     (group.firstElementChild as HTMLElement).style.flexGrow =
       (group.lastElementChild as HTMLElement).style.flexGrow = "1";

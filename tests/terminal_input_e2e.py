@@ -49,6 +49,37 @@ async def cursor_focus(page):
     assert await page.evaluate("keys.splice(0)") == ["\x1b[I", "\x1b[O", "\x1b[I"]
 
 
+async def cursor_motion(page):
+    # Count animation starts, independent of the headless browser's frame rate.
+    await page.evaluate(r"""async () => {
+      const trail = term.grid.querySelector(".cursorTrail");
+      const animate = trail.animate.bind(trail);
+      window.moves = 0;
+      trail.animate = (...args) => { moves++; return animate(...args); };
+      await new Promise(done => term.write("\x1b[2 q\x1b[H", done));
+    }""")
+    for mode, reduced, expected in [
+        ("", False, 2),
+        ("\x1b[?1049h", False, 0),  # alternate screen
+        ("\x1b[?1049l\x1b[?1000h", False, 0),  # normal screen, mouse tracking
+        ("\x1b[?1000l\x1b[?1h", False, 0),  # application cursor keys
+        ("\x1b[?1l\x1b[?1004h", False, 0),  # focus reporting
+        ("\x1b[?1004l", True, 0),
+    ]:
+        if reduced:
+            await page.emulate_media(reduced_motion="reduce")
+        if mode:
+            await page.evaluate("s => new Promise(done => term.write(s, done))", mode)
+            if mode.endswith("?1004h"):
+                assert await page.evaluate("keys.splice(0)") == ["\x1b[I"]
+        for key, echo in [("a", "a"), ("Enter", "\r\n")]:
+            await page.keyboard.press(key)
+            await page.evaluate("s => new Promise(done => term.write(s, done))", echo)
+        assert await page.evaluate("keys.splice(0)") == ["a", "\r"]
+        assert await page.evaluate("moves") == expected
+        await page.evaluate("moves = 0")
+
+
 async def run():
     with tempfile.TemporaryDirectory() as directory:
         await exercise(Path(directory))
@@ -319,6 +350,7 @@ async def exercise(root):
             await check()
             assert await page.evaluate("copies.at(-1)") == "select"
         await page.evaluate("term.clearSelection()")
+        await cursor_motion(page)
         await page.evaluate("term.options.disableStdin = true")
         await press("Control+v")
         await press("Shift+Enter")

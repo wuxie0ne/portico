@@ -1,6 +1,7 @@
 """Independent ADE path with Ghostty, real PTYs, desktop and phone clients."""
 
 import asyncio
+import json
 import shutil
 
 from playwright.async_api import async_playwright, expect
@@ -69,7 +70,7 @@ async def phone_reply(browser, pg, sid, root):
         assert not errors, errors
 
 
-async def split_focus(pg, left, right):
+async def split_focus(pg, left, right, fits):
     async def cursors(enabled):
         await until(
             pg,
@@ -88,11 +89,24 @@ async def split_focus(pg, left, right):
     await other.locator(".paneTitle .paneHost").click()
     await ready(pg, left, False)
     await cursors(True)
+    fitted = """[...panels].every(p => p.owner === 'self' &&
+        p.term.cols === p.term.proposeDimensions().cols)"""
+    await until(pg, fitted)
+    fits.clear()
     grip = await pg.locator(".divider").bounding_box()
     await pg.mouse.move(grip["x"] + 2, grip["y"] + 20)
     await pg.mouse.down()
-    await pg.mouse.move(grip["x"] + 24, grip["y"] + 20)
+    await pg.mouse.move(grip["x"] + 48, grip["y"] + 20)
+    previews = pg.locator("article[data-fit-preview]")
+    await expect(previews).to_have_count(2)
+    # Pausing longer than the auto-fit debounce must leave both PTYs alone.
+    await pg.wait_for_timeout(200)
+    assert not fits
+    await pg.mouse.move(grip["x"] + 80, grip["y"] + 20)
     await pg.mouse.up()
+    await expect(previews).to_have_count(0)
+    await until(pg, fitted)
+    assert len(fits) == 2 and len(set(fits)) == 2
     await cursors(True)
     await pg.keyboard.type("printf 'FOCUS-%s\\n' LEFT")
     await pg.keyboard.press("Enter")
@@ -121,6 +135,17 @@ async def split_focus(pg, left, right):
 
 
 async def desktop(browser, pg, root):
+    fits = []
+
+    def watch(ws):
+        def sent(data):
+            if isinstance(data, str) and json.loads(data)["type"] == "fit":
+                fits.append(ws)
+
+        if "/terminal?" in ws.url:
+            ws.on("framesent", sent)
+
+    pg.on("websocket", watch)
     await pg.add_init_script(r"""
     window.visible=()=>{
       const a=term.buffer.active;
@@ -180,7 +205,7 @@ async def desktop(browser, pg, root):
     await command(pg, "printf 'RIGHT-%s\\n' PANE")
     await until(pg, "visible().includes('RIGHT-PANE')")
     assert not await pg.evaluate("visible().includes('LEFT-PANE')")
-    await split_focus(pg, sid, other)
+    await split_focus(pg, sid, other, fits)
     second = session_button(pg, other, "studio")
     await second.locator("..").locator(".more").click()
     await pg.get_by_role("menuitem", name="Move up", exact=True).click()

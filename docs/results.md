@@ -6,10 +6,24 @@ These comparisons document decisions on particular builds. Rerun the same worklo
 
 | Question | Compare |
 | --- | --- |
+| Why does text repaint after I stop scrolling? | [Scrollback redraws](#scrollback-redraws) |
 | Can I type while output or uploads compete for the link? | [Limited links](#limited-network-links) and [uplink pressure](#terminal-uplink-pressure-and-diagnostics--2026-12-26) |
 | What delays the first usable screen? | [Startup](#application-module-startup--2026-12-26) and [first edit](#cold-text-editor--2026-12-26) |
 | What survives a switch or reconnect? | [Input switching](#local-input-switching--2026-12-26) and [copy after reconnect](#copy-after-reconnect) |
 | Why did the runtime and renderer change? | [Gateway migration](#gateway-migration--2026-12-26) and [terminal engine comparison](#terminal-engine-comparison) |
+
+## Scrollback redraws
+
+On 2026-12-27 we compared `466d82b` with the same adapter using an immediate scrollbar and a single hide after 1.5 seconds. In headless Chromium at 1440 × 900, display the [rendering workload](../tests/rendering_e2e.py) in a 125 × 44 terminal. Let 10,000 colored mixed Chinese and English lines settle for two seconds. Dispatch one pixel-mode wheel event with `deltaY = -100` to the canvas and observe for 1.9 seconds. Count renderer calls that draw text and time the synchronous renderer work in those calls.
+
+| Two trials per build | Before | After |
+| --- | ---: | ---: |
+| Rows moved per event | 5 | 5 |
+| Paints containing text per trial | 20 | 2 |
+| Calls to the text canvas's `fillText` per trial | 108,140 | 10,814 |
+| Cumulative renderer time | 331–347 ms | 37–49 ms |
+
+The change removes repeated work while the scrollbar appears and disappears. Twenty subsequent 3 px events still moved the viewport by three whole rows with an 18 px cell height. These measurements exclude compositor and display latency. They do not predict trackpad smoothness or continuous scrolling frame rates. The automated `mise run check rendering` scenario checks full-grid paint counts on a fixed 123 × 32 grid.
 
 ## Limited network links
 
@@ -224,6 +238,10 @@ On 2026-12-23 a disposable terminal wrote `✅C`, moved to column three with `CS
 | OSC 2 title event from Uint8Array output | Yes | Yes | No |
 
 ### Split focus and Chinese input
+
+On 2026-12-27, isolated Chromium sessions ran Pi 1.11.0 and Codex CLI 0.180.0 with fresh home directories and no model account. In each prompt, type a short string, move left, insert a character, scroll up and down, then press Backspace. All three configurations kept focus, displayed the expected edits and started zero cursor trails. Pi and Codex used alternate screens with mouse tracking. Codex with `--no-alt-screen` used the normal screen without mouse tracking. No prompt was submitted. This covers the tested modes and versions only.
+
+The [split test](../tests/ade_host_e2e.py) observed zero automatic size requests during a 200 ms pause with the divider held, then one per terminal on release. The [input probe](../tests/terminal_input_e2e.py) observed trails for a character and Return in a plain block-cursor terminal. The same input produced no trails in alternate-screen, mouse-tracking, application cursor, focus-reporting and reduced-motion cases.
 
 With two idle shells in a 1400 × 860 Chromium window, both Ghostty renderers originally scheduled blinks. Counting renderer calls that produced a paint over 2.4 seconds gave four per pane. The same probe with [focus handling](internals/terminal.md#ghostty-rendering-and-input) enabled gave four on the focused side and zero on the other. Opening search or dispatching a window blur produced zero paints on either side during the next sample. This measures idle cursor work only. A raw PTY requesting focus reports received one notification per transition and only the keystrokes addressed to it.
 

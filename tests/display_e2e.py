@@ -258,6 +258,8 @@ async def exercise(pg):
     await pg.mouse.move(720, 320)
     await pg.mouse.wheel(0, -540)
     await until(pg, "term.buffer.active.viewportY < term.buffer.active.baseY")
+    bottom = part(pg, "historyBottom")
+    await expect(bottom).to_have_accessible_name("Jump to latest output")
     await press("Control+Shift+f")
     query = pg.locator(".terminalFind input")
     await query.fill("log-01000")
@@ -278,7 +280,11 @@ async def exercise(pg):
         "term.buffer.normal.getLine(term.buffer.normal.baseY+term.rows-1)?.translateToString(true).includes('CONTINUE')",
     )
     assert await pg.evaluate(first) == before and before.startswith("log-"), before
-    await pg.click("#historyBottom")
+    await expect(bottom).to_have_accessible_name(
+        "New data received. Jump to latest output"
+    )
+    await bottom.click()
+    await expect(bottom).to_have_attribute("title", "Jump to latest output")
     await until(pg, "term.buffer.active.viewportY===term.buffer.active.baseY")
     print("Wheel, search, jump to bottom and scroll position under output OK")
     await press("Control+Shift+f")
@@ -286,6 +292,8 @@ async def exercise(pg):
     # The running program can switch screens while the search bar has focus.
     await pg.evaluate(r'term.input("\r")')
     await until(pg, "term.buffer.active.type==='alternate'")
+    await expect(query).to_be_focused()
+    await press("Escape")
     await expect(query).to_be_hidden()
     await expect(pg.locator(".terminalInput")).to_be_focused()
     for style in ["split", "color"]:

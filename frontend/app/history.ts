@@ -27,17 +27,170 @@ export function promptSearch() {
   return () => valid() ? rows : [];
 }
 
-// All navigation stays in the browser buffer. Never synthesize PTY keys.
-export function terminalHistory(term, root) {
+// Find belongs to the pane. Keep the native input and its focus across a
+// reconnect, but never carry a search addon or result into another buffer.
+export function terminalSearch(root) {
   const openButton = root.querySelector('[data-part="historyOpen"]');
-  const bottom = root.querySelector('[data-part="historyBottom"]');
   const locked = root.querySelector(".lockedSearch");
   const bar = root.querySelector(".terminalFind");
   const input = bar.querySelector("input");
   const status = bar.querySelector("output");
-  const viewport = root.querySelector('[data-part="viewport"]');
   const [prev, next, exit] = bar.querySelectorAll("button");
-  let addon, timer, frame, prompts;
+  let term, addon, timer, prompts;
+  function result(text = "") {
+    delete status.dataset.msg;
+    status.value = text;
+  }
+  function controls() {
+    prompts = !!term && !input.value && term.canJumpToPrompt;
+    for (const [button, label] of [
+      [prev, prompts ? "上一个提示符" : "上一个匹配"],
+      [next, prompts ? "下一个提示符" : "下一个匹配"],
+    ]) {
+      button.disabled = !term || (!input.value && !prompts);
+      button.dataset.msgTitle = label;
+      button.title = tr(label);
+      button.setAttribute("aria-label", button.title);
+    }
+    if (!term) setMessage(status, "等待重连");
+    else if (prompts) setMessage(status, "跳至提示符");
+    else result();
+  }
+  function find(backward = false, incremental = false) {
+    clearTimeout(timer);
+    if (!term) return;
+    if (!input.value) {
+      if (term.canJumpToPrompt) term.scrollPrompts(backward ? -1 : 1);
+      return;
+    }
+    result();
+    const found = backward
+      ? addon.findPrevious(input.value)
+      : addon.findNext(input.value, { incremental });
+    if (!found) setMessage(status, "没有匹配项");
+  }
+  function prepare() {
+    addon ??= term.createSearch((index, count) => result(index + " / " + count));
+    controls();
+  }
+  function resume() {
+    if (bar.hidden) return;
+    prepare();
+    if (input.value) setMessage(status, "按 Enter 重新查找");
+  }
+  function open(event?: Event) {
+    if (!term) return;
+    // Ghostty clears selection on document clicks outside its canvas.
+    event?.stopPropagation();
+    if (bar.hidden) {
+      const selection = term.getSelectionPosition();
+      if (selection && selection.start.y === selection.end.y &&
+          term.buffer.active.type === "normal" && term.modes.mouseTrackingMode === "none") {
+        const text = term.getSelection();
+        if (text.trim() && text.length <= input.maxLength && !/[\r\n]/.test(text))
+          input.value = text;
+      }
+      prepare();
+      if (input.value) find();
+    }
+    bar.hidden = false;
+    input.focus();
+    input.select();
+  }
+  function close() {
+    clearTimeout(timer);
+    if (bar.hidden) return;
+    bar.hidden = true;
+    input.value = "";
+    result();
+    term?.clearSelection();
+    addon?.clear();
+  }
+  function dismiss() {
+    close();
+    if (term && !small.matches && !term.options.disableStdin) term.focus();
+  }
+  locked.onclick = openButton.onclick = open;
+  input.oncompositionend = input.oninput = (event) => {
+    clearTimeout(timer);
+    controls();
+    if (!term || event.isComposing) return;
+    if (!input.value) {
+      addon.clear();
+      term.clearSelection();
+      return;
+    }
+    timer = setTimeout(() => find(false, true), 120);
+  };
+  bar.onkeydown = (e) => {
+    if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.altKey || e.metaKey)
+      return;
+    // Reserve arrows only in the find field. Programs keep their native
+    // keyboard bindings, including in full-screen and mouse-aware TUIs.
+    const arrow = !e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown");
+    if (
+      e.key !== "Escape" &&
+      e.key !== "F3" &&
+      (e.target !== input || (!arrow && e.key !== "Enter"))
+    )
+      return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === "Escape") dismiss();
+    else find(arrow ? e.key === "ArrowUp" : e.shiftKey);
+  };
+  // Keep a click on search controls from clearing the new selection.
+  bar.onclick = (event) => event.stopPropagation();
+  prev.onmousedown = next.onmousedown = (e) => {
+    if (document.activeElement === input) e.preventDefault();
+  };
+  prev.onclick = () => find(true);
+  next.onclick = () => find();
+  exit.onclick = dismiss;
+  return {
+    open,
+    close,
+    restoreFocus() {
+      if (bar.hidden) return false;
+      // A retry can remove the focused button. Never let automatic focus
+      // fall through to the terminal while the search field is still open.
+      if (document.activeElement === document.body)
+        input.focus({ preventScroll: true });
+      return true;
+    },
+    attach(terminal) {
+      term = terminal;
+      openButton.hidden = false;
+      resume();
+    },
+    detach(keepSearch) {
+      clearTimeout(timer);
+      if (!keepSearch) close();
+      openButton.hidden = true;
+      term = addon = null;
+      if (!bar.hidden) controls();
+    },
+    refreshPrompts() {
+      if (!bar.hidden && !input.value && prompts !== term.canJumpToPrompt)
+        controls();
+    },
+    screenChanged() {
+      // A remote TUI can change screens in the middle of local typing.
+      // Reset the matches without redirecting subsequent keys to the PTY.
+      if (!bar.contains(document.activeElement)) return close();
+      clearTimeout(timer);
+      addon?.clear();
+      resume();
+    },
+  };
+}
+
+export function terminalHistory(term, root, search) {
+  const bar = root.querySelector(".terminalFind");
+  const bottom = root.querySelector('[data-part="historyBottom"]');
+  const viewport = root.querySelector('[data-part="viewport"]');
+  let frame;
+  search.attach(term);
   // A phone can show only part of the grid owned by a desktop. Keep the
   // live line visible until the user pans up or enters scrollback.
   let panned = false,
@@ -84,105 +237,26 @@ export function terminalHistory(term, root) {
   const cursor = term.onCursorMove(() => {
     if (small.matches && term.buffer.active.type === "normal") revealCursor();
   });
-  function result(text = "") {
-    delete status.dataset.msg;
-    status.value = text;
-  }
-  function controls() {
-    prompts = !input.value && term.canJumpToPrompt;
-    for (const [button, label] of [
-      [prev, prompts ? "上一个提示符" : "上一个匹配"],
-      [next, prompts ? "下一个提示符" : "下一个匹配"],
-    ]) {
-      button.disabled = !input.value && !prompts;
-      button.dataset.msgTitle = label;
-      button.title = tr(label);
-      button.setAttribute("aria-label", button.title);
-    }
-    if (prompts) setMessage(status, "跳至提示符");
-    else result();
-  }
-  function find(backward = false, incremental = false) {
-    clearTimeout(timer);
-    if (!input.value) {
-      if (term.canJumpToPrompt) term.scrollPrompts(backward ? -1 : 1);
-      return;
-    }
-    result();
-    const found = backward
-      ? addon.findPrevious(input.value)
-      : addon.findNext(input.value, { incremental });
-    if (!found) setMessage(status, "没有匹配项");
-  }
-  function open() {
-    addon ??= term.createSearch((index, count) => result(index + " / " + count));
-    if (bar.hidden) controls();
-    bar.hidden = false;
-    input.focus();
-    input.select();
-  }
-  function close() {
-    clearTimeout(timer);
-    if (bar.hidden) return;
-    bar.hidden = true;
-    input.value = "";
-    result();
-    term.clearSelection();
-    addon?.clear();
-  }
-  function dismiss() {
-    close();
-    if (!small.matches && !term.options.disableStdin) term.focus();
-  }
-  openButton.hidden = false;
-  locked.onclick = openButton.onclick = open;
-  input.oninput = () => {
-    clearTimeout(timer);
-    controls();
-    if (!input.value) {
-      addon.clear();
-      term.clearSelection();
-      return;
-    }
-    timer = setTimeout(() => find(false, true), 120);
-  };
-  bar.onkeydown = (e) => {
-    if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.altKey || e.metaKey)
-      return;
-    // Reserve arrows only in the find field. Programs keep their native
-    // keyboard bindings, including in full-screen and mouse-aware TUIs.
-    const arrow = !e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown");
-    if (
-      e.key !== "Escape" &&
-      e.key !== "F3" &&
-      (e.target !== input || (!arrow && e.key !== "Enter"))
-    )
-      return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.key === "Escape") dismiss();
-    else find(arrow ? e.key === "ArrowUp" : e.shiftKey);
-  };
-  // Keep a click on search controls from clearing the new selection.
-  bar.onclick = (event) => event.stopPropagation();
-  prev.onmousedown = next.onmousedown = (e) => {
-    if (document.activeElement === input) e.preventDefault();
-  };
-  prev.onclick = () => find(true);
-  next.onclick = () => find();
-  exit.onclick = dismiss;
   bottom.onclick = () => {
-    close();
+    search.close();
     panned = false;
     term.scrollToBottom();
     sync();
     if (small.matches) revealCursor();
     if (!small.matches && !term.options.disableStdin) term.focus();
   };
+  function mark(pending) {
+    if (bottom.classList.contains("pending") === pending) return;
+    bottom.classList.toggle("pending", pending);
+    bottom.dataset.msgTitle = pending ? "收到新数据，回到最新输出" : "回到最新输出";
+    bottom.title = tr(bottom.dataset.msgTitle);
+    bottom.setAttribute("aria-label", bottom.title);
+  }
   function sync() {
     const b = term.buffer.active;
     const hide = b.type !== "normal" || (!panned && b.viewportY === b.baseY);
     if (bottom.hidden !== hide) bottom.hidden = hide;
+    if (hide) mark(false);
   }
   const scroll = term.onScroll(() => {
     // A newly opened grid may have no scrollback yet. Anchor the first
@@ -207,14 +281,12 @@ export function terminalHistory(term, root) {
   const change = term.onRender(() => {
     const next = term.buffer.active.type;
     if (screen === next) {
-      if (!bar.hidden && !input.value && prompts !== term.canJumpToPrompt)
-        controls();
+      search.refreshPrompts();
       return;
     }
     screen = next;
     touch.stop();
-    if (bar.contains(document.activeElement)) dismiss();
-    else close();
+    search.screenChanged();
     clearPan();
   });
   const resize = term.onResize(() => {
@@ -222,10 +294,13 @@ export function terminalHistory(term, root) {
     if (small.matches) revealCursor();
   });
   return {
-    open,
+    open: search.open,
+    output() {
+      if (!bottom.hidden && term.buffer.active.type === "normal") mark(true);
+    },
     revealCursor,
     dispose() {
-      close();
+      mark(false);
       cancelAnimationFrame(frame);
       viewport.removeEventListener("scroll", onPan);
       small.removeEventListener("change", clearPan);
@@ -234,19 +309,8 @@ export function terminalHistory(term, root) {
       change.dispose();
       resize.dispose();
       touch.dispose();
-      bottom.hidden = openButton.hidden = true;
-      locked.onclick =
-        bar.onclick =
-        bar.onkeydown =
-        prev.onmousedown =
-        next.onmousedown =
-        prev.onclick =
-        next.onclick =
-        exit.onclick =
-        openButton.onclick =
-        bottom.onclick =
-        input.oninput =
-          null;
+      bottom.hidden = true;
+      bottom.onclick = null;
     },
   };
 }

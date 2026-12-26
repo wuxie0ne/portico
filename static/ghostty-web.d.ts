@@ -50,14 +50,28 @@ export class Terminal {
     disableStdin: boolean;
     fontSize: number;
     fontFamily: string;
-    theme: { background: string; foreground: string };
+    theme: { background: string; foreground: string; cursor?: string };
   };
   browserSurface: { observeFocus(grid: HTMLElement, onFocus: (focused: boolean) => void): void };
   inputHandler?: { lastCompositionData: string | null };
-  renderer: { getMetrics(): { width: number; height: number } };
+  renderer: {
+    getMetrics(): { width: number; height: number };
+    lastCursorShown: boolean;
+    lastCursorPosition: Cell;
+    lastCursorStyle: string;
+  };
+  scrollbar: {
+    shownAt: number | null;
+    activeAt: number;
+    isDragging: boolean;
+    getOpacity(now: number): number;
+    nextFrame(now: number): number;
+  };
   buffer: { active: { type: "normal" | "alternate"; baseY: number } };
   open(element: HTMLElement): void;
   onResize(handler: () => void): Subscription;
+  onScroll(handler: () => void): Subscription;
+  hasSelection(): boolean;
   onRender(handler: () => void): Subscription;
   onData(handler: (data: string) => void): Subscription;
   render(): void;

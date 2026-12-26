@@ -728,6 +728,11 @@ nav button {
   outline: none;
   user-select: none;
 }
+.ghostty .cursorTrail {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+}
 .ghostty .ime-preedit {
   position: absolute;
   pointer-events: none;
@@ -1700,6 +1705,22 @@ summary {
 .divider:active:after {
   background: var(--accent);
   opacity: 0.4;
+}
+.split.resizing article[data-fit-preview]::after {
+  content: attr(data-fit-preview);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--fg);
+  box-shadow: var(--shade);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 3;
 }
 .zoomed .divider {
   display: none;
@@ -3353,6 +3374,19 @@ mark.diffWord {
 }
 .terminalFind button:nth-of-type(2) svg {
   transform: rotate(180deg);
+}
+nav [data-part="historyBottom"].pending {
+  position: relative;
+}
+nav [data-part="historyBottom"].pending::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 nav [data-part="historyBottom"] {
   color: var(--accent);

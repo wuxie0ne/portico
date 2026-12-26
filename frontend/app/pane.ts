@@ -9,7 +9,7 @@ import { element, renderNotice } from "./dom.ts";
 import { loadTerminalEngine, mountTerminal, prepareTerminalWasm } from "./engines.ts";
 import { paneFeedback } from "./feedback.ts";
 import { followFiles } from "./files.ts";
-import { terminalHistory } from "./history.ts";
+import { terminalHistory, terminalSearch } from "./history.ts";
 import { setMessage, tr } from "./i18n.ts";
 import { terminalImages } from "./images.ts";
 import { bindTerminalLinks } from "./links.ts";
@@ -123,6 +123,12 @@ export function makePane(root) {
       return;
     const cols = Math.min(600, Math.max(10, dims.cols)),
       rows = Math.min(240, Math.max(3, dims.rows));
+    // A pause during a drag must not reflow a remote TUI. Only an explicit
+    // fit or takeover can change the PTY grid before the divider is released.
+    if (!force && root.closest(".split.resizing")) {
+      if (panel.owner !== "other") root.dataset.fitPreview = cols + " × " + rows;
+      return;
+    }
     const key = cols + "x" + rows;
     if (
       !force &&
@@ -136,6 +142,8 @@ export function makePane(root) {
   function queueFit() {
     if (small.matches) historyTools?.revealCursor();
     clearTimeout(fitTimer);
+    if (root.closest(".split.resizing")) return resize();
+    delete root.dataset.fitPreview;
     fitTimer = setTimeout(() => resize(), 100);
   }
   const observer = new ResizeObserver(queueFit);
@@ -172,11 +180,13 @@ export function makePane(root) {
       return !!socket && !attached;
     },
     open: connect,
+    queueFit,
     setSizeControl(action) {
       if (!term || socket?.readyState !== 1 ||
           (term.options.disableStdin && !(action === "release" && panel.owner === "self"))) return;
       if (action === "release") {
         released = true;
+        delete root.dataset.fitPreview;
         panel.traffic.send(socket, JSON.stringify({ type: "release" }));
       } else {
         resize(true, action === "take");
@@ -335,6 +345,7 @@ export function makePane(root) {
       : null,
   ));
   const recovery = terminalRecovery(panel);
+  const search = terminalSearch(root);
   panel.transfer = paneTransfers(panel);
   panels.add(panel);
   root.addEventListener(
@@ -645,7 +656,8 @@ export function makePane(root) {
     clearScreen();
     current = socket = null;
   }
-  function resetControls(keepDraft = false) {
+  function resetControls(keepDraft = false, keepSearch = false) {
+    delete root.dataset.fitPreview;
     attached = false;
     panel.syncInput = panel.cancelInput = panel.setParked = null;
     openDraftOnUnlock = false;
@@ -654,6 +666,7 @@ export function makePane(root) {
     closeTerminalDetails?.(panel);
     if (keepDraft) draft.enable(false);
     else draft.reset();
+    search.detach(keepSearch);
     historyTools?.dispose();
     historyTools = null;
     feedback?.dispose();
@@ -678,7 +691,7 @@ export function makePane(root) {
     lastFit = "";
     clearTimeout(fitTimer);
     clearTimeout(noticeTimer);
-    resetControls(same);
+    resetControls(same, same && isHostTerminal(target) && !deniedHosts.has(target.host));
     const start = performance.now(),
       id = ++generation;
     cancelRetry?.();
@@ -1038,7 +1051,6 @@ export function makePane(root) {
       term.onTitleChange(titleChanged);
       graphics = terminalImages(term);
       bindTerminalKeys(term, copyText, paneActive);
-      historyTools = terminalHistory(term, root);
       bindTerminalPaste(term, pasteText, pasteImage);
       bindTerminalInput(term, send, () => epoch);
       bindTerminalLinks?.(term, () => current, () => $("#screen"));
@@ -1051,6 +1063,7 @@ export function makePane(root) {
         if (!next) panel.cancelInput();
         ready = next;
         term.options.disableStdin = !ready;
+        if (!ready) delete root.dataset.fitPreview;
       }
       // The page lock can change while this stream is waiting or parked.
       syncInputTools(ready, !terminalInput.enabled);
@@ -1079,7 +1092,8 @@ export function makePane(root) {
         draft.show();
       } else {
         openDraftOnUnlock = false;
-        if (ready && active === panel && canAutoFocusTerminal() && !draft.restoreFocus())
+        if (ready && active === panel && canAutoFocusTerminal() &&
+            !search.restoreFocus() && !draft.restoreFocus())
           term.focus();
       }
     };
@@ -1093,6 +1107,7 @@ export function makePane(root) {
         else if (kind !== 68) throw Error("Unexpected terminal frame");
         if (id === generation) await graphics.write(bytes);
         if (id !== generation) return;
+        if (kind === 68 && bytes.length) historyTools?.output();
         if (!$("#hint").hidden && !isBlank()) $("#hint").hidden = true;
         return;
       }
@@ -1116,6 +1131,7 @@ export function makePane(root) {
             $("#copy").hidden = !term.hasSelection();
         });
         $("#copy").onclick = () => copyText(term.getSelection());
+        historyTools = terminalHistory(term, root, search);
         attached = true;
         if (isBlank()) {
           $("#hint").className = "";
@@ -1127,6 +1143,7 @@ export function makePane(root) {
         if (sentInput) recovered();
       } else if (m.type === "owner") {
         panel.owner = m.value;
+        if (panel.owner === "other") delete root.dataset.fitPreview;
         refreshTerminalSize?.(panel);
       } else if (m.type === "occupied") {
         note(tr("其他客户端正在管理尺寸，未调整"));
@@ -1272,7 +1289,7 @@ export function makePane(root) {
       // editor on reconnect, without resuming a send or moving focus to it.
       if (active === panel && draft.editingDraft()) resumeDraft.add(target);
       ready = false;
-      resetControls(true);
+      resetControls(true, true);
       panel.owner = null;
       if (term) term.options.disableStdin = true;
       $("#hint").hidden = true;

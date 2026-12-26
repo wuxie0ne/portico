@@ -115,6 +115,24 @@ async def exercise(browser, sid):
             sum(x > 50 for x in gaps),
             flush=True,
         )
+        if key == "l":
+            # With output idle, a single scroll and the subsequent scrollbar
+            # timeout should not keep repainting the entire text grid.
+            paints = await pg.evaluate("""async () => {
+              let paints = 0;
+              const sub = term.onRender(({start, end}) => {
+                if (start === 0 && end === term.rows - 1) paints++;
+              });
+              term.grid.querySelector("canvas").dispatchEvent(new WheelEvent(
+                "wheel", {deltaY:-100, bubbles:true, cancelable:true}));
+              await new Promise(done => setTimeout(done, 1900));
+              sub.dispose();
+              if (!term.viewportY) throw Error("Expected local scrollback");
+              term.scrollToBottom();
+              return paints;
+            }""")
+            print("Full paints after one wheel event", paints, flush=True)
+            assert 0 < paints <= 6  # Allow cursor blinks as well as show/hide.
     assert await pg.evaluate(
         "term.buffer.active.getLine(1).translateToString(true).includes('项目 00 · frame 179')"
     )
