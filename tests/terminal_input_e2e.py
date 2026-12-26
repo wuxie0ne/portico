@@ -81,8 +81,8 @@ async def cursor_motion(page):
       window.shape = () => new DOMMatrix(getComputedStyle(layer).transform);
       move.currentTime = move.effect.getTiming().duration * 0.4;
       const {a, d, e} = shape(), cell = term.renderer.getMetrics().width;
-      if (!(a > 1.5 && a < 2 && d === 1 && e > 0 && e + a * cell <= 2 * cell))
-        throw Error("Expected a bounded horizontal stretch");
+      if (!(a === 1 && d === 1 && e > 0 && e + a * cell <= 2 * cell))
+        throw Error("Expected a fixed-size slide");
       move.finish();
     }""")
     await page.wait_for_function("layer.hidden && pixel(1) === block")
@@ -93,14 +93,13 @@ async def cursor_motion(page):
       window.y = () => shape().f;
       move.currentTime = move.effect.getTiming().duration / 2;
       window.mid = y();
-      window.stretch = shape().d;
-      if (!(stretch > 1.4 && stretch < 2)) throw Error("Expected vertical stretch");
+      if (shape().d !== 1) throw Error("Unexpected vertical stretch");
       if (layer.hidden || !(mid > 0 && mid < term.textarea.offsetTop))
         throw Error("Cursor did not interpolate between rows");
     }""")
     await echo("a", "a")
     assert await page.evaluate(
-        "!layer.hidden && Math.abs(y() - mid) < 0.1 && Math.abs(shape().d - stretch) < 0.01"
+        "!layer.hidden && Math.abs(y() - mid) < 0.1"
     )
     await page.evaluate(r'writeFrame("\x1b[?25l")')
     assert await page.evaluate("layer.hidden")
@@ -108,8 +107,7 @@ async def cursor_motion(page):
     assert await page.evaluate("layer.hidden")
     assert await page.evaluate("keys.splice(0)") == ["a", "\r", "a", "b"]
 
-    # The drop leaves the actual old column, including on the bottom row.
-    # It bends away from the straight path before landing at the new prompt.
+    # Long returns slide one row near the prompt, even after scrolling.
     for row in [2, 24]:
         await page.evaluate(r'row => writeFrame("\x1b[?25h\x1b[" + row + ";78H")', row)
         await echo("Enter", "\r\n")
@@ -117,16 +115,15 @@ async def cursor_motion(page):
             """row => {
           const {width, height} = term.renderer.getMetrics();
           const start = shape(), endY = term.textarea.offsetTop;
-          if (layer.hidden || Math.abs(start.e - 77 * width) > 1 ||
-              Math.abs(start.f - (row-1) * height) > 1)
-            throw Error("Return did not leave the old cell");
+          if (layer.hidden || Math.abs(start.e) > 1 ||
+              Math.abs(start.f - (endY - height)) > 1)
+            throw Error("Return started too far from the prompt");
           const duration = move.effect.getTiming().duration;
           move.currentTime = duration / 2;
           const mid = shape();
-          if (mid.e < 25 * width || mid.e > 50 * width || mid.a <= 2 ||
-              Math.abs(mid.f - (start.f + endY)/2) < height/2 ||
-              !getComputedStyle(layer).clipPath.startsWith("polygon"))
-            throw Error("Expected an arcing, tapered cursor");
+          if (duration > 80 || mid.e !== 0 || mid.a !== 1 || mid.d !== 1 ||
+              !(mid.f > start.f && mid.f < endY))
+            throw Error("Expected a short vertical slide");
           move.currentTime = duration;
           if (Math.abs(shape().e) > 1 || Math.abs(y() - endY) > 1)
             throw Error("Return missed destination");
@@ -167,14 +164,9 @@ async def cursor_motion(page):
     # Shift+Enter in a bottom-anchored editor can leave Y unchanged.
     await page.evaluate(r'writeFrame("\x1b[19;24H")')
     await echo("Shift+Enter", "\x1b[19;3H")
-    await page.evaluate("""() => {
-      const {width, height} = term.renderer.getMetrics();
-      move.currentTime = move.effect.getTiming().duration / 2;
-      if (layer.hidden || shape().e <= 2 * width || shape().e >= 23 * width ||
-          y() >= 18 * height - height / 2) throw Error("Expected inline arc");
-      move.finish();
-    }""")
+    assert await page.evaluate("layer.hidden")
     assert await page.evaluate("keys.splice(0)") == ["\x1b[200~\n\x1b[201~"]
+    await page.evaluate(r'writeFrame("\x1b[?1000l\x1b[?1049l")')
     await page.wait_for_function("!term.renderer.lastCursorShown")
     await echo("a", "a")
     assert await page.evaluate("!layer.hidden")
@@ -194,7 +186,6 @@ async def cursor_motion(page):
     await echo("c", "c")
     assert await page.evaluate("layer.hidden")
     assert await page.evaluate("keys.splice(0)") == ["a", "\x7f", "d", "e", "c"]
-    await page.evaluate(r'writeFrame("\x1b[?1000l\x1b[?1049l")')
 
 
 async def run():

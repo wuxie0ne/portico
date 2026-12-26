@@ -63,8 +63,7 @@ Each pane caches up to 24 images and 32 million pixels total. An additional inde
 In **Settings → Preferences**, **Smooth scrolling** and **Smooth cursor motion** are independent. Both default to on. Each change applies immediately to terminals on this page without reconnecting. The browser remembers your choices. A system preference for reduced motion takes priority.
 
 - **Scrolling** animates confirmed row changes from wheel and trackpad input. Small trackpad movements still have to add up to a row. In a full-screen app, Portico waits for the app to redraw and animates only a recognizable scrolling section. A selection, an image overlay or an ambiguous change can skip the effect.
-- **Cursor motion** follows typing, Backspace, arrows and line changes after the terminal reports a move. The leading edge moves first, then the cursor contracts to its usual shape. On a line break, the cursor arcs from the old position to the new one, stretching into a drop and shrinking on arrival. This also works when a prompt grows upward and the cursor returns to the left on the same screen row. If an editor plugin already animates its cursor, you can turn this off and keep smooth scrolling.
-- **Pi** normally draws its own cursor. For Pi 1.11.0, try `PI_HARDWARE_CURSOR=1 pi` for one session or set `"showHardwareCursor": true` in Pi's settings to let the terminal draw it. Portico leaves your Pi configuration alone.
+- **Cursor motion** follows typing, Backspace, arrows and line changes after the terminal reports a move. The cursor slides briefly without changing shape. Long returns stay near the new prompt. Alternate screens, mouse-tracking applications and application-drawn cursors keep their native behavior. Inline tools on the normal screen can look like a shell. You can turn off cursor motion independently of scrolling.
 
 ## Scrollback and full-screen apps
 
