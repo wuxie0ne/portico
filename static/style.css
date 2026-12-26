@@ -729,6 +729,8 @@ nav button {
   user-select: none;
 }
 .ghostty .cursorMotion {
+  transform-origin: top left;
+  opacity: 0.78;
   position: absolute;
   top: 0;
   left: 0;

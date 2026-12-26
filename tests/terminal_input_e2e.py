@@ -77,20 +77,31 @@ async def cursor_motion(page):
 
     await echo("a", "a")
     assert await page.evaluate("!layer.hidden && pixel(1) === empty")
-    await page.evaluate("move.finish()")
+    await page.evaluate("""() => {
+      window.shape = () => new DOMMatrix(getComputedStyle(layer).transform);
+      move.currentTime = move.effect.getTiming().duration * 0.4;
+      const {a, d, e} = shape(), cell = term.renderer.getMetrics().width;
+      if (!(a > 1.5 && a < 2 && d === 1 && e > 0 && e + a * cell <= 2 * cell))
+        throw Error("Expected a bounded horizontal stretch");
+      move.finish();
+    }""")
     await page.wait_for_function("layer.hidden && pixel(1) === block")
     await echo("Enter", "\r\n")
     # A new edit while the cursor is between rows starts at the visible
     # intermediate point. The IME anchor is already at the true destination.
     await page.evaluate("""() => {
-      window.y = () => new DOMMatrix(getComputedStyle(layer).transform).f;
+      window.y = () => shape().f;
       move.currentTime = move.effect.getTiming().duration / 2;
       window.mid = y();
+      window.stretch = shape().d;
+      if (!(stretch > 1.4 && stretch < 2)) throw Error("Expected vertical stretch");
       if (layer.hidden || !(mid > 0 && mid < term.textarea.offsetTop))
         throw Error("Cursor did not interpolate between rows");
     }""")
     await echo("a", "a")
-    assert await page.evaluate("!layer.hidden && Math.abs(y() - mid) < 0.1")
+    assert await page.evaluate(
+        "!layer.hidden && Math.abs(y() - mid) < 0.1 && Math.abs(shape().d - stretch) < 0.01"
+    )
     await page.evaluate(r'writeFrame("\x1b[?25l")')
     assert await page.evaluate("layer.hidden")
     await echo("b", "b")  # An application may paint its own cursor.

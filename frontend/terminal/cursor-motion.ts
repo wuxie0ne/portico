@@ -1,7 +1,6 @@
-import type { Cell, Terminal } from "../../static/ghostty-web.js";
+import type { Terminal } from "../../static/ghostty-web.js";
 
 type Edit = { enter: boolean; until: number; alternate: boolean };
-type Motion = { animation: Animation; start: Cell; end: Cell };
 
 // Ghostty paints the text before renderCursor, even for a block cursor.
 // During a short move, leave that text intact and move one translucent shape
@@ -16,12 +15,12 @@ export function cursorMotion(term: Terminal, grid: HTMLElement) {
   layer.hidden = true;
   grid.append(layer);
   let edit: Edit | undefined;
-  let motion: Motion | undefined;
+  let motion: Animation | undefined;
   let enabled = true;
 
   function stop() {
     if (!motion) return;
-    motion.animation.cancel();
+    motion.cancel();
     motion = undefined;
     layer.hidden = true;
   }
@@ -79,34 +78,43 @@ export function cursorMotion(term: Terminal, grid: HTMLElement) {
     if (y === from.y && (pending.enter ? y !== term.rows - 1 : Math.abs(x - from.x) > 2))
       return false;
     const { width, height } = renderer.getMetrics();
-    const end = { x: x * width, y: y * height };
-    const start = { x: from.x * width, y: from.y * height };
-    if (motion) {
-      const progress = motion.animation.effect?.getComputedTiming().progress ?? 0;
-      start.x = motion.start.x + (motion.end.x - motion.start.x) * progress;
-      start.y = motion.start.y + (motion.end.y - motion.start.y) * progress;
-    }
-    // A wrap across a wide grid should read as a line change. Avoid
-    // sweeping over a whole screen or over unrelated TUI controls.
-    if (Math.abs(end.x - start.x) > 12 * width) {
-      start.x = end.x;
-      if (pending.enter && y === from.y) start.y = Math.max(0, end.y - height);
-    }
-    stop();
     const w = style === "bar" ? Math.max(2, Math.floor(width * 0.15)) : width;
     const h = style === "underline" ? Math.max(2, Math.floor(height * 0.15)) : height;
+    const left = x * width, top = y * height + height - h;
+    // Retarget the whole visible shape, including a partially stretched edge.
+    // Do this before cancelling the previous compositor animation.
+    const current = motion && new DOMMatrix(getComputedStyle(layer).transform);
+    let startX = current?.e ?? from.x * width;
+    let startY = current?.f ?? from.y * height + height - h;
+    const vertical = y !== from.y || pending.enter;
+    if (vertical && Math.abs(left - startX) > 12 * width) startX = left;
+    if (pending.enter && y === from.y) startY = Math.max(0, top - height);
+    stop();
     layer.style.width = w + "px";
     layer.style.height = h + "px";
     layer.style.backgroundColor = renderer.theme.cursor;
     layer.hidden = false;
-    const at = (p: Cell) => `translate(${p.x}px, ${p.y + height - h}px)`;
+
+    // The leading edge reaches the new cell early. The trailing edge
+    // catches up within one cell, even on long lines and rapid repeats.
+    const dx = left - startX, dy = top - startY;
+    const extraX = vertical ? 0 : Math.min(width, Math.abs(dx)) * 0.8;
+    const extraY = vertical ? Math.min(height, Math.abs(dy)) * 0.7 : 0;
+    const at = (px: number, py: number, sx = 1, sy = 1) =>
+      `translate(${px}px, ${py}px) scale(${sx}, ${sy})`;
+    const reach = at(
+      startX + dx * (vertical ? 0.7 : 0.95) - (dx > 0 ? extraX : 0),
+      startY + dy * 0.95 - (dy > 0 ? extraY : 0),
+      1 + extraX / w, 1 + extraY / h,
+    );
     const animation = layer.animate([
-      { transform: at(start), opacity: style === "block" ? 0.45 : 1 },
-      { transform: at(end), opacity: style === "block" ? 0.72 : 1 },
-    ], { duration: y !== from.y || pending.enter ? 80 : 60, easing: "ease-out", fill: "both" });
-    motion = { animation, start, end };
+      { transform: at(startX, startY, current?.a, current?.d), easing: "ease-out" },
+      { transform: reach, offset: 0.4, easing: "ease-out" },
+      { transform: at(left, top) },
+    ], { duration: vertical ? 150 : 105, fill: "both" });
+    motion = animation;
     animation.onfinish = () => {
-      if (motion?.animation === animation) restore();
+      if (motion === animation) restore();
     };
     return true;
   }

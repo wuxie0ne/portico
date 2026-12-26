@@ -41,6 +41,10 @@ Both runs returned to the original row. The 18 px row threshold still took six e
 
 In isolated Pi 1.11.0, a local transcript of 180 numbered lines exercised three upward and three downward wheel events. All six moved the transcript while leaving the input area stationary. The [input probe](../tests/terminal_input_e2e.py) checks cursor handoff between edits, long Returns, application-hidden cursors, reduced motion and native drawing after the animation. Codex CLI 0.180.0 displayed motion in both default and inline modes. Pi displayed it with hardware cursor enabled and kept its own cursor by default. These checks used fresh home directories and no model account.
 
+### Cursor movement
+
+In the isolated [input fixture](../tests/terminal_input_e2e.py) with an 80 × 24 grid, 10 × 17 CSS pixel cells, DPR 2 and a steady block cursor, echo a single character and then Return after the first animation finishes. Sample the transform on every animation frame in headless Chromium. In one run the fixed-size cursor on `fbed2b4` appeared in three moving frames for the character and four for Return. With directional stretch and 105 ms horizontal and 150 ms vertical durations, the counts were six and eight. Frame counts depend on display timing. The test checks the shape during motion and continuity on interruption independently of frame rate. The extra time affects visual settling only. In `mise run check motion` the input anchor tracked all 63 sampled positions with zero cells of lag.
+
 ## Limited network links
 
 ### Limited link echo
