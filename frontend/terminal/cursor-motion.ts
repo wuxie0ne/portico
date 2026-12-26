@@ -1,6 +1,22 @@
 import type { Terminal } from "../../static/ghostty-web.js";
 
-type Edit = { enter: boolean; until: number; alternate: boolean };
+type Edit = { enter: boolean; typing: boolean; until: number; alternate: boolean };
+
+// The head faces left in local coordinates. Mirror or rotate the outline
+// to follow the direction of travel without rotating the text underneath.
+function drop(pulse: number, across: boolean, delta: number) {
+  const edge = 49 * (1 - (1 - pulse) ** 3);
+  const point = (u: number, v: number) => {
+    const axis = delta > 0 ? 100 - u : u;
+    return across ? `${axis}% ${v}%` : `${v}% ${axis}%`;
+  };
+  return "polygon(" + [
+    point(0, edge), point(1, edge * 0.56), point(4, edge * 0.2), point(12, 0),
+    point(45, edge * 0.25), point(100, edge), point(100, 100 - edge),
+    point(45, 100 - edge * 0.25), point(12, 100), point(4, 100 - edge * 0.2),
+    point(1, 100 - edge * 0.56), point(0, 100 - edge),
+  ].join(",") + ")";
+}
 
 // Ghostty paints the text before renderCursor, even for a block cursor.
 // During a short move, leave that text intact and move one translucent shape
@@ -42,7 +58,7 @@ export function cursorMotion(term: Terminal, grid: HTMLElement) {
   grid.addEventListener("keydown", (event) => {
     edit = undefined;
     if (event.target !== textarea || event.isComposing || event.keyCode === 229 ||
-        event.ctrlKey || event.metaKey || event.altKey || !renderer.lastCursorVisible) return;
+        (event.ctrlKey && event.key !== "Enter") || event.metaKey || event.altKey || !renderer.lastCursorVisible) return;
     const enter = event.key === "Enter";
     if (!enter && event.key.length !== 1 && event.key !== "Backspace" &&
         !event.key.startsWith("Arrow")) return;
@@ -52,7 +68,7 @@ export function cursorMotion(term: Terminal, grid: HTMLElement) {
     // Restart an existing blink cycle on edit. lastCursorVisible reflects
     // application intent, whereas lastCursorShown is false for half a blink.
     if (renderer.cursorBlink) renderer.startCursorBlink();
-    edit = { enter, until: performance.now() + 250, alternate: buffer.type === "alternate" };
+    edit = { enter, typing: event.key.length === 1, until: performance.now() + 250, alternate: buffer.type === "alternate" };
   }, true);
   textarea.addEventListener("blur", reset);
   textarea.addEventListener("compositionstart", reset);
@@ -75,8 +91,11 @@ export function cursorMotion(term: Terminal, grid: HTMLElement) {
 
     // Limit output-driven jumps to a single row or a nearby edit.
     if (Math.abs(y - from.y) > 1) return false;
-    if (y === from.y && (pending.enter ? y !== term.rows - 1 : Math.abs(x - from.x) > 2))
-      return false;
+    const wrap = pending.typing && from.x >= term.cols - 2 && x <= 2;
+    const jump = pending.enter || wrap || (pending.typing && y > from.y);
+    // Bottom-anchored TUI editors grow upward. A newline there returns
+    // to the left while the hardware cursor stays on the same screen row.
+    if (y === from.y && (jump ? x >= from.x : Math.abs(x - from.x) > 2)) return false;
     const { width, height } = renderer.getMetrics();
     const w = style === "bar" ? Math.max(2, Math.floor(width * 0.15)) : width;
     const h = style === "underline" ? Math.max(2, Math.floor(height * 0.15)) : height;
@@ -85,18 +104,17 @@ export function cursorMotion(term: Terminal, grid: HTMLElement) {
     // Do this before cancelling the previous compositor animation.
     const current = motion && new DOMMatrix(getComputedStyle(layer).transform);
     let startX = current?.e ?? from.x * width;
-    let startY = current?.f ?? from.y * height + height - h;
-    const vertical = y !== from.y || pending.enter;
-    if (vertical && Math.abs(left - startX) > 12 * width) startX = left;
-    if (pending.enter && y === from.y) startY = Math.max(0, top - height);
+    const startY = current?.f ?? from.y * height + height - h;
+    const vertical = y !== from.y;
+    // Arrow navigation between uneven rows is not a line break.
+    if (!jump && vertical && Math.abs(left - startX) > 12 * width) startX = left;
     stop();
     layer.style.width = w + "px";
     layer.style.height = h + "px";
     layer.style.backgroundColor = renderer.theme.cursor;
     layer.hidden = false;
 
-    // The leading edge reaches the new cell early. The trailing edge
-    // catches up within one cell, even on long lines and rapid repeats.
+    // For ordinary edits, the leading edge reaches the new cell early.
     const dx = left - startX, dy = top - startY;
     const extraX = vertical ? 0 : Math.min(width, Math.abs(dx)) * 0.8;
     const extraY = vertical ? Math.min(height, Math.abs(dy)) * 0.7 : 0;
@@ -107,11 +125,44 @@ export function cursorMotion(term: Terminal, grid: HTMLElement) {
       startY + dy * 0.95 - (dy > 0 ? extraY : 0),
       1 + extraX / w, 1 + extraY / h,
     );
-    const animation = layer.animate([
+    const distance = Math.abs(dx) / width;
+    const frames = jump ? flight() : [
       { transform: at(startX, startY, current?.a, current?.d), easing: "ease-out" },
       { transform: reach, offset: 0.4, easing: "ease-out" },
       { transform: at(left, top) },
-    ], { duration: vertical ? 150 : 105, fill: "both" });
+    ];
+
+    // Sample the arc once, including a Return that scrolls at the bottom.
+    // Taper the trailing edge in flight and restore the rectangle on landing.
+    function flight(): Keyframe[] {
+      const across = distance >= 2;
+      const rise = Math.min(height * 1.7, height * 0.65 + Math.abs(dx) * 0.04);
+      const lift = Math.min(startY, top) < rise ? rise : -rise;
+      const length = Math.min(8 * width, Math.abs(dx) * 0.3);
+      return Array.from({ length: 17 }, (_, i) => {
+        const t = i / 16;
+        const travel = t * t * (3 - 2 * t);
+        const pulse = Math.sin(Math.PI * t) ** 2;
+        const tail = pulse * length;
+        const sx = 1 + ((current?.a ?? 1) - 1) * (1 - t) +
+          (across ? tail : pulse * (width - w)) / w;
+        const sy = 1 + ((current?.d ?? 1) - 1) * (1 - t) +
+          pulse * ((across ? 0.72 : 1.65) * height / h - 1);
+        const px = startX + dx * travel - (dx > 0 && across ? tail : 0);
+        const py = startY + dy * travel + (across ? lift * pulse :
+          (dy < 0 ? 1 : -1) * pulse * height * 0.32);
+        return {
+          transform: at(
+            Math.max(0, Math.min(term.cols * width - w * sx, px)),
+            Math.max(0, Math.min(term.rows * height - h * sy, py)), sx, sy),
+          clipPath: drop(pulse, across, across ? dx : dy),
+          borderRadius: pulse * 35 + "%",
+          opacity: 0.78 + pulse * 0.2,
+        };
+      });
+    }
+    const duration = jump ? 180 + Math.min(90, distance * 2) : vertical ? 150 : 105;
+    const animation = layer.animate(frames, { duration, fill: "both" });
     motion = animation;
     animation.onfinish = () => {
       if (motion === animation) restore();

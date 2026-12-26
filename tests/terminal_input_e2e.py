@@ -108,23 +108,48 @@ async def cursor_motion(page):
     assert await page.evaluate("layer.hidden")
     assert await page.evaluate("keys.splice(0)") == ["a", "\r", "a", "b"]
 
-    # A long Return, including a scroll at the last row, should indicate
-    # the line change without traversing the entire width of the terminal.
+    # The drop leaves the actual old column, including on the bottom row.
+    # It bends away from the straight path before landing at the new prompt.
     for row in [2, 24]:
-        await page.evaluate(
-            r'row => writeFrame("\x1b[?25h\x1b[" + row + ";78H")', row
-        )
+        await page.evaluate(r'row => writeFrame("\x1b[?25h\x1b[" + row + ";78H")', row)
         await echo("Enter", "\r\n")
-        await page.evaluate("""() => {
-          if (layer.hidden || new DOMMatrix(getComputedStyle(layer).transform).e > 1 ||
-              y() >= term.textarea.offsetTop) throw Error("Expected vertical Return");
+        await page.evaluate(
+            """row => {
+          const {width, height} = term.renderer.getMetrics();
+          const start = shape(), endY = term.textarea.offsetTop;
+          if (layer.hidden || Math.abs(start.e - 77 * width) > 1 ||
+              Math.abs(start.f - (row-1) * height) > 1)
+            throw Error("Return did not leave the old cell");
+          const duration = move.effect.getTiming().duration;
+          move.currentTime = duration / 2;
+          const mid = shape();
+          if (mid.e < 25 * width || mid.e > 50 * width || mid.a <= 2 ||
+              Math.abs(mid.f - (start.f + endY)/2) < height/2 ||
+              !getComputedStyle(layer).clipPath.startsWith("polygon"))
+            throw Error("Expected an arcing, tapered cursor");
+          move.currentTime = duration;
+          if (Math.abs(shape().e) > 1 || Math.abs(y() - endY) > 1)
+            throw Error("Return missed destination");
           move.finish();
-        }""")
+        }""",
+            row,
+        )
         await page.wait_for_function("layer.hidden")
     assert await page.evaluate("keys.splice(0)") == ["\r", "\r"]
 
     # Visible hardware cursor in an alternate-screen, mouse-aware program.
     await page.evaluate(r'writeFrame("\x1b[?1049h\x1b[?1000h\x1b[?25h\x1b[5 q")')
+    # Shift+Enter in a bottom-anchored editor can leave Y unchanged.
+    await page.evaluate(r'writeFrame("\x1b[19;24H")')
+    await echo("Shift+Enter", "\x1b[19;3H")
+    await page.evaluate("""() => {
+      const {width, height} = term.renderer.getMetrics();
+      move.currentTime = move.effect.getTiming().duration / 2;
+      if (layer.hidden || shape().e <= 2 * width || shape().e >= 23 * width ||
+          y() >= 18 * height - height / 2) throw Error("Expected inline arc");
+      move.finish();
+    }""")
+    assert await page.evaluate("keys.splice(0)") == ["\x1b[200~\n\x1b[201~"]
     await page.wait_for_function("!term.renderer.lastCursorShown")
     await echo("a", "a")
     assert await page.evaluate("!layer.hidden")
