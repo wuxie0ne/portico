@@ -137,6 +137,31 @@ async def cursor_motion(page):
         await page.wait_for_function("layer.hidden")
     assert await page.evaluate("keys.splice(0)") == ["\r", "\r"]
 
+    # A shell can repaint the same prompt after a scroll, or send its
+    # prompt separately from the newline. Both must reach a landing frame.
+    await page.evaluate(r'writeFrame("\x1b[24;1Htest> ")')
+    for first, prompt in [
+        ("\r\ntest> ", ""),
+        ("\r\n", "test> "),
+        ("\r\nOK\r\ntest> ", ""),
+    ]:
+        await echo("Enter", first)
+        if prompt:
+            await page.evaluate("s => writeFrame(s)", prompt)
+        assert await page.evaluate(
+            "!layer.hidden && term.renderer.lastCursorPosition.x === 6"
+        )
+        await page.evaluate("move.finish()")
+        await page.wait_for_function("layer.hidden")
+    await page.evaluate(r'writeFrame("\x1b[3;12H")')
+    await echo("Enter", "\r\nOK\r\ntest> ")
+    assert await page.evaluate(
+        "!layer.hidden && term.renderer.lastCursorPosition.y === 4"
+    )
+    await page.evaluate("move.finish()")
+    await page.wait_for_function("layer.hidden")
+    assert await page.evaluate("keys.splice(0)") == ["\r"] * 4
+
     # Visible hardware cursor in an alternate-screen, mouse-aware program.
     await page.evaluate(r'writeFrame("\x1b[?1049h\x1b[?1000h\x1b[?25h\x1b[5 q")')
     # Shift+Enter in a bottom-anchored editor can leave Y unchanged.

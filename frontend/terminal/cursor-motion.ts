@@ -1,6 +1,14 @@
 import type { Terminal } from "../../static/ghostty-web.js";
 
-type Edit = { enter: boolean; typing: boolean; until: number; alternate: boolean };
+type Edit = {
+  enter: boolean;
+  typing: boolean;
+  until: number;
+  alternate: boolean;
+  originRow: number;
+  history: number;
+  awaitingPrompt?: boolean;
+};
 
 // The head faces left in local coordinates. Mirror or rotate the outline
 // to follow the direction of travel without rotating the text underneath.
@@ -68,7 +76,11 @@ export function cursorMotion(term: Terminal, grid: HTMLElement) {
     // Restart an existing blink cycle on edit. lastCursorVisible reflects
     // application intent, whereas lastCursorShown is false for half a blink.
     if (renderer.cursorBlink) renderer.startCursorBlink();
-    edit = { enter, typing: event.key.length === 1, until: performance.now() + 250, alternate: buffer.type === "alternate" };
+    edit = {
+      enter, typing: event.key.length === 1, until: performance.now() + 250,
+      alternate: buffer.type === "alternate", originRow: renderer.lastCursorPosition.y,
+      history: buffer.baseY,
+    };
   }, true);
   textarea.addEventListener("blur", reset);
   textarea.addEventListener("compositionstart", reset);
@@ -82,20 +94,35 @@ export function cursorMotion(term: Terminal, grid: HTMLElement) {
       edit = undefined;
       return false;
     }
-    if (x === from.x && y === from.y) return !!motion;
+    // At the last row an empty Return can scroll the screen and restore
+    // the prompt at exactly the same cell in a single paint.
+    const scrolled = edit?.enter && !edit.alternate &&
+      y === term.rows - 1 && term.buffer.active.baseY > edit.history;
+    if (x === from.x && y === from.y && (!scrolled || edit?.awaitingPrompt)) return !!motion;
     const pending = edit;
     edit = undefined;
     if (!pending || performance.now() > pending.until ||
         pending.alternate !== term.wasmTerm.isAlternateScreen() ||
         x >= term.cols || y >= term.rows) return false;
 
-    // Limit output-driven jumps to a single row or a nearby edit.
-    if (Math.abs(y - from.y) > 1) return false;
+    // A short command can echo Return, print output and draw its prompt
+    // together or in successive paints. Follow the prompt only briefly,
+    // never arbitrary background redraws or a full-screen application.
+    const shellReturn = pending.enter && !pending.alternate && !term.hasMouseTracking();
+    if (shellReturn && (y < pending.originRow ||
+        y - pending.originRow + term.buffer.active.baseY - pending.history > 5)) return false;
+    if (!shellReturn && Math.abs(y - from.y) > 1) return false;
     const wrap = pending.typing && from.x >= term.cols - 2 && x <= 2;
     const jump = pending.enter || wrap || (pending.typing && y > from.y);
     // Bottom-anchored TUI editors grow upward. A newline there returns
     // to the left while the hardware cursor stays on the same screen row.
-    if (y === from.y && (jump ? x >= from.x : Math.abs(x - from.x) > 2)) return false;
+    if (y === from.y && !scrolled && !pending.awaitingPrompt &&
+        (jump ? x >= from.x : Math.abs(x - from.x) > 2)) return false;
+    if (shellReturn && x === 0) {
+      pending.awaitingPrompt = true;
+      pending.until = Math.min(pending.until, performance.now() + 100);
+      edit = pending;
+    }
     const { width, height } = renderer.getMetrics();
     const w = style === "bar" ? Math.max(2, Math.floor(width * 0.15)) : width;
     const h = style === "underline" ? Math.max(2, Math.floor(height * 0.15)) : height;
@@ -149,7 +176,7 @@ export function cursorMotion(term: Terminal, grid: HTMLElement) {
         const sy = 1 + ((current?.d ?? 1) - 1) * (1 - t) +
           pulse * ((across ? 0.72 : 1.65) * height / h - 1);
         const px = startX + dx * travel - (dx > 0 && across ? tail : 0);
-        const py = startY + dy * travel + (across ? lift * pulse :
+        const py = startY + dy * travel + (across || (scrolled && !dy) ? lift * pulse :
           (dy < 0 ? 1 : -1) * pulse * height * 0.32);
         return {
           transform: at(
