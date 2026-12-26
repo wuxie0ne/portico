@@ -402,6 +402,19 @@ async def mobile(pg):
     await expect(part(pg, "draftOpen")).to_be_hidden()
     await expect(part(pg, "draftMobile")).to_be_hidden()
     await pg.click("#machineOpen")
+    scroll = pg.get_by_role("checkbox", name="Smooth scrolling")
+    cursor = pg.get_by_role("checkbox", name="Smooth cursor motion")
+    await expect(scroll).to_be_checked()
+    await expect(cursor).to_be_checked()
+    stream = await pg.evaluate_handle("active.socket")
+    await scroll.uncheck()
+    await cursor.uncheck()
+    await scroll.check()
+    await expect(cursor).not_to_be_checked()
+    assert await pg.evaluate(
+        "old => active.socket === old && active.reusable() && term.options.disableStdin",
+        stream,
+    )
     for limit in ["50000", "10000"]:
         await pg.select_option("#scrollback", limit)
         assert await pg.evaluate("term.options.scrollback") == int(limit)
@@ -446,6 +459,7 @@ async def mobile(pg):
     await expect(pg.locator(".terminalInput")).not_to_be_focused()
     await pg.reload()
     await until(pg, "prefs.scrollback===10000")
+    assert await pg.evaluate("prefs.smoothScroll && prefs.smoothCursor === false")
     print("History preference, read-only mobile search and touch scroll OK")
 
 

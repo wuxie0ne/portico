@@ -56,10 +56,17 @@ export class Terminal {
   inputHandler?: { lastCompositionData: string | null };
   renderer: {
     getMetrics(): { width: number; height: number };
+    render(...args: unknown[]): unknown;
+    renderCursor(x: number, y: number, style: string): void;
+    theme: { cursor: string };
+    cursorBlink: boolean;
+    startCursorBlink(): void;
+    lastCursorVisible: boolean;
     lastCursorShown: boolean;
     lastCursorPosition: Cell;
     lastCursorStyle: string;
   };
+  isDisposed: boolean;
   scrollbar: {
     shownAt: number | null;
     activeAt: number;
@@ -67,12 +74,17 @@ export class Terminal {
     getOpacity(now: number): number;
     nextFrame(now: number): number;
   };
-  buffer: { active: { type: "normal" | "alternate"; baseY: number } };
+  buffer: { active: {
+    type: "normal" | "alternate";
+    baseY: number;
+    viewportY: number;
+    getLine(row: number): { translateToString(trim: boolean): string } | undefined;
+  } };
   open(element: HTMLElement): void;
   onResize(handler: () => void): Subscription;
   onScroll(handler: () => void): Subscription;
   hasSelection(): boolean;
-  onRender(handler: () => void): Subscription;
+  onRender(handler: (rows: { start: number; end: number }) => void): Subscription;
   onData(handler: (data: string) => void): Subscription;
   render(): void;
   dispose(): void;

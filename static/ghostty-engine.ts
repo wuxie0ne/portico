@@ -1,3 +1,5 @@
+import { scrollMotion } from "../frontend/terminal/scroll-motion.ts";
+import { cursorMotion } from "../frontend/terminal/cursor-motion.ts";
 import { Ghostty, SearchAddon, Terminal, type Cell, type RenderFrame, type VT } from "./ghostty-web.js";
 
 // Split replies from keystrokes and focus reports before ghostty-web combines
@@ -40,6 +42,8 @@ export type TerminalOptions = Partial<Terminal["options"]> & {
   rows?: number;
   snapshot?: Uint8Array;
   scrollback?: number;
+  smoothScroll?: boolean;
+  smoothCursor?: boolean;
   cursorBlink?: boolean;
   cursorStyle?: string;
   automaticReply?: (data: string) => void;
@@ -158,72 +162,6 @@ function skipScrollbarFade(bar: Terminal["scrollbar"]) {
   bar.nextFrame = (now) => visible(now) && !bar.isDragging ? expires() : Infinity;
 }
 
-// Leave the real cursor, IME anchor and PTY input untouched. A short trail
-// follows a local edit only after Ghostty has actually painted the move.
-function cursorTrail(term: GhosttyTerminal) {
-  const { grid, textarea, renderer } = term;
-  const motion = matchMedia("(pointer: fine) and (prefers-reduced-motion: no-preference)");
-  const trail = document.createElement("span");
-  trail.className = "cursorTrail";
-  trail.setAttribute("aria-hidden", "true");
-  trail.hidden = true;
-  grid.append(trail);
-  let edit: { from: Cell; enter: boolean; until: number } | undefined;
-  let animation: Animation | undefined;
-  function reset() {
-    edit = undefined;
-    if (animation) {
-      animation.cancel();
-      animation = undefined;
-      trail.hidden = true;
-    }
-  }
-  function eligible() {
-    return motion.matches && document.activeElement === textarea &&
-      !term.options.disableStdin && renderer.lastCursorShown &&
-      renderer.lastCursorStyle === "block" && !term.hasSelection() &&
-      !term.wasmTerm.isAlternateScreen() && !term.hasMouseTracking() &&
-      !term.getMode(1) && !term.getMode(1004) && !term.wasmTerm.getKittyKeyboardFlags();
-  }
-  grid.addEventListener("keydown", (event) => {
-    reset();
-    if (event.isComposing || event.keyCode === 229 || event.ctrlKey ||
-        event.metaKey || event.altKey || event.target !== textarea) return;
-    const enter = event.key === "Enter";
-    if (!enter && event.key.length !== 1 && event.key !== "Backspace") return;
-    if (eligible()) edit = { from: renderer.lastCursorPosition, enter, until: performance.now() + 200 };
-  }, true);
-  textarea.addEventListener("blur", reset);
-  textarea.addEventListener("compositionstart", reset);
-  grid.addEventListener("pointerdown", reset, true);
-  term.onScroll(reset);
-  term.onResize(reset);
-  term.onRender(() => {
-    if (!edit && !animation) return;
-    if (!eligible()) return reset();
-    if (!edit) return;
-    const { from, enter, until } = edit;
-    edit = undefined;
-    const { x, y } = renderer.lastCursorPosition;
-    if (performance.now() > until || x >= term.cols || (x === from.x && y === from.y)) return;
-    // Never sweep across a whole line on Return or soft wrap.
-    const down = y === from.y + 1 || (enter && y === from.y && y === term.rows - 1);
-    if (!down && (enter || y !== from.y || Math.abs(x - from.x) !== 1)) return;
-    const { width, height } = renderer.getMetrics();
-    const transform = down ? "translateY(-60%)" : `translateX(${(from.x - x) * 100}%)`;
-    Object.assign(trail.style, {
-      left: x * width + "px", top: y * height + "px",
-      width: width + "px", height: height + "px",
-      backgroundColor: term.options.theme.cursor || term.options.theme.foreground || "currentColor",
-    });
-    trail.hidden = false;
-    animation = trail.animate([{ transform, opacity: 0.4 }, { transform: "none", opacity: 0 }], 65);
-    animation.onfinish = (event) => {
-      if (event.target === animation) reset();
-    };
-  });
-}
-
 class GhosttyTerminal extends Terminal {
   declare grid: HTMLDivElement;
   declare initialTitle: string;
@@ -233,6 +171,8 @@ class GhosttyTerminal extends Terminal {
   // History export yields between batches. Count writes when they actually
   // reach the grid, including queued frames received before export began.
   outputRevision = 0;
+
+  declare setMotion: (scroll: boolean, cursor: boolean) => void;
 
   mount(screen: HTMLElement) {
     this.grid = document.createElement("div");
@@ -257,7 +197,12 @@ class GhosttyTerminal extends Terminal {
     this.onUserData = this.onData;
     bindCursorFocus(this);
     anchorInput(this);
-    cursorTrail(this);
+    const moveCursor = cursorMotion(this, this.grid);
+    const moveScroll = scrollMotion(this, this.grid);
+    this.setMotion = (scroll, cursor) => {
+      moveScroll(scroll);
+      moveCursor(cursor);
+    };
     // Upstream deduplicates insertText for 100 ms after compositionend,
     // swallowing deliberate repeats. Limit that guard to the commit task.
     // Remove once the repeated-IME case in "check input" passes without it.
@@ -275,6 +220,7 @@ class GhosttyTerminal extends Terminal {
 
   applyAppearance(options: TerminalOptions, root: HTMLElement) {
     const { theme, fontSize, fontFamily, scrollback } = options;
+    this.setMotion(options.smoothScroll ?? true, options.smoothCursor ?? true);
     Object.assign(this.options, { theme, fontSize, fontFamily, scrollback });
     root.dataset.renderer = "canvas";
   }

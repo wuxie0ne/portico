@@ -728,10 +728,11 @@ nav button {
   outline: none;
   user-select: none;
 }
-.ghostty .cursorTrail {
+.ghostty .cursorMotion {
   position: absolute;
+  top: 0;
+  left: 0;
   pointer-events: none;
-  opacity: 0;
 }
 .ghostty .ime-preedit {
   position: absolute;

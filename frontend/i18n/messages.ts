@@ -680,6 +680,8 @@ export const messages = Object.freeze({
   "等宽字体": "Monospace font",
   "所有字体均支持内置 Nerd Fonts 图标": "Built-in Nerd Fonts icons work with every font above",
   "字号": "Font size",
+  "平滑滚动": "Smooth scrolling",
+  "平滑光标": "Smooth cursor motion",
   "桌面自动适应窗口": "Auto-fit desktop terminals",
   "❯ ~/src git status · 中文 0123456789": "❯ ~/src git status · Aa 0123456789",
   "机器管理": "Hosts",

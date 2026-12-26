@@ -8,6 +8,7 @@ from playwright.async_api import async_playwright
 
 from tests.ade_fixture import studio_workspace
 from tests.gateway import ROOT
+from tests.scroll_motion import scroll_motion
 from tests.ui import browser_env
 
 
@@ -50,34 +51,89 @@ async def cursor_focus(page):
 
 
 async def cursor_motion(page):
-    # Count animation starts, independent of the headless browser's frame rate.
+    # Pause the compositor animation to inspect the base canvas independently
+    # from the moving shape. Sample a blank cell with a steady block cursor.
     await page.evaluate(r"""async () => {
-      const trail = term.grid.querySelector(".cursorTrail");
-      const animate = trail.animate.bind(trail);
-      window.moves = 0;
-      trail.animate = (...args) => { moves++; return animate(...args); };
-      await new Promise(done => term.write("\x1b[2 q\x1b[H", done));
+      window.layer = term.grid.querySelector(".cursorMotion");
+      const animate = layer.animate.bind(layer);
+      layer.animate = (...args) => {
+        window.move = animate(...args);
+        move.pause();
+        return move;
+      };
+      window.writeFrame = data => new Promise(done => term.write(data, done));
+      await writeFrame("\x1b[2 q\x1b[2J\x1b[H");
+      const canvas = term.grid.querySelector("canvas");
+      window.pixel = x => String(canvas.getContext("2d").getImageData(
+        1 + x * canvas.width / term.cols, 1, 1, 1).data);
+      window.block = pixel(0);
+      window.empty = pixel(1);
+      if (block === empty) throw Error("Missing initial block cursor");
     }""")
-    for mode, reduced, expected in [
-        ("", False, 2),
-        ("\x1b[?1049h", False, 0),  # alternate screen
-        ("\x1b[?1049l\x1b[?1000h", False, 0),  # normal screen, mouse tracking
-        ("\x1b[?1000l\x1b[?1h", False, 0),  # application cursor keys
-        ("\x1b[?1l\x1b[?1004h", False, 0),  # focus reporting
-        ("\x1b[?1004l", True, 0),
-    ]:
-        if reduced:
-            await page.emulate_media(reduced_motion="reduce")
-        if mode:
-            await page.evaluate("s => new Promise(done => term.write(s, done))", mode)
-            if mode.endswith("?1004h"):
-                assert await page.evaluate("keys.splice(0)") == ["\x1b[I"]
-        for key, echo in [("a", "a"), ("Enter", "\r\n")]:
-            await page.keyboard.press(key)
-            await page.evaluate("s => new Promise(done => term.write(s, done))", echo)
-        assert await page.evaluate("keys.splice(0)") == ["a", "\r"]
-        assert await page.evaluate("moves") == expected
-        await page.evaluate("moves = 0")
+
+    async def echo(key, data):
+        await page.keyboard.press(key)
+        await page.evaluate("s => writeFrame(s)", data)
+
+    await echo("a", "a")
+    assert await page.evaluate("!layer.hidden && pixel(1) === empty")
+    await page.evaluate("move.finish()")
+    await page.wait_for_function("layer.hidden && pixel(1) === block")
+    await echo("Enter", "\r\n")
+    # A new edit while the cursor is between rows starts at the visible
+    # intermediate point. The IME anchor is already at the true destination.
+    await page.evaluate("""() => {
+      window.y = () => new DOMMatrix(getComputedStyle(layer).transform).f;
+      move.currentTime = move.effect.getTiming().duration / 2;
+      window.mid = y();
+      if (layer.hidden || !(mid > 0 && mid < term.textarea.offsetTop))
+        throw Error("Cursor did not interpolate between rows");
+    }""")
+    await echo("a", "a")
+    assert await page.evaluate("!layer.hidden && Math.abs(y() - mid) < 0.1")
+    await page.evaluate(r'writeFrame("\x1b[?25l")')
+    assert await page.evaluate("layer.hidden")
+    await echo("b", "b")  # An application may paint its own cursor.
+    assert await page.evaluate("layer.hidden")
+    assert await page.evaluate("keys.splice(0)") == ["a", "\r", "a", "b"]
+
+    # A long Return, including a scroll at the last row, should indicate
+    # the line change without traversing the entire width of the terminal.
+    for row in [2, 24]:
+        await page.evaluate(
+            r'row => writeFrame("\x1b[?25h\x1b[" + row + ";78H")', row
+        )
+        await echo("Enter", "\r\n")
+        await page.evaluate("""() => {
+          if (layer.hidden || new DOMMatrix(getComputedStyle(layer).transform).e > 1 ||
+              y() >= term.textarea.offsetTop) throw Error("Expected vertical Return");
+          move.finish();
+        }""")
+        await page.wait_for_function("layer.hidden")
+    assert await page.evaluate("keys.splice(0)") == ["\r", "\r"]
+
+    # Visible hardware cursor in an alternate-screen, mouse-aware program.
+    await page.evaluate(r'writeFrame("\x1b[?1049h\x1b[?1000h\x1b[?25h\x1b[5 q")')
+    await page.wait_for_function("!term.renderer.lastCursorShown")
+    await echo("a", "a")
+    assert await page.evaluate("!layer.hidden")
+    await echo("Backspace", "\b")
+    assert await page.evaluate("!layer.hidden && layer.getAnimations().length === 1")
+    await page.evaluate("term.setMotion(true, false)")
+    assert await page.evaluate("layer.hidden")
+    await echo("d", "d")
+    assert await page.evaluate("layer.hidden")
+    await page.evaluate("term.setMotion(true, true)")
+    await echo("e", "e")
+    assert await page.evaluate("!layer.hidden")
+    await page.evaluate("term.options.disableStdin = true")
+    assert await page.evaluate("layer.hidden")
+    await page.evaluate("term.options.disableStdin = false")
+    await page.emulate_media(reduced_motion="reduce")
+    await echo("c", "c")
+    assert await page.evaluate("layer.hidden")
+    assert await page.evaluate("keys.splice(0)") == ["a", "\x7f", "d", "e", "c"]
+    await page.evaluate(r'writeFrame("\x1b[?1000l\x1b[?1049l")')
 
 
 async def run():
@@ -351,6 +407,7 @@ async def exercise(root):
             assert await page.evaluate("copies.at(-1)") == "select"
         await page.evaluate("term.clearSelection()")
         await cursor_motion(page)
+        await scroll_motion(page)
         await page.evaluate("term.options.disableStdin = true")
         await press("Control+v")
         await press("Shift+Enter")

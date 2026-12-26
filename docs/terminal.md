@@ -58,6 +58,14 @@ Pi can send [Kitty graphics commands](https://sw.kovidgoyal.net/kitty/graphics-p
 
 Each pane caches up to 24 images and 32 million pixels total. An additional index holds up to 8 MiB of Base64 text per pane to reuse identical PNGs when an application retransmits them during scrolling. This saves decoding work in the browser. The full data still travels over the connection. Live PNGs are limited to 12 MiB each. Animation, relative or virtual placement, complex cropping, multiple placements per image and complete image scrollback are unsupported.
 
+## Desktop motion
+
+In **Settings → Preferences**, **Smooth scrolling** and **Smooth cursor motion** are independent. Both default to on. Each change applies immediately to terminals on this page without reconnecting. The browser remembers your choices. A system preference for reduced motion takes priority.
+
+- **Scrolling** animates confirmed row changes from wheel and trackpad input. Small trackpad movements still have to add up to a row. In a full-screen app, Portico waits for the app to redraw and animates only a recognizable scrolling section. A selection, an image overlay or an ambiguous change can skip the effect.
+- **Cursor motion** follows typing, Backspace, arrows and line changes after the terminal reports a move. During long wraps the cursor arrives from above the new line. If an editor plugin already animates its cursor, you can turn this off and keep smooth scrolling.
+- **Pi** normally draws its own cursor. For Pi 1.11.0, try `PI_HARDWARE_CURSOR=1 pi` for one session or set `"showHardwareCursor": true` in Pi's settings to let the terminal draw it. Portico leaves your Pi configuration alone.
+
 ## Scrollback and full-screen apps
 
 Use **Settings → Preferences → Scrollback lines** to request 5,000 (default), 10,000 or 50,000 lines per pane in the browser. The exact number retained by Ghostty depends on how lines fit into memory pages. Larger buffers use more memory, especially with wide terminals and multiple splits. Lowering the limit can immediately discard older lines. Raising it cannot retrieve history the server no longer supplies.

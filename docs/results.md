@@ -6,7 +6,7 @@ These comparisons document decisions on particular builds. Rerun the same worklo
 
 | Question | Compare |
 | --- | --- |
-| Why does text repaint after I stop scrolling? | [Scrollback redraws](#scrollback-redraws) |
+| Why does text repaint after I stop scrolling? | [Scrollback redraws](#scrollback-redraws) and [terminal motion](#terminal-motion) |
 | Can I type while output or uploads compete for the link? | [Limited links](#limited-network-links) and [uplink pressure](#terminal-uplink-pressure-and-diagnostics--2026-12-26) |
 | What delays the first usable screen? | [Startup](#application-module-startup--2026-12-26) and [first edit](#cold-text-editor--2026-12-26) |
 | What survives a switch or reconnect? | [Input switching](#local-input-switching--2026-12-26) and [copy after reconnect](#copy-after-reconnect) |
@@ -24,6 +24,22 @@ On 2026-12-27 we compared `466d82b` with the same adapter using an immediate scr
 | Cumulative renderer time | 331–347 ms | 37–49 ms |
 
 The change removes repeated work while the scrollbar appears and disappears. Twenty subsequent 3 px events still moved the viewport by three whole rows with an 18 px cell height. These measurements exclude compositor and display latency. They do not predict trackpad smoothness or continuous scrolling frame rates. The automated `mise run check rendering` scenario checks full-grid paint counts on a fixed 123 × 32 grid.
+
+## Terminal motion
+
+On 2026-12-27, use the same 125 × 44 Chromium grid and settled logs as the scrollback test above. Alternate smooth scrolling off, on, on, off. Send 30 upward and 30 downward pixel-mode wheel events of 3 px each, one per animation frame. Allow 12 more frames to settle. Sample the logical row offset plus the moving strip's remaining translation each frame, rounded to 0.01 CSS px.
+
+| Two trials per setting | Off | On |
+| --- | ---: | ---: |
+| Distinct vertical positions across five rows | 6 | 46 |
+| Grid paints containing text | 10 | 10 |
+| Frame interval p95 | 17 ms | 17 ms |
+| Chromium main-thread task time | 278–293 ms | 386–394 ms |
+| Temporary strip pixels | 0 | 1,485,000 |
+
+Both runs returned to the original row. The 18 px row threshold still took six events. The first intermediate position appeared two sampled frames later than the first unanimated step. The strip adds compositing work and about 5.7 MiB of uncompressed RGBA pixels at this size. These are instrumented headless measurements. Sampling computed styles adds work and does not measure physical display latency. [Pixel checks](../tests/scroll_motion.py) separately verify intermediate frames, stationary headers and prompts, and a single mouse report to a TUI.
+
+In isolated Pi 1.11.0, a local transcript of 180 numbered lines exercised three upward and three downward wheel events. All six moved the transcript while leaving the input area stationary. The [input probe](../tests/terminal_input_e2e.py) checks cursor handoff between edits, long Returns, application-hidden cursors, reduced motion and native drawing after the animation. Codex CLI 0.180.0 displayed motion in both default and inline modes. Pi displayed it with hardware cursor enabled and kept its own cursor by default. These checks used fresh home directories and no model account.
 
 ## Limited network links
 
@@ -239,9 +255,7 @@ On 2026-12-23 a disposable terminal wrote `✅C`, moved to column three with `CS
 
 ### Split focus and Chinese input
 
-On 2026-12-27, isolated Chromium sessions ran Pi 1.11.0 and Codex CLI 0.180.0 with fresh home directories and no model account. In each prompt, type a short string, move left, insert a character, scroll up and down, then press Backspace. All three configurations kept focus, displayed the expected edits and started zero cursor trails. Pi and Codex used alternate screens with mouse tracking. Codex with `--no-alt-screen` used the normal screen without mouse tracking. No prompt was submitted. This covers the tested modes and versions only.
-
-The [split test](../tests/ade_host_e2e.py) observed zero automatic size requests during a 200 ms pause with the divider held, then one per terminal on release. The [input probe](../tests/terminal_input_e2e.py) observed trails for a character and Return in a plain block-cursor terminal. The same input produced no trails in alternate-screen, mouse-tracking, application cursor, focus-reporting and reduced-motion cases.
+The [split test](../tests/ade_host_e2e.py) observed zero automatic size requests during a 200 ms pause with the divider held, then one per terminal on release.
 
 With two idle shells in a 1400 × 860 Chromium window, both Ghostty renderers originally scheduled blinks. Counting renderer calls that produced a paint over 2.4 seconds gave four per pane. The same probe with [focus handling](internals/terminal.md#ghostty-rendering-and-input) enabled gave four on the focused side and zero on the other. Opening search or dispatching a window blur produced zero paints on either side during the next sample. This measures idle cursor work only. A raw PTY requesting focus reports received one notification per transition and only the keystrokes addressed to it.
 

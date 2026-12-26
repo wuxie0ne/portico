@@ -46,6 +46,8 @@ const defaults = {
   family: "JetBrains Mono",
   fontSize: 15,
   scrollback: 5000,
+  smoothScroll: true,
+  smoothCursor: true,
   autoFit: true,
 };
 function loadPreferences() {
@@ -101,6 +103,8 @@ export function appearance() {
     scrollback: [5000, 10000, 50000].includes(prefs.scrollback)
       ? prefs.scrollback
       : 5000,
+    smoothScroll: prefs.smoothScroll,
+    smoothCursor: prefs.smoothCursor,
     fontFamily: terminalFontFamily(),
     fontSize: small.matches ? Math.min(14, prefs.fontSize) : prefs.fontSize,
     theme: night
@@ -677,6 +681,12 @@ export function initWorkspace() {
             ? el.checked
             : el.value;
       localStorage.porticoAppearance = JSON.stringify(prefs);
+      if (k === "smoothScroll" || k === "smoothCursor") {
+        // Motion changes leave cached connections and terminal grids intact.
+        for (const p of [...panels, ...terminalCache])
+          p.term?.setMotion(prefs.smoothScroll, prefs.smoothCursor);
+        return;
+      }
       applyPrefs();
     };
   $("#defaults").onclick = () => {
