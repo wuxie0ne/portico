@@ -2,6 +2,7 @@
 go = "1.27.3"
 python = "3.14.10"
 node = "24.22.3"
+pnpm = "12.28.0"
 uv = "0.13.10"
 
 [env]
@@ -15,8 +16,8 @@ depends = ["setup-ui", "setup-tests"]
 [tasks.setup-ui]
 description = "Prepare browser dependencies and build assets"
 run = """
-npm ci --ignore-scripts
-npm run build
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run build
 """
 
 [tasks.setup-tests]
@@ -28,21 +29,21 @@ uv pip sync --python .venv/bin/python tests/requirements.txt
 
 [tasks.ui-deps]
 description = "Sync this checkout's browser dependencies when the lockfile changes"
-sources = ["package.json", "package-lock.json"]
-outputs = ["node_modules/.package-lock.json"]
-run = "npm ci --ignore-scripts --prefer-offline --no-audit --no-fund"
+sources = ["package.json", "pnpm-lock.yaml"]
+outputs = ["node_modules/.modules.yaml"]
+run = "pnpm install --frozen-lockfile --ignore-scripts"
 
 [tasks.build]
 depends = ["ui-deps"]
 description = "Check production types and build browser assets"
-sources = ["scripts/*.ts", "frontend/**/*.ts", "tsconfig.json", "editor.ts", "markdown.ts", "static/ghostty-engine.ts", "static/ghostty-web.d.ts", "tsconfig.ui.json", "scripts/tsconfig.json", "package.json", "package-lock.json"]
+sources = ["scripts/*.ts", "frontend/**/*.ts", "tsconfig.json", "editor.ts", "markdown.ts", "static/ghostty-engine.ts", "static/ghostty-web.d.ts", "tsconfig.ui.json", "scripts/tsconfig.json", "package.json", "pnpm-lock.yaml"]
 outputs = ["static/ghostty-engine.js", "static/editor.bundle.js", "static/app.bundle.js"]
-run = "npm run build"
+run = "pnpm run build"
 
 [tasks.web-build]
 description = "Embed browser assets in the independent Go gateway"
 depends = ["build"]
-sources = ["server/**/*.go", "server/go.mod", "server/go.sum", "static/*", "scripts/web-assets.ts", "package-lock.json"]
+sources = ["server/**/*.go", "server/go.mod", "server/go.sum", "static/*", "scripts/web-assets.ts", "pnpm-lock.yaml"]
 outputs = ["dist/portico", "server/cmd/portico/public/ui/index.html"]
 run = """
 node scripts/web-assets.ts
@@ -59,9 +60,9 @@ run = "cd server && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o ../dist
 [tasks.browser-build]
 description = "Build the disposable browser probe separately from the embedded UI"
 depends = ["server-build", "web-build"]
-sources = ["frontend/**/*.ts", "scripts/app-options.ts", "scripts/build-app.ts", "tests/browser-probe.ts", "package.json", "package-lock.json"]
+sources = ["frontend/**/*.ts", "scripts/app-options.ts", "scripts/build-app.ts", "tests/browser-probe.ts", "package.json", "pnpm-lock.yaml"]
 outputs = ["dist/probe/app.bundle.js", "dist/probe/terminal-input.js", "dist/probe/engines.js"]
-run = "npm run build:probe"
+run = "pnpm run build:probe"
 
 [tasks.ade-setup]
 description = "Prepare the development server and private terminal core"
@@ -126,6 +127,7 @@ python -m tests.local_checks --only $usage_checks
 """
 
 [tasks.check-docs]
+depends = ["ui-deps"]
 description = "Check documentation links and commands"
 run = "node scripts/check-docs.ts"
 
@@ -133,8 +135,8 @@ run = "node scripts/check-docs.ts"
 depends = ["ui-deps"]
 description = "Check frontend contracts, translations and models without a gateway or browser"
 run = """
-npm run lint
-npm test
+pnpm run lint
+pnpm test
 """
 
 [tasks.check-local]
@@ -147,8 +149,8 @@ git --attr-source=HEAD --version >/dev/null 2>&1 || {
 }
 node scripts/check-docs.ts
 ruff check .
-npm run lint
-npm test
+pnpm run lint
+pnpm test
 (cd server && go test ./...)
 python -m unittest
 python -m tests.local_checks

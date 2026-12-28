@@ -26,7 +26,7 @@ mise install
 mise run setup-ui
 ```
 
-Go builds the services and Node builds the UI. To work on the [test suite](testing.md#local-checks), run `mise run setup` instead of `mise run setup-ui`, or add `mise run setup-tests` later. Python and uv support the test clients. The full suite needs Git 2.41 or later on the test process's PATH.
+Go builds the services. Use the pinned pnpm and Node versions for the UI. Each checkout has its own dependency links into a shared pnpm store. When switching an existing checkout from npm, remove its old generated `node_modules/` directory before running `mise run setup-ui`. To work on the [test suite](testing.md#local-checks), run `mise run setup` instead of `mise run setup-ui`, or add `mise run setup-tests` later. Python and uv support the test clients. The full suite needs Git 2.41 or later on the test process's PATH.
 
 ### Start the host and gateway
 

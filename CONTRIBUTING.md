@@ -16,7 +16,7 @@ The gateway and execution server share a Go module and deploy independently. Kee
 
 Import TypeScript modules directly from their owners. Keep state transitions testable without a document and register page effects at startup. Keep English and Simplified Chinese UI strings in sync. Write project documentation in English.
 
-For interactive edits, run `mise run serve` and `mise exec -- npm run watch:app` in separate shells. Rebuild with `mise run web-build` and restart after changing public filenames, editor sources or dependencies.
+For interactive edits, run `mise run serve` and `mise exec -- pnpm run watch:app` in separate shells. Rebuild with `mise run web-build` and restart after changing public filenames, editor sources or dependencies.
 
 ## Keeping documentation current
 

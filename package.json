@@ -1,6 +1,7 @@
 {
   "name": "portico",
   "type": "module",
+  "packageManager": "pnpm@12.28.0",
   "dependencies": {
     "@codemirror/commands": "6.11.2",
     "@codemirror/lang-cpp": "6.0.3",
@@ -26,6 +27,7 @@
     "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
+    "@types/estree": "1.0.11",
     "@types/markdown-it": "14.2.0",
     "@types/node": "24.19.5",
     "@typescript-eslint/parser": "8.77.0",
@@ -35,15 +37,15 @@
     "typescript": "5.9.3"
   },
   "scripts": {
-    "build": "npm run typecheck && npm run build:app && npm run build:engine && npm run build:editor",
-    "lint": "npm run typecheck:base && tsc -p tests && node scripts/lint.ts",
+    "build": "pnpm run typecheck && pnpm run build:app && pnpm run build:engine && pnpm run build:editor",
+    "lint": "pnpm run typecheck:base && tsc -p tests && node scripts/lint.ts",
     "build:app": "node scripts/build-app.ts",
     "watch:app": "node scripts/build-app.ts --watch",
     "build:probe": "node scripts/build-app.ts --probe",
     "build:engine": "esbuild static/ghostty-engine.ts --bundle --external:./ghostty-web.js --format=esm --outfile=static/ghostty-engine.js",
     "build:editor": "esbuild editor.ts --bundle --format=esm --minify --splitting --outdir=static --entry-names=editor.bundle --chunk-names=editor-chunk-[hash]",
     "typecheck:base": "tsc -p tsconfig.json && tsc -p scripts",
-    "typecheck": "npm run typecheck:base && tsc -p tsconfig.ui.json",
+    "typecheck": "pnpm run typecheck:base && tsc -p tsconfig.ui.json",
     "test": "tsc -p frontend/tsconfig.tests.json && node --test \"frontend/**/*.test.ts\""
   }
 }

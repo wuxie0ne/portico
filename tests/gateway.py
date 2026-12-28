@@ -62,7 +62,7 @@ async def executable(state, config, broker, *, ca=None, probe=False):
     # The protocol and asset suites must exercise the embedded release bundle.
     assets = ROOT / "dist" / "probe"
     if probe and not (assets / "app.bundle.js").is_file():
-        raise RuntimeError("Missing browser probe. Run npm run build:probe first.")
+        raise RuntimeError("Missing browser probe. Run pnpm run build:probe first.")
     proc = await asyncio.create_subprocess_exec(
         str(binary),
         "serve",
