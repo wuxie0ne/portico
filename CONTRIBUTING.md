@@ -14,6 +14,8 @@ The gateway and execution server share a Go module and deploy independently. Kee
 | Execution server | [Command](server/cmd/ade-server/), [host](server/internal/host/), [terminals](server/internal/terminal/), [disk and Git](server/internal/disk/), [agents](server/internal/agent/) |
 | Build and deployment | [Build commands](server/cmd/build/), [scripts](scripts/), [pinned browser dependencies](docs/internals/browser.md#sources-and-dependencies), [service examples](deploy/) |
 
+For a UI change, use the [page design review](docs/page-design.md#short-review-record) to explain the user task, placement, return path and evidence. Apply it to the affected workflow, including changes to existing controls.
+
 Import TypeScript modules directly from their owners. Keep state transitions testable without a document and register page effects at startup. Keep English and Simplified Chinese UI strings in sync. Write project documentation in English.
 
 For interactive edits, run `mise run serve` and `mise exec -- pnpm run watch:app` in separate shells. Rebuild with `mise run web-build` and restart after changing public filenames, editor sources or dependencies.
