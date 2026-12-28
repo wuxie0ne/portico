@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -323,12 +324,40 @@ func (e *Endpoint) Request(ctx context.Context, path string, body any, query url
 	return data, nil
 }
 
+// ForwardTCP owns client until both peers finish or either lease ends.
+// ready reports the host handshake, independent of service availability.
+func (e *Endpoint) ForwardTCP(ctx context.Context, client *net.TCPConn, port int, ready func(error)) error {
+	defer client.Close()
+	if port < 1 || port > 65535 {
+		err := errors.New("invalid TCP port")
+		ready(err)
+		return err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer context.AfterFunc(e.lifetime, cancel)()
+	ws, err := e.stream(ctx, "forward?port="+strconv.Itoa(port), false, host.TCPForward)
+	ready(err)
+	if err != nil {
+		return err
+	}
+	defer ws.CloseNow()
+	return host.RelayTCP(ctx, client, ws)
+}
+
 func (e *Endpoint) Stream(ctx context.Context, path string, compress bool) (*websocket.Conn, error) {
+	return e.stream(ctx, path, compress, "")
+}
+
+func (e *Endpoint) stream(ctx context.Context, path string, compress bool, capability string) (*websocket.Conn, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	client, h, _, err := e.connection(ctx, path == "terminals/events")
+	client, h, info, err := e.connection(ctx, path == "terminals/events")
 	if err != nil {
 		return nil, err
+	}
+	if capability != "" && !slices.Contains(info.Capabilities, capability) {
+		return nil, ErrIncompatible
 	}
 	opts := &websocket.DialOptions{HTTPClient: client, HTTPHeader: h}
 	if compress && e.Socket == "" {

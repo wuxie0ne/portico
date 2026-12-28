@@ -1657,6 +1657,10 @@ summary {
   .pageTitle h1 {
     font-size: 18px;
   }
+  #portsOpen svg,
+  #logout svg {
+    display: none;
+  }
   .prefs,
   #machineGrid {
     grid-template-columns: 1fr;

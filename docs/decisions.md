@@ -60,6 +60,12 @@ Updating the gateway can require a browser reload. This is cheaper to maintain t
 
 See [build tasks](../mise.toml), [browser packaging](internals/browser.md), [local data import](../frontend/workspace/storage.ts) and [host protocol](protocol.md).
 
+## Forward TCP at the gateway
+
+Two execution hosts can run services on the same loopback port. A user with a reverse proxy can route two existing hostnames to distinct gateway ports. A user on a private network can bind a specific gateway IP instead. Both workflows use the same [forwarding records](../server/internal/web/port_forward.go) across workspaces and browser sessions.
+
+A TCP stream preserves application protocols and half-closes. The operator supplies client authentication and any external TLS or DNS configuration. A browser login authorizes management only. Make this exposure visible before enabling a row, default to loopback and limit destinations to the selected host's IPv4 loopback. Revisit the boundary if common applications need protocol-aware access controls. The [TLS integration test](../tests/test_ports.py) checks restart, delivery and explicit shutdown.
+
 ## Recording the next decision
 
 When a real workflow changes, update the relevant section in the same change. State the user constraint, what was chosen, the cost someone pays and the evidence that would justify reconsideration. Link the implementation and a test or measurement. Put a decision affecting only one subsystem in its own design note. Keep proposed work in [direction](direction.md) and superseded implementation details in Git.

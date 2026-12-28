@@ -28,6 +28,7 @@ Use `mise run setup` and `mise run ade-setup` for the clients, server and dispos
 | Workflow | Example |
 | --- | --- |
 | Shared layout, tab switching and dragging | `mise run check sync tabs drag` |
+| Forward TCP from desktop and stop it on a phone | `mise run check ports` and `mise run test tests.test_ports` |
 | Phone replies across hosts | `mise run check reply` |
 | Silent socket loss and host restart | `mise run check stall host-return` |
 | File transfers and pinned comparisons | `mise run check write commit-pane` |

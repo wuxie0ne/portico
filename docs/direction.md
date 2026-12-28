@@ -27,6 +27,8 @@ Terminals and multi-machine continuity take priority over breadth of tooling. A 
 
 AI tools are optional participants. Keep existing [terminal and managed agent workflows](agents.md) reliable, preserve permission boundaries and protect drafts. Expanding agent orchestration is **deferred**. The product must remain useful without an agent service, model subscription or credentials. ADE means *Agentic Development Environment* and remains in host names and commands.
 
+A user can reach a service on a connected machine by [forwarding a TCP port](guide.md#forward-a-tcp-port) on the gateway. Keep this optional and independent of DNS providers. The operator chooses how clients reach the gateway and controls external access.
+
 ## Questions worth testing
 
 - **Time to resume.** When a link stalls during a transfer, how long until the focused terminal displays correct output again? Measure recovery, queued input and resource use alongside throughput.

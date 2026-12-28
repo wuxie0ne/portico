@@ -473,6 +473,17 @@ export function initMachines() {
   $("#machineOpen").onclick = () => openMachines();
   $("#machineReload").onclick = reloadManager;
   $("#machineClose").onclick = () => goBack();
+  let fromSettings = false;
+  $("#portsOpen").onclick = () => {
+    if (page !== "ports") fromSettings = page === "machines";
+    navigate("ports");
+    $("#portAdd").focus();
+  };
+  $("#portsClose").onclick = () => {
+    if (!fromSettings) return goBack();
+    openMachines();
+    $("#portsOpen").focus();
+  };
   window.addEventListener("portico-language", () => {
     if (page !== "machines") {
       editRevision = undefined;

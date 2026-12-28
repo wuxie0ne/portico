@@ -46,7 +46,7 @@ func identity(dir string) (Info, error) {
 		return Info{}, errors.New("invalid host identity")
 	}
 	name, _ := os.Hostname()
-	return Info{string(data), uuid.NewString(), Version, Protocol, runtime.GOARCH, name, []string{"local_input", "snapshot", "files", "git", "acp", "review_checks", "diagnostics"}}, nil
+	return Info{string(data), uuid.NewString(), Version, Protocol, runtime.GOARCH, name, []string{"local_input", "snapshot", "files", "git", "acp", "review_checks", "diagnostics", TCPForward}}, nil
 }
 
 func listen(path string) (net.Listener, error) {
@@ -152,6 +152,7 @@ func Run(ctx context.Context, c Config, remote bool, register Services) error {
 	c.Instance = info.Instance
 	acl.HostID = info.HostID
 	mux.HandleFunc("GET /v1/diagnostics", diagnostics(c))
+	mux.HandleFunc("GET /v1/forward", forwardTCP)
 	checked := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "POST" && (r.URL.Path == "/v1/agents" || r.URL.Path == "/v1/review-summary") {
 			f, err := MaintenanceLock(c.State, false)

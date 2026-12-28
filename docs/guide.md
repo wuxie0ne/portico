@@ -148,6 +148,22 @@ Templates stay in this browser. The workspace they create syncs like other works
 
 Clearing site data resets browser preferences and signs you out. The shared layout returns after sign-in.
 
+## Forward a TCP port
+
+Suppose two execution hosts each run a web app on `127.0.0.1:3001`. On a desktop or phone, open **Settings → Ports** or search for `>ports` in Quick switch.
+
+1. Choose **+**. Keep the gateway IP at `127.0.0.1`, enter gateway port `9001`, select the first host, enter target port `3001` and save. The new row starts off.
+2. Check the address and target, then switch the row on. Repeat with gateway port `9002` and the second host.
+3. On the gateway machine, connect to ports 9001 and 9002. On another device, `127.0.0.1` points to that device. Use a private proxy on the gateway or select a reachable gateway IP when editing the row.
+
+**Anyone who can reach the listening address and port can connect without a Portico login.** The target sees a connection from its own loopback interface. Forward only trusted services. Use a separate browser hostname for web applications because [cookies can cross ports](https://www.rfc-editor.org/rfc/rfc6265#section-8.5). Changing a target leaves existing cookies, site storage and open pages associated with the previous browser origin.
+
+Choose the gateway's Tailscale or LAN IP for access over that network. A public address must be assigned locally to bind it directly. `0.0.0.0` listens on all IPv4 interfaces and `::` on all IPv6 interfaces, including interfaces added later. Before enabling, restrict incoming traffic and arrange authentication and encryption appropriate to the service. Portico leaves DNS, TLS termination, firewall rules and NAT to the operator.
+
+The switch applies across workspaces and devices. Enabled rows stay active after logout and resume after gateway restart. Switch a row off to close existing connections and release the port before editing or deleting it. The target process keeps running.
+
+**Listening** means the gateway bound the socket. The host connection and service are tried on demand. Upgrade the selected execution server if it lacks forwarding support. If the IP is missing at startup, the gateway waits for that exact IP. If a port is occupied, resolve the conflict and switch the row off and on. After a connection drops, reconnect from the client. Portico never replays the stream.
+
 ## Recover after a disconnection
 
 The pane keeps its last screen. Wait for the connection and input indicator before typing. With page input enabled, typing resumes automatically after the terminal reconnects. Portico never replays uncertain input. **Check the last command and its effects before trying it again.**

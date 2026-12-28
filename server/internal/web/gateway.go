@@ -128,10 +128,17 @@ func (c Config) Serve(ctx context.Context, dir, socket string, ui http.Handler, 
 	if err != nil {
 		return err
 	}
+	ports, err := newPortForwards(filepath.Join(dir, "ports.json"), hosts)
+	if err != nil {
+		return err
+	}
+	defer ports.Close()
 	mux := http.NewServeMux()
 	a.register(mux)
 	layouts.register(mux, hosts)
 	tasks.register(mux)
+	mux.Handle("GET /api/ports", ports)
+	mux.Handle("POST /api/ports", ports)
 	mux.Handle("GET /api/machines", hosts)
 	mux.Handle("POST /api/machines", hosts)
 	registerRelay(mux, hosts, tasks)

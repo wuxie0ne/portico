@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="/review-checks.css" />
   <link rel="stylesheet" href="/resources.css" />
   <link rel="stylesheet" href="/inspector.css" />
+  <link rel="stylesheet" href="/ports.css" />
   <!-- /bundle -->
   <body>
     <form id="login" hidden>
@@ -621,9 +622,19 @@
           </div>
           </div>
         </div>
+        <div id="ports" class="page" hidden>
+          <div class="pageTitle">
+            <h1>端口转发</h1>
+            <button id="portRefresh" data-icon="refresh" title="刷新"></button>
+            <button id="portAdd" class="primary" data-icon="plus" title="添加转发"></button>
+            <button id="portsClose" data-icon="x" title="返回"></button>
+          </div>
+          <div id="portsBody"></div>
+        </div>
         <div id="machines" class="page" hidden>
           <div class="pageTitle">
             <h1>设置</h1>
+            <button id="portsOpen" data-icon="network" title="端口转发" aria-controls="ports">端口</button>
             <button id="logout" data-icon="logout">退出登录</button>
             <button id="machineClose" data-icon="x" title="返回"></button>
           </div>

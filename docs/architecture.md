@@ -43,6 +43,12 @@ A [paired server](host.md#connect-a-remote-host-over-https) has separate Unix li
 
 Each enabled endpoint owns its connection pool. Changes to the Unix socket device, inode or change time retire the pool and force fresh verification. Requests share the transport but read the current credential and check file permissions independently. Disabling a host disconnects that gateway's clients. Revoking a device on the execution server cancels its requests and streams. Neither action can retract a command already delivered to a PTY.
 
+## TCP forwarding
+
+The [gateway API](../server/internal/web/ports.go) lists interface addresses only for authenticated users. The [listener manager](../server/internal/web/port_forward.go) persists desired state in `ports.json` under the gateway state directory. A revision covers both forwarding records and the host registry. Each active listener holds its original endpoint lease. Stopping the listener cancels its streams. A changed host route requires review and a new save. The endpoint verifies the persistent host identity on connection.
+
+Each incoming connection gets a separate [execution stream](protocol.md#tcp-forwarding). The gateway accepts up to 128 rules, 32 simultaneous connections per listener and 128 total. Excess connections close without queuing. A listening socket gives no evidence that the target service is healthy. See [operating instructions](guide.md#forward-a-tcp-port).
+
 ## What survives interruption
 
 | Event | Surviving state | Recovery |

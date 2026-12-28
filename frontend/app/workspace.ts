@@ -212,7 +212,7 @@ export function navigate(id) {
     .querySelectorAll<HTMLElement>(".page")
     .forEach((el) => (el.hidden = el.id !== id));
   if (small.matches) $("aside").hidden = true;
-  else if (id !== "panes" && id !== "machines") $("aside").hidden = false;
+  else if (id !== "panes" && id !== "machines" && id !== "ports") $("aside").hidden = false;
   placeSettings();
   $("#sidebar").setAttribute("aria-expanded", !$("aside").hidden);
   for (const [button, view] of Object.entries({

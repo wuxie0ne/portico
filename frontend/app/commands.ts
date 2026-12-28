@@ -444,6 +444,7 @@ export function initCommands() {
       if (!small.matches)
         add("工作区布局预设", "split", () => openPresetDialog?.());
       add("活动总览", "activity", () => $("#overviewOpen").click());
+      add("端口转发", "network", () => $("#portsOpen").click(), tr("设置"), "", "ports TCP");
       add("刷新会话", "refresh", () => refresh());
       add("切换明暗主题", "theme", () => {
         const select = $("#theme");

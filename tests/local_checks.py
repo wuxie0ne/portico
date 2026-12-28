@@ -50,6 +50,7 @@ INDEPENDENT = {
     "prompts": "terminal_history_e2e",
     "program-records": "program_records_e2e",
     "pairing": "pairing_e2e",
+    "ports": "ports_e2e",
     "agents": "agents_e2e",
     "prompt-receipt": "prompt_receipt_e2e",
     "permission-peek": "permission_peek_e2e",

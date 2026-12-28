@@ -13,6 +13,19 @@ from tests.hc_fixture import isolated_hc
 from tests.host_client import HostClient
 
 
+async def tcp_echo(reader, writer):
+    try:
+        while chunk := await reader.read(8192):
+            writer.write(chunk)
+            await writer.drain()
+        writer.write(b"finished")
+        await writer.drain()
+    except ConnectionError:
+        pass
+    finally:
+        writer.close()
+
+
 def echo_profiles():
     return {
         "Echo": [

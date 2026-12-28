@@ -35,6 +35,14 @@ The [gateway](../server/internal/web/pairing.go) limits new pairings to eligible
 
 Remote operations after enrollment require bearer authentication. Revocation cancels requests and closes streams associated with that grant. After a network failure, verify removal on the host. Keep credentials, invitations, private paths and terminal bytes out of logs.
 
+## TCP forwarding
+
+`tcp_forward` is optional. For each accepted client the gateway opens one authenticated WebSocket to `GET /v1/forward?port=3001`. The sole parameter is a canonical decimal TCP port from 1 to 65535. The [execution server](../server/internal/host/forward.go) dials only `127.0.0.1` after the upgrade. A successful handshake confirms protocol support, independent of whether the service accepts connections.
+
+Each direction carries uncompressed binary messages of up to 32 KiB. An empty binary message ends that direction and half-closes the receiving TCP socket for writing. The reverse direction can still deliver data. Cancellation or a broken stream closes the connection without replay.
+
+The browser manages gateway listeners through authenticated `GET /api/ports` and `POST /api/ports`. Send the current revision with each save, enable, disable or delete. Reload after a conflict or uncertain response. Clients of a forwarded port connect directly to its TCP listener outside the browser API.
+
 ## Terminals
 
 | Request | Contract |
