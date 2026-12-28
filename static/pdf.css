@@ -1,0 +1,50 @@
+.pdfBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 3px;
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--rule);
+}
+.pdfBar button,
+.pdfBar input {
+  padding: 0;
+  min-width: 32px;
+  height: 32px;
+}
+.pdfBar input {
+  width: 4em;
+  text-align: center;
+}
+.pdfFit {
+  width: 3.5em;
+  font-variant-numeric: tabular-nums;
+}
+.pdfSheet {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--bg);
+  scrollbar-gutter: stable;
+}
+.pdfSheet canvas {
+  display: block;
+  margin-inline: auto;
+  background: white;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .pdfBar button,
+  .pdfBar input {
+    min-width: 44px;
+    height: 44px;
+  }
+  .pdfBar input {
+    width: 3em;
+    font-size: 16px;
+  }
+}

@@ -66,12 +66,16 @@ class Assets(unittest.IsolatedAsyncioTestCase):
         for name in (
             b"ghostty-engine.js",
             b"editor.bundle.js",
+            b"pdf.js",
+            b"pdf.worker.js",
         ):
             ref = re.search(rb"/" + re.escape(name) + rb"\?v=[a-f0-9]{24}", bundled)
             self.assertIsNotNone(ref, name)
             response = await self.get(ref[0].decode(), "identity")
             self.assertIn("immutable", response.headers["Cache-Control"])
             await response.read()
+        license = await self.get("/pdf.LICENSE")
+        self.assertIn("Apache License", await license.text())
         source = re.sub(rb"\?v=[0-9a-f]{24}", b"", bundled)
         offset = 0
         index = Path("static/index.html").read_bytes()

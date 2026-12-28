@@ -6,12 +6,26 @@ article.resourcePane > :not(nav, .resourceBody) {
 .treeBrowser,
 .treePreview,
 .resourceDetail,
+.documentView,
 .resourceArea {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0;
   min-width: 0;
+}
+#preview:has(.documentView) {
+  padding: 0;
+}
+#preview > div:has(.documentView) {
+  display: flex;
+  flex-direction: column;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .reader #mdToggle button, .reader .filesHead button, .reader #download {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 .resourceBody {
   margin: 1px;

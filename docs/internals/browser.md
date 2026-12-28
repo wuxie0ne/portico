@@ -30,6 +30,8 @@ The [asset handler](../../server/internal/webassets/assets.go) groups styles ins
 
 The entry document always requires revalidation. Other assets earn immutable caching only for an exact version match. Unversioned and mismatched URLs require revalidation. HTML, JavaScript, CSS and WASM can use gzip, with compressed bytes computed once per asset. For clients accepting Brotli, the build includes precompressed Ghostty JS and WASM. These stable files dominate startup requests and need no runtime substitutions. Recheck the binary size trade-off against [cold transfers](../results.md) after runtime upgrades. Skip compression for fonts and range requests. A user file from an authenticated route must never inherit the asset policy, even if it has a script or stylesheet extension.
 
+The [PDF viewer](../../frontend/app/pdf-preview.ts) imports PDF.js only when a PDF passes size and format checks. The gateway fingerprints the reader and worker and embeds the supporting fonts, CMaps, codecs and licenses. Keep these assets from the same locked package version. The [reader](../../frontend/files/pdf.ts) bounds the downloaded bytes and canvas dimensions. Rendering to a canvas keeps document actions out of the application but provides no text layer.
+
 ## Interaction boundaries
 
 Desktop browsers expose the full layout controls. Phones show one focused pane and use the session list to navigate the same layout. This keeps project organization and split ratios intact without requiring precise drags or small tab targets. Checking progress should leave the keyboard closed and the remote grid unchanged. The user can explicitly start a draft, open terminal keys or request a resize. Revisit phone layout editing if organizing terminals becomes a common touch workflow.

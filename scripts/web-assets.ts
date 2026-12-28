@@ -1,5 +1,5 @@
 // Stage only browser dependencies, never a checkout or configuration file.
-import { readFileSync, writeFileSync, copyFileSync, mkdirSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, copyFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { brotliCompressSync, constants } from "node:zlib";
 
 const out = "server/cmd/portico/public/ui";
@@ -16,6 +16,21 @@ for (const name of [
   "ghostty-web.js", "ghostty.wasm", "ghostty.LICENSE", "ghostty-web.LICENSE",
   "nerd.LICENSE", "nerd.woff2", "symbols.woff2",
 ]) copy(name);
+
+// Stage the browser reader and its worker together. PDF.js asks for CMaps,
+// standard fonts and image codecs only when the document needs them.
+const pdf = "node_modules/pdfjs-dist/";
+copy("pdf.js", pdf + "legacy/build/pdf.min.mjs");
+copy("pdf.worker.js", pdf + "legacy/build/pdf.worker.min.mjs");
+copy("pdf.LICENSE", pdf + "LICENSE");
+for (const dir of ["cmaps", "standard_fonts", "wasm", "iccs"]) {
+  for (const name of readdirSync(pdf + dir)) {
+    if (name.includes("quickjs") || name.includes("QUICKJS")) continue;
+    const source = pdf + dir + "/" + name;
+    if (name.startsWith("LICENSE")) copy("pdf-" + dir + "-" + name + ".LICENSE", source);
+    else if (/\.(bcmap|pfb|ttf|wasm|icc)$|_nowasm_fallback\.js$/.test(name)) copy(name, source);
+  }
+}
 
 // Follow only the entry's current split chunks. Stale builds stay out of releases.
 const modules = new Set(["editor.bundle.js"]);

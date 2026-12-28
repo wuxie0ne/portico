@@ -138,6 +138,7 @@ func Register(mux *http.ServeMux, gitBin string, t Terminals, a Agents) {
 			return fileRequest(w, r.WithContext(ctx), action)
 		}))
 	}
+	mux.HandleFunc("GET /v1/files/site", siteHandler())
 	mux.HandleFunc("GET /v1/files/write", s.serve(upload))
 	for _, pattern := range []string{"GET /v1/files/git-files", "GET /v1/files/git-status", "GET /v1/files/git-diff", "POST /v1/files/git-diff", "GET /v1/files/commits/git-status", "GET /v1/files/commits/git-diff"} {
 		mux.HandleFunc(pattern, s.serve(s.gitRequest))

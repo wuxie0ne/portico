@@ -21,6 +21,7 @@ import (
 var Version = "dev"
 
 const Protocol = 2
+const FileSite = "file_site"
 
 type Info struct {
 	HostID       string   `json:"host_id"`
@@ -46,7 +47,7 @@ func identity(dir string) (Info, error) {
 		return Info{}, errors.New("invalid host identity")
 	}
 	name, _ := os.Hostname()
-	return Info{string(data), uuid.NewString(), Version, Protocol, runtime.GOARCH, name, []string{"local_input", "snapshot", "files", "git", "acp", "review_checks", "diagnostics", TCPForward}}, nil
+	return Info{string(data), uuid.NewString(), Version, Protocol, runtime.GOARCH, name, []string{"local_input", "snapshot", "files", "git", "acp", "review_checks", "diagnostics", TCPForward, FileSite}}, nil
 }
 
 func listen(path string) (net.Listener, error) {

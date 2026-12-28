@@ -1,5 +1,27 @@
 // Only UI labels are translated. Keep host data out of this dictionary.
 export const messages = Object.freeze({
+  "PDF 页码": "PDF page number",
+  "放大": "Zoom in",
+  "缩小": "Zoom out",
+  "适应宽度": "Fit to width",
+  "正在加载 PDF…": "Loading PDF…",
+  "PDF 超过 32 MiB，请下载查看": "PDF exceeds 32 MiB. Download to view.",
+  "无法预览 PDF，请下载查看": "Cannot preview PDF. Download to view.",
+  "PDF 需要密码，请下载查看": "Password required. Download the PDF to open it.",
+  // HTML site preview
+  "预览根目录": "Preview root",
+  "脚本": "Scripts",
+  "启用脚本": "Enable scripts",
+  "停用脚本": "Disable scripts",
+  "请在独立的子目录中启用脚本": "Open a dedicated subfolder to enable scripts.",
+  "重新打开入口页": "Reload entry page",
+  "脚本可以读取预览目录内的站点资源。仅在信任此目录及其子目录中的内容时启用。": "Scripts can read site resources in this folder. Enable them only if you trust this folder and all its subfolders.",
+  "信任并启用": "Trust and enable",
+  "请升级目标主机的 ADE Server 以预览网页。": "Update ADE Server on the target host to preview web pages.",
+  "网页不可用，请检查主机连接和文件。": "Page unavailable. Check the host connection and file.",
+  "网页预览数量已达上限，请关闭其他预览后重试。": "Too many open web previews. Close another preview and try again.",
+  "无法使用此预览目录或入口文件。": "This preview root or entry file cannot be used.",
+
   // Gateway TCP forwards
   "端口": "Ports",
   "端口转发": "Port forwarding",
@@ -58,6 +80,7 @@ export const messages = Object.freeze({
   "查看所选行的工作树差异": "Show selected lines in working tree diff",
   "引用所选行到草稿": "Quote selected lines into draft",
   "请先保存或重新加载完整文件": "Save or reload the complete file first",
+  "预览前请先保存 HTML 文件": "Save the HTML file before previewing it",
   "未在当前差异中核对到所选行，仅显示文件差异": "Could not verify the selected lines. Showing the file diff only.",
   "当前工作树的变更列表中没有此文件": "This file is absent from the current working tree changes",
   "命令历史": "Command history",
@@ -1417,6 +1440,10 @@ export const messages = Object.freeze({
 // The gateway sends stable codes. Localize only recognized API errors,
 // independently of the operating system language and any host output.
 export const gatewayErrors = Object.freeze({
+  "portico.site_unsupported": "请升级目标主机的 ADE Server 以预览网页。",
+  "portico.site_unavailable": "网页不可用，请检查主机连接和文件。",
+  "portico.site_limit": "网页预览数量已达上限，请关闭其他预览后重试。",
+  "portico.site_invalid": "无法使用此预览目录或入口文件。",
   "portico.host_credentials": "ADE 主机拒绝了连接凭证",
   "portico.host_incompatible": "主机身份或协议不匹配，请检查地址和 ADE Server 版本",
   "portico.repository_changed": "仓库已变化，请重新检查",

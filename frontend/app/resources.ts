@@ -4,6 +4,7 @@ import { joinPath } from "../files/paths.ts";
 import { isResource, paneKey, samePane, validResource } from "../workspace/target.ts";
 import { agents } from "./agents.ts";
 import { form, login } from "./auth.ts";
+import { documentType, mountDocument } from "./document-preview.ts";
 import { element, icon, localKey } from "./dom.ts";
 import { bindFileCopy } from "./file-copy.ts";
 import { openFileAt } from "./files.ts";
@@ -13,6 +14,7 @@ import { draggablePath } from "./paths.ts";
 import { reportLocations } from "./report-locations.ts";
 import { mac } from "./shortcuts.ts";
 import { sourcePreview } from "./source-preview.ts";
+import { transfers } from "./transfers.ts";
 import { openResource, resourceRevision } from "./views.ts";
 import { active, currentTarget, page, panels, small } from "./workspace.ts";
 
@@ -140,7 +142,7 @@ export function initResources() {
     setMessage(node(togglePreview, "span", ""), "预览");
     const peek = action(controls, "resourceQuick", "快速预览（空格）", "eye", quick);
     const edit = action(controls, "resourceEdit", "在编辑器中打开", "pencil",
-      () => openFileAt(host, selected.dataset.path));
+      () => openFileAt(host, selected.dataset.path, undefined, documentType(selected.dataset.path) === "html"));
     peek.disabled = edit.disabled = true;
     let selected;
     let restore = state.selected;
@@ -689,9 +691,10 @@ export function initResources() {
     // Keep only the latest explicit jump during a read. A normal revisit
     // restores the scroll position without replaying a line request.
     let pending, jump, warning;
+    const type = documentType(path);
     if (!inline) {
-      action(controls, "resourceEdit", "在编辑器中打开", "pencil",
-        () => openFileAt(host, path));
+      if (type !== "pdf") action(controls, "resourceEdit", "在编辑器中打开", "pencil",
+        () => openFileAt(host, path, undefined, type === "html"));
       fileReaders.set(panel, (line) => {
         if (jump) jump(line);
         else pending = line;
@@ -716,8 +719,14 @@ export function initResources() {
     }
     loading(area, signal, async () => {
       const data = await read(host, "preview", path, signal);
-      if (data.image || data.text == null) ready();
+      if (data.image || data.text == null || type === "pdf") ready();
       if (data.image) return image(area, host, path, data, signal, state);
+      const file = { host, path, size: data.size };
+      if (type) {
+        action(controls, "resourceDownload", "下载文件", "download",
+          () => transfers.download(host, path, data.size));
+        if (type === "pdf" || data.text == null) return mountDocument(area, file, signal);
+      }
       if (data.text == null) return note(area, "二进制或非 UTF-8 文件，无法预览");
       const { load } = await import("/editor.bundle.js");
       const lib = await load(path);
@@ -744,23 +753,33 @@ export function initResources() {
       position(cm.view.scrollDOM, state, "sourceScroll", signal);
 
       let toggle;
-      if (cm.language === "Markdown") {
-        const rendered = node(area, "div", "resourceMarkdown markdown");
-        position(rendered, state, "markdownScroll", signal);
-        rendered.tabIndex = 0;
-        lib.render(node(rendered, "div", ""), data.text, path,
-          (next) => openResource(panel, "preview", next, host));
+      if (cm.language === "Markdown" || type === "html") {
+        let rendered, mounting: AbortController;
+        if (type !== "html") {
+          rendered = node(area, "div", "resourceMarkdown markdown");
+          position(rendered, state, "markdownScroll", signal);
+          rendered.tabIndex = 0;
+          lib.render(node(rendered, "div", ""), data.text, path,
+            (next) => openResource(panel, "preview", next, host));
+        }
+        const display = () => {
+          source.hidden = wrap.hidden = !state.source;
+          toggle.ariaPressed = String(!!state.source);
+          if (rendered) rendered.hidden = !!state.source;
+          else if (state.source) mounting?.abort();
+          else {
+            mounting = new AbortController();
+            mountDocument(area, file, AbortSignal.any([signal, mounting.signal]));
+          }
+          if (state.source) cm.view.requestMeasure();
+        };
         toggle = action(controls, "resourceSourceToggle", "源码", "code", () => {
-          rendered.hidden = state.source = !rendered.hidden;
-          source.hidden = wrap.hidden = !rendered.hidden;
-          toggle.ariaPressed = String(rendered.hidden);
-          if (rendered.hidden) cm.view.requestMeasure();
+          state.source = !state.source;
+          display();
         });
-        toggle.ariaPressed = "false";
-        source.hidden = wrap.hidden = true;
-        if (state.source) toggle.click();
+        display();
       }
-      if (data.truncated) note(area, "仅前 128 KiB");
+      if (data.truncated) note(type === "html" ? source : area, "仅前 128 KiB");
       if (!inline) ready(cm, toggle, data.truncated);
     });
   }

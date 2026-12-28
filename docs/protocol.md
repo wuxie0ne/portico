@@ -76,6 +76,7 @@ All [disk routes](../server/internal/disk/routes.go) execute on the selected hos
 | Request | Preconditions and results |
 | --- | --- |
 | `GET /v1/files/tree`, `preview`, `download` | Read metadata or file bytes. A tree `prefix` filters names case-insensitively and requests a truncation flag. |
+| `GET /v1/files/site` | Optional `file_site` capability. Supply `root`, relative `path` and `probe=1` to obtain `X-Root-ID` without the file body. Replace `probe` with `rootID` on subsequent reads. A changed directory returns 412. `X-Site-Home: 1` disables script mode. |
 | `POST /v1/files/save`, `rename`, `delete` | Saving checks the preview version. Rename and delete check displayed identity. Permanent deletion requires exact path confirmation. Inspect `X-Delete-State` for `unstarted` or `partial` on failure. |
 | `GET /v1/files/write` | WebSocket for uploads and directory creation. See [publication](#upload-publication). |
 | `GET /v1/files/git-files`, `git-status`, `git-diff` | Working-tree paths or changes. `POST /v1/files/git-diff` compares submitted previous text with the live file. |

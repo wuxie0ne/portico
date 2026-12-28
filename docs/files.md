@@ -55,6 +55,18 @@ Local and remote connections support the same file operations. Confirm the displ
 - **Preview** — Markdown opens rendered. Switch to source or preview the draft. Relative links stay on the file's host. External HTTP(S) links open on click. Raw HTML and automatic image requests are disabled. Downloads use the saved version.
 - **Images** — PNG, JPEG, GIF and WebP files up to 12 MiB are identified by signature. Click to toggle original size and fit. Download larger images. SVG is never executed as a web image.
 
+## Read HTML and PDF files
+
+Open an HTML or PDF file from **Files**, a file tree's preview area or a separate preview pane. Both viewers use the current gateway connection. The download action still returns the original file.
+
+**HTML.** Open `index.html` and follow relative links in the preview. The folder selector starts at the file's parent. For example, if `pages/detail.html` needs `../images/chart.png`, select the folder containing both `pages` and `images`. Choose the smallest folder containing the site. The refresh button returns to the entry page. Switch to **Source** to inspect the markup. Save edits before previewing them.
+
+Scripts start off. For an interactive report, choose **Scripts**, check the host and directory, then enable scripts only if you trust that directory and its subfolders. Use a dedicated output folder. The filesystem root is unavailable and scripting is disabled at the account home. Changing the root or returning from source starts a fresh preview with scripts off. If a preview expires, reopen the entry page. Upgrade the target ADE Server if prompted.
+
+Use relative URLs for local styles, images and classic JavaScript. Hidden paths, links on disk, remote embeds, module imports, JavaScript network requests and site-root URLs such as `/assets/app.js` fall outside this preview. Browser restrictions on cross-site cookies can prevent interactive previews from loading resources. For an app that needs a server, start it yourself and [forward its port](guide.md#forward-a-tcp-port).
+
+**PDF.** Use the arrows or enter a page number. Zoom from 50% to 400% and select the percentage to fit the page width. The reader loads files up to 32 MiB and draws one page at a time. Download larger, password-protected or unsupported PDFs. Use a local reader for text search and selection.
+
 ## Review a diff and collect comments
 
 Use **Changes** for the focused pane’s uncommitted work. For work committed since a task began, start with [Review changes on the task](tasks.md#review-a-task).

@@ -16,6 +16,14 @@ The sidebar groups hosts, workspaces and interruptions. The inspector follows th
 
 Each desktop file tree can reserve its own preview area. Changing files in that area stays local to the browser. Reserving the space explicitly avoids moving the clicked row and delivering a second click to a link or image. The existing read-only renderer handles both this view and a separate preview. Before detaching a tab, save visible scroll offsets synchronously. Scroll events can lag a frame and detachment can reset an offset even for a pane reused in the next arrangement.
 
+## Static site previews
+
+[Opening a preview](../../frontend/transport/site.ts) probes the entry on the original execution host. The [gateway](../../server/internal/web/site.go) binds an in-memory view to the login, registered endpoint and directory identity. Up to 64 views can exist at once. Closing a view, revoking its login or retiring the endpoint cancels reads. An idle view expires after 30 minutes. The browser closes a late grant even if its pane disappeared during the request.
+
+The URL identifies a view. Reads also require the original login cookie in static mode or the per-view HttpOnly cookie in script mode. Both modes check the browser's fetch destination and set a response sandbox in addition to the iframe sandbox. Preserve `Sec-Fetch-Dest`, `Host`, `Origin` and cookies at reverse proxies. Keep preview responses private and out of shared caches.
+
+The [execution route](../../server/internal/disk/site.go) checks the [resource allowlist](../../server/internal/api/site.go) and opens regular files beneath a verified directory descriptor. It rejects hidden components, symbolic links, hard-linked files and nested mounts. Directory URLs ending in a slash select `index.html`. The route admits 64 requests with eight concurrent reads, separately from file tools. Each request sees the current saved file. A view does not snapshot the entire directory.
+
 ## Write conditions
 
 The [Go disk package](../../server/internal/disk) resolves paths with Linux `openat2`. A typed tree path can resolve an alias once. Writes reject symlink traversal. The server compares file versions under a directory lock, writes an unnamed temporary inode on the same filesystem, checks the version again and atomically replaces the file. An unrelated writer can ignore the advisory lock. Uploads publish with a no-overwrite link. Recursive deletion never follows links or crosses mount points and reports possible partial progress. The gateway never retries a mutation automatically.

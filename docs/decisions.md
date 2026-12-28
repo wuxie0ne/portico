@@ -66,6 +66,12 @@ Two execution hosts can run services on the same loopback port. A user with a re
 
 A TCP stream preserves application protocols and half-closes. The operator supplies client authentication and any external TLS or DNS configuration. A browser login authorizes management only. Make this exposure visible before enabling a row, default to loopback and limit destinations to the selected host's IPv4 loopback. Revisit the boundary if common applications need protocol-aware access controls. The [TLS integration test](../tests/test_ports.py) checks restart, delivery and explicit shutdown.
 
+## Keep static reports on the existing gateway connection
+
+A user should be able to follow a report from a phone through the same accelerated gateway as the terminal. The [preview](internals/files.md#static-site-previews) preserves relative URL structure, so the browser resolves links and compressed scripts without rewriting the site's files or allocating a port. This intentionally excludes applications that require a server.
+
+A sandbox that runs scripts without same-origin access can lose the strict login cookie on subrequests. Keep the main login unchanged. Require an explicit trust decision for the selected directory and use a separate read-only cookie scoped to one preview. Some browsers may block that cookie. Revisit the approach if [multi-page report tests](../tests/documents_e2e.py) fail on supported devices. Never grant both scripts and same-origin access to a report.
+
 ## Recording the next decision
 
 When a real workflow changes, update the relevant section in the same change. State the user constraint, what was chosen, the cost someone pays and the evidence that would justify reconsideration. Link the implementation and a test or measurement. Put a decision affecting only one subsystem in its own design note. Keep proposed work in [direction](direction.md) and superseded implementation details in Git.

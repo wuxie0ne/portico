@@ -2,6 +2,7 @@ import { mac } from "./shortcuts.ts";
 import { joinPath, parentPath, resolveFilePath } from "../files/paths.ts";
 import { form, login, porticoSigningOut } from "./auth.ts";
 import { inspectFileChanges, refreshChanges, reviewLocation, syncReviewTarget } from "./changes.ts";
+import { documentType, mountDocument } from "./document-preview.ts";
 import { $, element, icon, renderNotice } from "./dom.ts";
 import { acceptsDraft, addToDraft, requireDraft } from "./draft-target.ts";
 import { countLabel, setMessage, tr } from "./i18n.ts";
@@ -335,6 +336,9 @@ export function initFiles() {
       ? tr(t.note) + (t.note === "已保存 · " ? t.path : "")
       : t.meta?.() || tr("读取中…");
     $("#cursorInfo").textContent = "";
+    const blocked = t.documentType === "html" && (dirty(t) || !!t.saving || !!t.conflict);
+    $("#renderMode").disabled = blocked;
+    $("#renderMode").title = blocked ? tr("预览前请先保存 HTML 文件") : "";
     if (t.cm) {
       const state = t.cm.view.state,
         pos = state.selection.main.head,
@@ -342,7 +346,7 @@ export function initFiles() {
       if (!t.rendered)
         $("#cursorInfo").textContent =
           tr("行 ") + line.number + tr("  列 ") + (pos - line.from + 1);
-      if (!t.note)
+      if (!t.note && !(t.documentType && t.rendered))
         info.textContent =
           t.cm.language +
           " · " +
@@ -351,7 +355,7 @@ export function initFiles() {
           (t.truncated ? tr("仅前 128 KiB") : "UTF-8") +
           " · " +
           (dirty(t)
-            ? tr("未保存")
+              ? tr(t.documentType === "html" ? "预览前请先保存 HTML 文件" : "未保存")
             : t.editing
               ? tr("编辑中")
               : canEdit(t)
@@ -360,6 +364,19 @@ export function initFiles() {
     }
     if (t.lineError) info.textContent = tr("行号不在预览范围内") + " · " + info.textContent;
   }
+  let displayed, mounting: AbortController;
+  function syncDocument() {
+    const current = tab?.documentType && tab.rendered && preview.firstChild === tab.content &&
+      reading && !preview.closest("[hidden]") && machine(tab.host)?.available ? tab : undefined;
+    if (displayed === current) return;
+    mounting?.abort();
+    displayed = current;
+    if (!current) return;
+    mounting = new AbortController();
+    mountDocument(current.content, current, AbortSignal.any([current.controller.signal, mounting.signal]));
+  }
+  // Signing out or locking the page also retires a mounted document.
+  new MutationObserver(syncDocument).observe($("main"), { attributes: true, attributeFilter: ["hidden"] });
   function show(t) {
     if (t !== tab || !t) return;
     const md = t.md && t.cm;
@@ -375,10 +392,12 @@ export function initFiles() {
     $("#save").hidden = $("#discard").hidden = !t.editing;
     $("#save").disabled = !writable || !!t.saving;
     $("#discard").disabled = !!t.saving;
-    $("#mdToggle").hidden = !md;
+    $("#mdToggle").hidden = !md && !(t.documentType === "html" && t.cm);
     $("#quoteToDraft").hidden = !t.loaded;
     $("#sourceMode").classList.toggle("selected", !t.rendered);
     $("#renderMode").classList.toggle("selected", !!t.rendered);
+    $("#sourceMode").ariaPressed = String(!t.rendered);
+    $("#renderMode").ariaPressed = String(!!t.rendered);
     $("#conflict").hidden = !t.conflict;
     $("#diskText").textContent = t.conflict?.text ?? "";
     $("#adopt").hidden = !t.conflict?.version;
@@ -395,8 +414,9 @@ export function initFiles() {
       t.cm.access(!t.editing || !writable || !!t.saving);
       t.cm.view.requestMeasure();
     }
-    preview.classList.toggle("markdown", !!t.rendered);
+    preview.classList.toggle("markdown", !!md && !!t.rendered);
     if (preview.firstChild !== t.content) preview.replaceChildren(t.content);
+    syncDocument();
     if (md && t.rendered && t.renderDoc !== t.cm.view.state.doc) {
       t.lib.render(t.content, t.cm.text(), t.path, (path) =>
         select(path, t.host),
@@ -432,7 +452,8 @@ export function initFiles() {
       if (signal.aborted) return;
       t.loaded = true;
       t.size = data.size;
-      const size = () => countLabel(data.size, " 字节");
+      const type = documentType(t.path);
+      const size = () => countLabel(t.size, " 字节");
       t.meta = size;
       if (data.image) {
         if (data.size > 12 << 20) throw Error(tr("超过 12 MiB，请下载查看"));
@@ -470,6 +491,9 @@ export function initFiles() {
           tr(" · 点击切换原图");
         img.onclick = () => img.classList.toggle("actual");
         t.content.append(img);
+      } else if (type === "pdf" || (type && data.text == null)) {
+        t.documentType = type;
+        t.rendered = true;
       } else if (data.text === null)
         t.meta = () => size() + tr(" · 二进制或非 UTF-8，请下载查看");
       else {
@@ -489,7 +513,8 @@ export function initFiles() {
         );
         t.initial = t.cm.view.state.doc;
         t.md = t.cm.language === "Markdown";
-        t.rendered = t.md;
+        t.documentType = type;
+        t.rendered = t.md || !!t.documentType;
         t.truncated = data.truncated;
         t.eol =
           data.text.includes("\r\n") &&
@@ -532,7 +557,7 @@ export function initFiles() {
     return t.loading;
   }
   let fileRequest = 0;
-  openFileAt = async (hostId, filePath, lineNumber) => {
+  openFileAt = async (hostId, filePath, lineNumber, source = false) => {
     if (!machine(hostId)?.available) return;
     if (active && host !== hostId) {
       focusedPane?.notice(tr("请等待当前文件操作完成"), "error", 3000);
@@ -554,13 +579,14 @@ export function initFiles() {
     syncFiles();
     if (!small.matches) focusInspectorTab();
     await select(filePath, hostId);
-    if (lineNumber == null || request !== fileRequest || currentTarget() !== target ||
+    if ((!source && lineNumber == null) || request !== fileRequest || currentTarget() !== target ||
         panel.hidden || activeInspector !== "files" || !reading || !tab?.loaded ||
         tab.path !== filePath || tab.host !== hostId) return;
-    if (tab.rendered) {
+    if (tab.rendered && tab.cm) {
       tab.rendered = false;
       show(tab);
     }
+    if (lineNumber == null) return;
     tab.lineError = !tab.cm?.revealLine(lineNumber, tab.truncated);
     status(tab);
     // Keep a later keyboard destination, including another tool in the inspector.
@@ -645,6 +671,8 @@ export function initFiles() {
         t.version = disk.version;
         t.note = "已同步磁盘更新";
         if (t.md && t.rendered) t.renderDoc = null;
+        t.size = disk.size;
+        if (displayed === t) displayed = undefined;
         show(t);
       } catch {
         // Ignore transient read errors during passive background sync.
@@ -658,7 +686,8 @@ export function initFiles() {
   async function saveFile(t) {
     if (!t?.editing || !canEdit(t) || t.saving) return;
     const text = t.cm.text().replaceAll("\n", t.eol);
-    if (new TextEncoder().encode(text).length > 131072) {
+    const size = new TextEncoder().encode(text).length;
+    if (size > 131072) {
       t.note = "超过 128 KiB，草稿已保留";
       status(t);
       return;
@@ -690,6 +719,7 @@ export function initFiles() {
         if (!res.ok) throw Error();
         const saved = await res.json();
         t.version = saved.version;
+        t.size = size;
         if (t.host === host) {
           for (const body of tree.querySelectorAll("[data-listing]")) {
             const listing = listings.get(body);
@@ -1468,6 +1498,7 @@ export function initFiles() {
       for (const t of tabs) t.cm?.dark(dark);
     }
     inspector.sync(full && reading);
+    syncDocument();
     if (focused && visible && !phone &&
         (!panel.contains(document.activeElement) || !document.activeElement.getClientRects().length))
       focusInspectorTab();

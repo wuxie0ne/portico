@@ -18,7 +18,7 @@ import (
 
 var dependencies = map[string][]string{
 	"portico.webmanifest": {"portico-192.png", "portico-512.png"},
-	"app.bundle.js":       {"ghostty-engine.js", "ghostty.wasm", "editor.bundle.js"},
+	"app.bundle.js":       {"ghostty-engine.js", "ghostty.wasm", "editor.bundle.js", "pdf.js", "pdf.worker.js"},
 	"ghostty-engine.js":   {"ghostty-web.js"},
 	"style.css":           {"mono.woff2", "bold.woff2", "symbols.woff2", "nerd.woff2"},
 }

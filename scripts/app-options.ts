@@ -6,6 +6,6 @@ export const appOptions = {
   format: "esm",
   bundle: true,
   minify: true,
-  external: ["/ghostty-engine.js", "/editor.bundle.js"],
+  external: ["/ghostty-engine.js", "/editor.bundle.js", "/pdf.js"],
   logOverride: { "import-is-undefined": "error" },
 } satisfies BuildOptions;

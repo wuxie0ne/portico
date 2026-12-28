@@ -135,6 +135,7 @@ func (c Config) Serve(ctx context.Context, dir, socket string, ui http.Handler, 
 	defer ports.Close()
 	mux := http.NewServeMux()
 	a.register(mux)
+	registerSitePreviews(mux, hosts)
 	layouts.register(mux, hosts)
 	tasks.register(mux)
 	mux.Handle("GET /api/ports", ports)

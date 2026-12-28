@@ -73,6 +73,7 @@ INDEPENDENT = {
     "agent-recovery": "agent_recovery_e2e",
     "agent-draft-recovery": "agent_draft_recovery_e2e",
     "resources": "resources_e2e",
+    "documents": "documents_e2e",
     "tree-preview": "tree_preview_e2e",
     "commit-pane": "commit_pane_e2e",
     "targets": "ade_targets_e2e",
