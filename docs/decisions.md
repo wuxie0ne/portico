@@ -20,6 +20,14 @@ Revision conflicts can require a choice between local and shared changes. Prefer
 
 See [layout synchronization](../frontend/workspace/sync.ts), [template tests](../frontend/workspace/templates.test.ts) and [page input](../frontend/app/page-input.ts).
 
+## Return to the task that opened a tool
+
+Someone who opens port forwarding from a filtered Overview expects to find the same subset on return. Someone arriving through Settings expects the first step back to lead to Settings. Keep this history local to the visit. Restore focus only if the original target survives. When it disappears, focus a surviving filter or tab instead of transferring keyboard input to the next result.
+
+The [Settings and Ports flow](../tests/settings_e2e.py) shares a page frame and a return path. Each list still owns its filters, identity and async updates. This costs explicit return logic for each source and avoids synchronizing temporary navigation across devices. Reconsider a broader navigation model if another group of pages needs nested history or browser Back integration.
+
+Apply the [page design review](page-design.md) to both existing and new controls. Test actual focus, target, request count and geometry when possible. Visual hierarchy and phrasing still need review with real content in both languages.
+
 ## Restore the view without replaying the user's actions
 
 A dropped connection can hide the result of a command that already ran. Retrying the connection is useful. Resending keystrokes can run the command twice, possibly at a different prompt. Keep terminal output ordered, disable input during recovery and wait for the live program to echo. A failed or uncertain operation must remain tied to its original target.

@@ -47,7 +47,7 @@ The installer enables and starts `portico.service` under `${XDG_CONFIG_HOME:-$HO
 ### Check and restart the service
 
 - **Browser unavailable.** Inspect `systemctl --user status portico.service`. Check the local loopback URL before checking the HTTPS proxy. For a login socket conflict, [locate the existing gateway](setup.md#sign-in-and-recovery).
-- **Execution host unavailable.** Run `~/.local/bin/portico doctor --config "$HOME/.config/portico/config.json"` to check each enabled connection and its terminal core. For a single host, choose **Test** in **Settings → Hosts**. A local gateway without a running local host may report Studio as unavailable even when remote connections work.
+- **Execution host unavailable.** Run `~/.local/bin/portico doctor --config "$HOME/.config/portico/config.json"` to check each enabled connection and its terminal core. For a single host, choose **Test** in **Settings → Hosts and gateway**. A local gateway without a running local host may report Studio as unavailable even when remote connections work.
 - **Configuration changed.** Save drafts and edits and finish transfers. Run `systemctl --user restart portico.service`. A gateway restart ends browser logins and interrupts active requests. Execution hosts and their terminals continue independently. Reload the page and request a new code with `~/.local/bin/portico login`.
 
 ## Move from a source service

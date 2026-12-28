@@ -21,6 +21,8 @@ This is the test for a new feature. Which part of that trip becomes easier, fast
 
 The primary surface is an ordinary desktop browser. Give it full keyboard navigation, simultaneous panes and precise editing. On a 6–7 inch phone, prioritize progress, target switching, short replies and approvals. Preserve the desktop arrangement. Reuse controls where they fit and leave precision work to a larger screen.
 
+Make the path back to work part of the design of each [page and interaction](page-design.md). A control should be discoverable without learning a command. Opening a tool, receiving an update or changing the window size should preserve the user's target, draft and place in the task. Protect that continuity before adding visual detail or saving space.
+
 ## Scope today
 
 Terminals and multi-machine continuity take priority over breadth of tooling. A file tree, lightweight edits, diffs and checks help answer questions about running work. A general IDE extension platform, a parallel phone UI and a second set of project-management features would each need evidence that they improve the everyday workflow enough to justify their cost.

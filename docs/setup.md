@@ -107,10 +107,10 @@ After a checkout update, rebuild with `mise run web-build`, restart the service,
 
 Request a code as the gateway's Linux user. Use `mise run ade-web-login` from a built checkout, `~/.local/bin/portico login` for a managed install or the foreground binary's `login` command. The code works once for five minutes. A gateway restart ends existing logins.
 
-- **Set a password.** Open **Settings → Login password**. Choose 15–128 printable characters. The login field accepts either the password or a one-use code.
+- **Set a password.** Open **Settings → Account and security → Login password**. Choose 15–128 printable characters. The login field accepts either the password or a one-use code.
 - **Change or recover a password.** Enter the current password or an unused code. If locked out, use one code to sign in and another to authorize the change. Saving invalidates other logins and unused codes. Five failed password checks within 60 seconds temporarily limit password attempts. Codes remain available.
-- **Idle lock.** By default, terminals become read-only after 15 minutes without interaction. The gateway expires the login after 60 minutes. Adjust [automatic locking](guide.md#automatic-locking) in **Settings → Security**.
-- **Sign out.** Save drafts and finish transfers first. **Settings → Sign out** disconnects terminals and uploads sharing this browser login. Other logins and running programs continue. If a login expires, sign in on the same page to recover in-memory drafts. Reloading, closing the page or explicitly signing out discards them. Check the destination before retrying an interrupted transfer.
+- **Idle lock.** By default, terminals become read-only after 15 minutes without interaction. The gateway expires the login after 60 minutes. Adjust [automatic locking](guide.md#automatic-locking) in **Settings → Account and security → Security**.
+- **Sign out.** Save drafts and finish transfers first. **Settings → Account and security → Sign out** disconnects terminals and uploads sharing this browser login. Other logins and running programs continue. If a login expires, sign in on the same page to recover in-memory drafts. Reloading, closing the page or explicitly signing out discards them. Check the destination before retrying an interrupted transfer.
 
 If a gateway reports that its socket or state is in use, inspect `systemctl --user status portico.service` and `ss -xlpn | grep "portico-code-$(id -u)-ade-web"` on the gateway machine. Use `ps -p PID -o tty,args` with the reported process ID to identify a foreground instance before restarting it.
 
@@ -120,4 +120,4 @@ Choose [HTTPS pairing](host.md#add-the-host-in-the-browser) for an invitation, [
 
 ### Host appearance
 
-In **Settings → Hosts**, select a host icon to preview a color and symbol. Choose **Save appearance** to apply the changes to the session list, pane titles and Overview. Refresh other devices to see them.
+In **Settings → Hosts and gateway**, select a host icon to preview a color and symbol. Choose **Save appearance** to apply the changes to the session list, pane titles and Overview. Refresh other devices to see them.

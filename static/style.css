@@ -30,13 +30,14 @@
   --card: #fff;
   --fg: #20232b;
   --text: #464b58;
-  --sub: #727785;
+  --sub: #696e7a;
   --rule: #141c3616;
   --accent: #345bdb;
+  --control-fill: #385cdb;
   --tint: #365cef12;
   --hover: #20253c0b;
   --danger: #c43d39;
-  --green: #11855b;
+  --green: #0f7951;
   --amber: #99600e;
   --shade: 0 1px 3px #1724570b, 0 0 0 1px #24243d0b;
   --radius: 8px;
@@ -74,6 +75,14 @@
 }
 [hidden] {
   display: none !important;
+}
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 body,
 h1,
@@ -143,7 +152,7 @@ button:disabled {
   cursor: default;
 }
 button.primary {
-  background: #385cdb;
+  background: var(--control-fill);
   color: white;
   box-shadow:
     inset 0 1px #ffffff40,
@@ -151,6 +160,10 @@ button.primary {
 }
 button.primary:hover {
   background: #3051c6;
+}
+button.primary:focus-visible {
+  outline-color: white;
+  outline-offset: -4px;
 }
 button.primary.danger {
   background: #be3a37;
@@ -248,9 +261,6 @@ aside {
 .paneRow,
 nav,
 .pageTitle,
-.settingsTitle,
-.machineFields,
-.machineCard > div,
 #operations,
 .filesHead,
 #newFolder,
@@ -277,7 +287,6 @@ nav,
   flex: none;
 }
 
-.settingsTitle button,
 .pageTitle button:first-of-type {
   margin-left: auto;
 }
@@ -419,8 +428,7 @@ section p {
 .paneRow b,
 .paneRow small,
 #recent button,
-nav b,
-.machineCard strong {
+nav b {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1056,79 +1064,89 @@ nav button {
   border-bottom: 1px solid var(--rule);
   padding: 10px 22px;
 }
-.pageTitle span {
-  font-size: 12px;
-  color: var(--sub);
+/* Management pages share one reading column. Only the content scrolls. */
+.managementPage {
+  --page-max: 980px;
+  --page-gutter: clamp(14px, 3vw, 30px);
 }
-.settingsBody {
-  overflow: auto;
-  padding: 24px clamp(16px, 4vw, 64px);
+.managementPage .pageTitle {
+  padding-inline: max(var(--page-gutter), (100% - var(--page-max)) / 2 + var(--page-gutter));
+  padding-top: max(10px, env(safe-area-inset-top));
+}
+.managementPage .pageTitle h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.managementBody {
   flex: 1;
-}
-.settingsTitle {
-  margin: 0 auto 15px;
-  max-width: 920px;
-}
-.prefs,
-#machineBody,
-#machineNotice {
-  max-width: 920px;
+  overflow: auto;
+  container-type: inline-size;
+  width: 100%;
+  max-width: var(--page-max);
   margin: 0 auto;
+  padding: 22px var(--page-gutter) max(22px, env(safe-area-inset-bottom));
 }
-.prefs,
-.machineCard,
+[data-refresh="pending"] svg {
+  color: var(--accent);
+}
+[data-refresh="done"] svg {
+  color: var(--green);
+}
+@keyframes refreshing {
+  to { transform: rotate(1turn); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-refresh="pending"] svg {
+    animation: refreshing 1s linear infinite;
+  }
+}
+.managementPage [role="switch"]::before {
+  content: "";
+  flex: none;
+  width: 34px;
+  height: 20px;
+  background: radial-gradient(circle, white 7px, transparent 7.5px) left center / 20px 20px no-repeat var(--sub);
+  border-radius: 999px;
+}
+.managementPage [role="switch"]:is(:checked, [aria-checked="true"])::before {
+  background-position: right center;
+  background-color: var(--control-fill);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .managementPage [role="switch"]::before {
+    transition: background-position 120ms, background-color 120ms;
+  }
+}
+@media (forced-colors: active) {
+  .managementPage [role="switch"]::before {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+    background-image: radial-gradient(circle, Canvas 7px, transparent 7.5px);
+  }
+  .managementPage [role="switch"]:is(:checked, [aria-checked="true"])::before {
+    background-color: Highlight;
+  }
+}
+@media (width <= 760px), (pointer: coarse) {
+  .managementPage .pageTitle {
+    padding-top: max(6px, env(safe-area-inset-top));
+  }
+  .managementPage .pageTitle button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .managementBody {
+    padding-top: 14px;
+  }
+}
 details {
   border: 1px solid var(--rule);
   border-radius: 12px;
   padding: 18px;
 }
-.prefs,
-#machineGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  align-content: start;
-}
-.prefs {
-  margin-bottom: 28px;
-}
-.prefs label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.prefs .auto {
-  justify-content: flex-start;
-}
-.prefs select {
-  width: 58%;
-}
-.fontPreview {
-  grid-column: 1/-1;
-  min-width: 0;
-}
-.fontPreview > span {
-  font-size: 12px;
-  color: var(--sub);
-}
-#sample {
-  display: block;
-  margin-top: 6px;
-  overflow: auto;
-  background: var(--hover);
-  border-radius: 7px;
-  padding: 12px;
-}
 summary {
   cursor: pointer;
   font-weight: 600;
-}
-#addMachine {
-  margin-bottom: 14px;
-}
-#pairOpen {
-  margin-left: 0;
 }
 #machines #machineNotice:empty,
 #machines .machineCard output:empty {
@@ -1194,32 +1212,6 @@ summary {
     font-size: 16px;
   }
 }
-#adeHostHint,
-#addMachine p,
-.machineCard code {
-  display: block;
-  font-size: 12px;
-  color: var(--sub);
-  margin: 8px 0 12px;
-}
-.machineFields {
-  align-items: end;
-  flex-wrap: wrap;
-}
-.machineFields #urlField {
-  flex: 2 1 255px;
-  min-width: min(235px, 100%);
-}
-.machineCard code {
-  overflow-wrap: anywhere;
-}
-.machineFields label {
-  flex: 1;
-  min-width: 140px;
-}
-.machineFields input {
-  width: 100%;
-}
 #machines output {
   min-height: 34px;
   overflow-wrap: anywhere;
@@ -1228,21 +1220,139 @@ summary {
   font-size: 13px;
   padding: 7px 0;
 }
-.machineCard > div {
-  flex-wrap: wrap;
+#machineGrid {
+  container-type: inline-size;
 }
-.machineCard small {
-  margin-left: auto;
+#machineGrid:not(:empty) {
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.machineCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 12px 16px;
+  gap: 8px 18px;
+}
+.machineCard + .machineCard {
+  border-top: 1px solid var(--rule);
+}
+.machineName {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 9px;
+}
+.machineName :is(.badgeButton, .hostBadge) {
+  grid-area: 1 / 1 / 3 / 2;
+}
+.machineCaption {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.machineCaption strong {
+  font-weight: 600;
+}
+.machineName code {
+  grid-column: 2 / -1;
+  font: 12px/1.5 ui-monospace, monospace;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.machineStatus {
+  flex: none;
+  min-width: 6em;
+  font-size: 12px;
   color: var(--sub);
 }
-.machineCard button:not(.primary),
-.machineFields button,
+.machineStatus[data-state="disabled"] {
+  color: var(--text);
+}
+.machineStatus[data-state="denied"], .machineStatus[data-state="unconfirmed"] {
+  color: var(--danger);
+}
+.machineStatus[data-state="pending"],
+.machineControls .hostCheck[aria-disabled="true"] {
+  color: var(--accent);
+}
+.machineControls {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.machineControls .hostStart {
+  color: var(--accent);
+}
+.machineControls .hostToggle {
+  min-width: 5em;
+}
+.machineControls .hostRemove:is(:focus-visible, :hover) {
+  color: var(--danger);
+}
+.machineCard[aria-disabled="true"] button {
+  opacity: .55;
+  cursor: default;
+}
+#machineGrid[aria-disabled="true"] button, .hostCheck[aria-disabled="true"],
+.managementPage button[data-icon="refresh"][aria-disabled="true"] {
+  cursor: progress;
+}
+.machineCard :is(.badgePicker, .credentialHint, .machineIssue, output) {
+  grid-column: 1 / -1;
+}
+#machines .machineCard output {
+  min-height: 0;
+  color: var(--text);
+  background: var(--hover);
+  font-variant-numeric: tabular-nums;
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+.machineIssue:empty {
+  display: none;
+}
+.credentialHint, .machineIssue {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+@container (width < 810px) {
+  .machineCard {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+  }
+  .machineControls {
+    grid-column: 1;
+    grid-row: auto;
+    justify-content: start;
+  }
+}
+@container (width < 475px) {
+  .machineControls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .machineControls:has(.hostStart) {
+    grid-template-columns: minmax(0, 1.32fr) repeat(2, minmax(0, 1fr));
+  }
+  .machineControls > button {
+    padding-inline: 3px;
+    white-space: normal;
+  }
+}
+@container (width < 320px) {
+  .machineName code {
+    font-size: 11.5px;
+  }
+}
 #newFolder button {
   background: var(--hover);
-}
-#machineAdd {
-  background: #385cdb;
-  color: white;
 }
 #conflict {
   background: var(--hover);
@@ -1300,13 +1410,13 @@ summary {
     scrollbar-width: thin;
     gap: 6px;
   }
-  body:is([data-placement="top"], [data-placement="bottom"]) section {
+  body:is([data-placement="top"], [data-placement="bottom"]) :where(#sessionSidebar) section {
     display: flex;
     align-items: center;
     padding: 0;
     gap: 4px;
   }
-  body:is([data-placement="top"], [data-placement="bottom"]) section h3 {
+  body:is([data-placement="top"], [data-placement="bottom"]) :where(#sessionSidebar) section h3 {
     white-space: nowrap;
     font-size: 11px;
     font-weight: 400;
@@ -1315,9 +1425,7 @@ summary {
     padding: 0;
   }
   body:is([data-placement="top"], [data-placement="bottom"])
-    section
-    h3
-    .online {
+    :where(#sessionSidebar) section h3 .online {
     font-size: 0;
     width: 6px;
     height: 6px;
@@ -1656,27 +1764,6 @@ summary {
   }
   .pageTitle h1 {
     font-size: 18px;
-  }
-  #portsOpen svg,
-  #logout svg {
-    display: none;
-  }
-  .prefs,
-  #machineGrid {
-    grid-template-columns: 1fr;
-  }
-  .settingsBody {
-    padding: 14px;
-  }
-  .machineFields label {
-    flex-basis: 100%;
-  }
-  .machineFields button {
-    flex: 1;
-  }
-  #machines input,
-  #machines select {
-    min-height: 44px;
   }
   #fileTree button {
     min-height: 42px;
@@ -2983,16 +3070,14 @@ mark.diffWord {
     font-size: 16px;
   }
 }
-.machineName {
-  position: relative;
-}
 .machineName .rowRename {
-  inset: -6px 0;
-  min-height: 32px;
+  position: static;
+  grid-column: 1 / -1;
+  margin-top: 8px;
+  min-height: 36px;
 }
-.machineName strong {
+.machineName .rowRename input {
   min-width: 0;
-  flex: 1;
 }
 
 .loginLanguage {
@@ -3029,6 +3114,15 @@ mark.diffWord {
   white-space: nowrap;
   color: var(--sub);
   cursor: help;
+  text-underline-offset: 2px;
+}
+[data-part="latency"][data-rtt="elevated"] {
+  color: var(--amber);
+  text-decoration: underline;
+}
+[data-part="latency"][data-rtt="high"] {
+  color: var(--danger);
+  text-decoration: underline double;
 }
 [data-part="pasteStatus"][data-tone="lock"]:not(:empty) {
   color: var(--amber);
@@ -3249,7 +3343,6 @@ mark.diffWord {
   gap: 10px;
   padding: 12px 0;
   border-block: 1px solid var(--rule);
-  margin: 10px 0;
   max-width: 420px;
   min-width: 0;
 }
@@ -3301,57 +3394,17 @@ mark.diffWord {
   justify-content: flex-end;
   gap: 6px;
 }
-@media (max-width: 760px), (pointer: coarse) and (max-width: 960px) {
+@media (width <= 760px), (pointer: coarse) {
+  #machines :is(.colorChoices, .iconChoices) {
+    grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+  }
   #machines .badgePicker button[data-choice] {
-    min-height: 36px;
+    min-height: 44px;
   }
   #machines .badgeButton {
-    min-height: 40px;
+    min-height: 44px;
   }
 }
-#shortcutHelp,
-#securitySettings,
-#passwordSettings {
-  max-width: 920px;
-  margin: 0 auto 24px;
-}
-#idleForm,
-#passwordForm {
-  display: grid;
-  gap: 14px;
-  margin-top: 14px;
-  max-width: 540px;
-}
-#idleForm p,
-#passwordForm p {
-  color: var(--sub);
-  font-size: 13px;
-}
-#idleForm label,
-#passwordForm label {
-  display: grid;
-  gap: 5px;
-  font-size: 13px;
-  min-width: 0;
-}
-#idleForm input,
-#passwordForm input {
-  min-width: 0;
-  width: 100%;
-  height: 38px;
-}
-#idleForm > div,
-#passwordForm > div {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-#idleForm output,
-#passwordForm output {
-  min-height: 0;
-}
-
 /* Cover only the pane toolbar so searching never resizes the PTY. */
 .terminalFind {
   position: absolute;
@@ -4249,119 +4302,6 @@ aside:has(#workspaceList:not([hidden])) #recent {
   background: var(--hover);
 }
 
-#shortcutHelp {
-  padding-block: 0;
-}
-#shortcutHelp summary {
-  padding-block: 15px;
-}
-#shortcutHelp > h3 {
-  margin-top: 24px;
-}
-#shortcutBindings {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 365px), 1fr));
-  gap: 16px 28px;
-}
-#shortcutBindings h3 {
-  margin-bottom: 6px;
-}
-#shortcutBindings [data-shortcut] {
-  justify-content: flex-start;
-  text-align: left;
-  width: 100%;
-  white-space: normal;
-  min-height: 38px;
-  border-bottom: 1px solid var(--rule);
-  border-radius: 0;
-}
-#shortcutBindings [aria-expanded="true"] {
-  background: var(--tint);
-}
-#shortcutBindings small {
-  color: var(--accent);
-}
-#shortcutBindings kbd {
-  margin-left: auto;
-  white-space: nowrap;
-  color: var(--sub);
-  font-size: 12px;
-}
-.shortcutTools,
-.shortcutCheck,
-#shortcutEditor {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-.shortcutTools,
-#shortcutEditor {
-  flex-wrap: wrap;
-}
-#shortcutFilter {
-  flex: 1;
-  min-width: min(100%, 180px);
-}
-#shortcutEditor {
-  padding: 12px;
-  border: 1px solid var(--rule);
-  border-radius: 0 0 8px 8px;
-}
-#shortcutEditor strong,
-#shortcutEditor p {
-  flex-basis: 100%;
-}
-#shortcutHelp #shortcutStatus {
-  position: sticky;
-  top: 0;
-  min-height: 1.6em;
-  color: var(--accent);
-  background: var(--card);
-}
-#shortcutBindings :is(button, select) {
-  scroll-margin-top: 32px;
-}
-#shortcutGroups {
-  padding-top: 8px;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-  gap: 18px 36px;
-}
-#shortcutHelp h3 {
-  font-size: 14px;
-  color: var(--accent);
-}
-#shortcutHelp p {
-  margin: 6px 0 12px;
-  font-size: 13px;
-  color: var(--sub);
-}
-#shortcutGroups dl {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) fit-content(56%);
-  gap: 8px 12px;
-  margin: 10px 0;
-  font-size: 13px;
-  align-items: center;
-}
-#shortcutGroups dd {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: end;
-  gap: 4px;
-  margin: 0;
-}
-#shortcutGroups kbd {
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-#idleForm label {
-  grid-template-columns: minmax(0, 1fr) 82px;
-  align-items: center;
-  gap: 12px;
-}
 #idleMessage {
   font-size: 14px;
   color: var(--sub);

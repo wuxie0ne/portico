@@ -1,8 +1,19 @@
 import { requestPorts, type Change, type Forward, type Snapshot } from "../transport/ports.ts";
 import { login } from "./auth.ts";
-import { icon, localKey } from "./dom.ts";
+import { bindRefresh, icon, localKey, progressDelay } from "./dom.ts";
 import { gatewayMessage, tr } from "./i18n.ts";
 import { activeHosts, displayHost } from "./machines.ts";
+
+// Unsubmitted fields can be incomplete. Keep them in this page only and
+// never apply them to a newer machine or forwarding configuration.
+type Draft = {
+  revision: string;
+  id?: string;
+  address: string;
+  port: string;
+  host: string;
+  targetPort: string;
+};
 
 const states: Record<Forward["status"], string> = {
   off: "已停用",
@@ -45,16 +56,26 @@ function hostName(id: string) {
   return name === id ? name : name + " (" + id + ")";
 }
 
+function endpoint(el: HTMLElement, address: string, port: number) {
+  const text = address + ":" + port;
+  if (el.textContent !== text) {
+    el.textContent = address;
+    node(el, "strong", ":" + port);
+  }
+  return text;
+}
+
 export function initPorts() {
   const panel = document.getElementById("ports");
   const body = document.getElementById("portsBody");
   const add = document.querySelector<HTMLButtonElement>("#portAdd");
   const refresh = document.querySelector<HTMLButtonElement>("#portRefresh");
-  const hints = node(body, "div", "", "portHints");
   const list = node(body, "div", "", "portList");
   const notice = node(body, "p");
   notice.id = "portNotice";
   notice.setAttribute("role", "status");
+  const readIssue = document.createElement("span");
+  readIssue.className = "error";
   const addresses = node(body, "datalist");
   addresses.id = "portAddresses";
   const rows = new Map<string, ReturnType<typeof createRow>>();
@@ -64,7 +85,8 @@ export function initPorts() {
   let editing = false;
   let writing = false;
   let opened = false;
-  let readFailed = false;
+  let draft: Draft;
+  let interrupted = false;
 
   function visible() {
     return !panel.closest("[hidden]");
@@ -81,9 +103,14 @@ export function initPorts() {
     list.setAttribute("aria-busy", String(writing));
   }
   function setNotice(text: string, error = false) {
-    readFailed = false;
     notice.textContent = text;
     notice.classList.toggle("error", error);
+  }
+  function reportReadFailure(message: string) {
+    // A failed follow-up read cannot settle or replace an uncertain write.
+    if (!snapshot) setNotice("");
+    if (readIssue.textContent !== message) readIssue.textContent = message;
+    if (!readIssue.isConnected) notice.append(readIssue);
   }
   function schedule() {
     window.clearTimeout(poll);
@@ -97,6 +124,7 @@ export function initPorts() {
     (el && !el.disabled ? el : add).focus();
   }
   function cancel(id: string, action: string) {
+    draft = undefined;
     editing = false;
     setNotice("");
     render();
@@ -113,7 +141,7 @@ export function initPorts() {
     for (const b of list.querySelectorAll("button")) b.disabled = true;
     setNotice("");
   }
-  function edit(row: HTMLElement, current?: Forward) {
+  function edit(row: HTMLElement, current?: Forward, resume?: Draft) {
     begin();
     row.replaceChildren();
     const form = node(row, "form", "", "portEditor");
@@ -130,10 +158,11 @@ export function initPorts() {
       }
       return field;
     };
-    const address = input("监听 IP", "address", current?.address ?? "127.0.0.1");
+    const values = resume ?? current;
+    const address = input("监听 IP", "address", values?.address ?? "127.0.0.1");
     address.setAttribute("list", addresses.id);
     address.spellcheck = false;
-    const port = input("网关端口", "port", String(current?.port ?? ""));
+    const port = input("网关端口", "port", String(values?.port ?? ""));
     const host = node(node(form, "label", tr("目标主机")), "select");
     host.name = "host";
     host.required = true;
@@ -141,17 +170,30 @@ export function initPorts() {
     for (const h of activeHosts()) {
       if (h.runtime === "ade") host.add(new Option(hostName(h.id), h.id));
     }
-    host.value = current?.host ?? "";
-    const targetPort = input("目标端口", "targetPort", String(current?.targetPort ?? ""));
+    host.value = values?.host ?? "";
+    const targetPort = input("目标端口", "targetPort", String(values?.targetPort ?? ""));
+    form.oninput = () => {
+      draft = {
+        revision: snapshot.revision, id: current?.id, address: address.value,
+        port: port.value, host: host.value, targetPort: targetPort.value,
+      };
+    };
+    const warn = node(form, "p", "", "portWarning");
+    warn.id = "portEditWarning";
+    warn.setAttribute("role", "status");
+    address.setAttribute("aria-describedby", warn.id);
+    function updateWarning() {
+      const text = warning(address.value.trim());
+      if (warn.textContent !== text) warn.textContent = text;
+    }
+    address.oninput = updateWarning;
+    updateWarning();
     const actions = node(form, "div", "", "portActions");
     const save = button(actions, "save", "保存");
     save.type = "submit";
     save.className = "primary";
     const dismiss = () => cancel(current?.id ?? "", "edit");
     button(actions, "cancel", "取消").onclick = dismiss;
-    const warn = node(form, "p", "", "portWarning");
-    address.oninput = () => { warn.textContent = warning(address.value.trim()); };
-    warn.textContent = warning(address.value);
     form.onkeydown = event => {
       if (event.key === "Escape" && localKey(event)) {
         event.preventDefault();
@@ -166,6 +208,10 @@ export function initPorts() {
         port: Number(port.value), host: host.value, targetPort: Number(targetPort.value),
       });
     };
+    if (resume) {
+      if (document.activeElement === add) form.scrollIntoView({ block: "nearest" });
+      return;
+    }
     const field = current ? address : port;
     field.focus();
     field.select();
@@ -183,7 +229,12 @@ export function initPorts() {
       view.row.remove();
       rows.delete(id);
     }
-    if (!ids.size) node(list, "p", tr("暂无端口转发"), "portEmpty");
+    if (!ids.size) {
+      const empty = node(list, "div", "", "portEmpty");
+      node(empty, "span", "🔌").setAttribute("aria-hidden", "true");
+      node(empty, "h2", tr("暂无端口转发"));
+      node(empty, "p", tr("选择“+”添加转发，保存后打开开关即可监听。"));
+    }
     snapshot.forwards.forEach((item, index) => {
       let view = rows.get(item.id);
       if (!view) {
@@ -195,12 +246,34 @@ export function initPorts() {
     });
   }
 
+  function showUnconfirmed(message: string) {
+    setNotice(message, true);
+    if (!draft) return;
+    const { address, port, host, targetPort } = draft;
+    const source = address.includes(":") ? "[" + address + "]" : address;
+    node(notice, "bdi", tr("原输入") + " · " + source + ":" + port + " → " + host + ":" + targetPort);
+    draft = undefined;
+  }
+  function resumeEdit() {
+    if (interrupted) {
+      interrupted = false;
+      return showUnconfirmed(tr("转发结果未确认，请刷新并核对记录。"));
+    }
+    if (!draft) return;
+    const current = snapshot.forwards.find(item => item.id === draft.id);
+    if (snapshot.revision !== draft.revision || (draft.id && (!current || current.enabled)))
+      return showUnconfirmed(tr("转发配置已变化，请核对最新记录。"));
+    list.querySelector(".portEmpty")?.remove();
+    edit(current ? rows.get(current.id).row : node(list, "div", "", "portRow"), current, draft);
+  }
+
   function createRow(item: Forward) {
     const row = node(list, "div", "", "portRow");
     row.dataset.id = item.id;
     const route = node(row, "div", "", "portRoute");
+    route.id = "portRoute-" + item.id;
     const from = node(route, "code");
-    node(route, "span", "→");
+    node(route, "span", "→", "portArrow");
     const to = node(route, "bdi");
     const state = node(row, "span", "", "portStatus");
     state.setAttribute("role", "status");
@@ -211,12 +284,15 @@ export function initPorts() {
     toggle.onclick = () => request({ action: item.enabled ? "disable" : "enable", id: item.id });
     const modify = button(actions, "edit", "编辑", "pencil");
     const remove = button(actions, "delete", "删除", "trash");
+    modify.setAttribute("aria-describedby", route.id);
+    remove.setAttribute("aria-describedby", route.id);
     modify.onclick = () => { if (!writing) edit(row, item); };
     remove.onclick = () => {
       if (writing) return;
       begin();
       actions.replaceChildren();
       const confirm = button(actions, "confirm", "确认删除");
+      confirm.setAttribute("aria-describedby", route.id);
       confirm.className = "danger";
       confirm.onclick = () => request({ action: "delete", id: item.id });
       const dismiss = () => cancel(item.id, "delete");
@@ -243,21 +319,23 @@ export function initPorts() {
     function update(next: Forward) {
       item = next;
       const ip = item.address.includes(":") ? "[" + item.address + "]" : item.address;
-      const source = ip + ":" + item.port;
-      const target = hostName(item.host) + ":" + item.targetPort;
-      from.textContent = source;
-      to.textContent = target;
+      const source = endpoint(from, ip, item.port);
+      const target = endpoint(to, hostName(item.host), item.targetPort);
       hint.textContent = warning(item.address);
       showStatus();
       toggle.setAttribute("aria-checked", String(item.enabled));
-      toggle.setAttribute("aria-label", source + " → " + target);
+      toggle.setAttribute("aria-label",
+        tr("网关监听地址") + " " + source + " → " + tr("目标主机与端口") + " " + target);
       modify.disabled = remove.disabled = item.enabled;
+      modify.title = tr(item.enabled ? "请先关闭转发" : "编辑");
+      remove.title = tr(item.enabled ? "请先关闭转发" : "删除");
     }
     return { row, showStatus, update };
   }
 
   async function request(change?: Change, force = false) {
     if (!visible() || writing || (!change && editing)) return;
+    window.clearTimeout(poll);
     pending?.abort();
     pending = new AbortController();
     const { signal } = pending;
@@ -270,20 +348,24 @@ export function initPorts() {
     let delay: number;
     if (view) {
       setNotice("");
-      delay = window.setTimeout(() => view.showStatus("pending"), 200);
+      delay = window.setTimeout(() => view.showStatus("pending"), progressDelay);
     } else if (change) setNotice(tr("保存中…"));
     let reload = false;
     try {
       const res = await requestPorts(signal, previous, change);
       if (signal.aborted) return;
-      if (res.kind === "login") return login();
+      if (res.kind === "login") {
+        login();
+        return false;
+      }
       if (res.kind === "error") {
         const message = gatewayMessage(res.code);
         if (change && res.status === 409) {
           editing = false;
           reload = true;
-          setNotice(tr("转发配置已变化，请核对最新记录。"), true);
-        } else if (message) setNotice(message, true);
+          showUnconfirmed(tr("转发配置已变化，请核对最新记录。"));
+        } else if (message && !change) reportReadFailure(message);
+        else if (message) setNotice(message, true);
         else throw Error();
         return;
       }
@@ -291,6 +373,7 @@ export function initPorts() {
       const focus = document.activeElement as HTMLElement;
       const focusedRow = focus.closest<HTMLElement>(".portRow");
       snapshot = data;
+      if (change) draft = undefined;
       editing = writing = false;
       if (change || force || !previous || JSON.stringify(data) !== JSON.stringify(previous)) {
         render();
@@ -299,14 +382,20 @@ export function initPorts() {
           focusRow(id ?? "");
         } else if (focusedRow && !focus.isConnected) focusRow(focusedRow.dataset.id, focus.dataset.action);
       }
-      if (change || force || !previous || readFailed) setNotice("");
+      readIssue.remove();
+      if (change || force || !previous) setNotice("");
+      if (!previous) {
+        pending = undefined;
+        resumeEdit();
+      }
+      return true;
     } catch {
       if (signal.aborted) return;
-      setNotice(tr(change ? "转发结果未确认，请刷新并核对记录。" : "未能读取转发列表，请刷新。"), true);
       if (change) {
+        showUnconfirmed(tr("转发结果未确认，请刷新并核对记录。"));
         editing = false;
         reload = true;
-      } else readFailed = true;
+      } else reportReadFailure(tr("未能读取转发列表，请刷新。"));
     } finally {
       window.clearTimeout(delay);
       if (!signal.aborted) {
@@ -326,8 +415,13 @@ export function initPorts() {
     list.querySelector(".portEmpty")?.remove();
     edit(node(list, "div", "", "portRow"));
   };
-  refresh.onclick = () => request(undefined, true);
+  bindRefresh(refresh, () => request(undefined, true));
   function activate() {
+    if (document.querySelector("main").hidden) {
+      draft = undefined;
+      interrupted = false;
+      setNotice("");
+    } else if (writing && !visible()) interrupted = true;
     if (opened === visible()) return;
     opened = visible();
     pending?.abort();
@@ -336,12 +430,9 @@ export function initPorts() {
     snapshot = undefined;
     editing = writing = false;
     list.replaceChildren();
-    hints.replaceChildren();
     addresses.replaceChildren();
     controls();
     if (!visible()) return;
-    node(hints, "p", tr("网关通过 TCP 转发到目标主机的 127.0.0.1。新记录默认关闭，启用后网关重启会恢复监听。"));
-    node(hints, "p", tr("只转发可信服务。转发端口无需登录 Portico，同一主机名的不同端口可能共享浏览器 Cookie。"));
     setNotice(tr("加载中…"));
     void request();
   }

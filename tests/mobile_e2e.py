@@ -7,6 +7,7 @@ from playwright.async_api import expect
 from tests.isolated import launch_terminal
 from tests.ui import (
     draft,
+    expect_reachable,
     pane_action,
     part,
     phone_back,
@@ -139,6 +140,32 @@ async def tall_grid(browser, desktop, sid, errors):
     )
 
 
+async def narrow_overview(pg, width):
+    await pg.set_viewport_size({"width": width, "height": 700})
+    filters = pg.locator("#activityFilters")
+    groups = pg.locator("#activityGroup")
+    await expect(pg.locator("#nextWaiting")).to_be_visible()
+    # Check before tapping. Playwright could scroll a clipped option into view.
+    for control in await pg.locator("#activityBar button").all():
+        await expect_reachable(control, touch=True)
+    done = filters.locator('[data-state="done"]')
+    await done.tap()
+    priority = groups.locator('[data-group="priority"]')
+    await priority.tap()
+    await expect(done).to_have_attribute("aria-pressed", "true")
+    await expect(priority).to_have_attribute("aria-pressed", "true")
+
+    # Simulate the width of five-digit background counts without spawning sessions.
+    wider = await pg.add_style_tag(content="#activityFilters b { min-width: 5ch }")
+    await expect_reachable(done, touch=True)
+    await expect_reachable(priority, touch=True)
+    await expect_reachable(pg.locator("#nextWaiting"), touch=True)
+    await wider.evaluate("el => el.remove()")
+    await groups.locator('[data-group="host"]').tap()
+    await filters.locator('[data-state="all"]').tap()
+    await pg.set_viewport_size({"width": 390, "height": 844})
+
+
 async def overview(pg, sid, reported):
     await pg.tap(".phoneOverview")
     await expect(pg.locator("#overview")).to_be_visible()
@@ -162,6 +189,7 @@ async def overview(pg, sid, reported):
     await expect(pg.locator("#filesDialog")).to_be_visible()
     await pg.tap("#filesClose")
     await pg.tap("#overviewOpen")
+    await narrow_overview(pg, 360)
     block = pg.locator(f'#overviewGrid [data-host=B] button[data-session="{reported}"]')
     unknown = pg.locator(f'#overviewGrid [data-host=C] button[data-session="{sid}"]')
     await expect(unknown).to_contain_text("未知")
@@ -186,6 +214,9 @@ async def overview(pg, sid, reported):
     await expect(
         pg.locator(f'#hosts [data-host=B] button[data-session="{reported}"] .activity')
     ).to_have_text("Blocked")
+    await pg.tap("#overviewOpen")
+    await narrow_overview(pg, 320)
+    await pg.tap("#overviewClose")
     await pg.tap("#machineOpen")
     await pg.select_option("#language", "zh-CN")
     await pg.tap("#machineClose")

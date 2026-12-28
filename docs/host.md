@@ -85,7 +85,7 @@ If installation succeeded but proxy setup failed, fix the proxy and run `~/.loca
 
 ### Add the host in the browser
 
-1. In **Settings → Hosts → Add ADE host**, paste the entire invitation line into either field. It contains the HTTPS origin and a one-use code. Keep it private. A new code replaces the previous one and expires in five minutes.
+1. In **Settings → Hosts and gateway → Add ADE host**, paste the entire invitation line into either field. It contains the HTTPS origin and a one-use code. Keep it private. A new code replaces the previous one and expires in five minutes.
 2. Alternatively, enter the address and code separately. With the default gateway policy, a short name such as `build` must match exactly one Tailscale peer. A bare name ending in `.ts.net` also expands to HTTPS on 8443. Verify the intended machine before submitting.
 3. Choose **Verify and add**. The gateway checks the target, exchanges the code, verifies the server identity and receives a live WSS terminal snapshot before saving. The host appears without restarting the gateway.
 4. After closing the installation shell, choose **Test** on the host card or run the [gateway connection check](#check-the-connection-from-the-gateway). If the browser lost the reply, refresh the host list before issuing another invitation.
@@ -120,7 +120,7 @@ For an existing managed installation use `~/.local/bin/ade-server pair --url htt
 
 ### Check the connection from the gateway
 
-Choose **Test** on the host card in **Settings → Hosts**. To check all enabled hosts, run the command for your gateway as its Linux user.
+Choose **Test** on the host card in **Settings → Hosts and gateway**. To check all enabled hosts, run the command for your gateway as its Linux user.
 
 | Gateway deployment | Check |
 | --- | --- |

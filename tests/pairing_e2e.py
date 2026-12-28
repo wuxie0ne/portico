@@ -16,7 +16,9 @@ from tests.https_e2e import tls_fixture
 from tests.isolated import terminals
 from tests.ui import (
     browser_env,
+    delayed,
     draft,
+    expect_reachable,
     palette,
     part,
     ready,
@@ -200,18 +202,153 @@ async def exercise(browser, root, url, *, desktop_only):
         await manager.fill("#pairCode", code)
         await activate(manager.locator("#pairSubmit"))
         await expect(manager.locator("#machineNotice")).to_contain_text("已更新配对")
+        await expect(controls.locator("output")).to_be_empty()
+        await expect(controls.locator("code")).to_have_text(url)
         assert token_path() != key and not key.exists()
         await ready(pg, sid, False)
         await expect(draft(pg).locator("textarea")).to_have_value("keep this draft")
+        await activate(controls.locator(".badgeButton"))
+        icon = controls.locator('[value="cloud"]')
+        await activate(icon)
+        await manager.select_option("#language", "en")
+        await expect(icon).to_have_attribute("aria-pressed", "true")
+        await expect(icon).to_have_accessible_name("Cloud")
+        await activate(controls.get_by_role("button", name="Cancel", exact=True))
+        await manager.select_option("#language", "zh-CN")
+        # Keep the full label available even on a narrow view.
+        await activate(controls.get_by_role("button", name="改名"))
+        name = controls.locator(".rowRename input")
+        await name.fill("unfinished")
+        await manager.locator("#language").focus()
+        await manager.select_option("#language", "en")
+        await expect(name).to_have_value("unfinished")
+        await expect(name).to_have_accessible_name("Host name")
+        await name.press("Escape")
+        await expect(controls.locator(".machineName strong")).to_have_text("Build")
+        await manager.select_option("#language", "zh-CN")
+        await activate(controls.get_by_role("button", name="改名"))
+        long_name = "Build-" + "machine-" * 4 + "01"
+        await name.fill(long_name)
+        await name.press("Enter")
+        await expect(controls.locator(".machineName strong")).to_have_text(long_name)
+        await expect(controls.get_by_role("button", name="改名")).to_be_focused()
+        assert await controls.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
         disable = controls.get_by_role("button", name="停用")
         enable = controls.get_by_role("button", name="启用")
-        await activate(disable)
+        # Hold the real write response. A second activation must not toggle
+        # twice or change the target under the finger.
+        writes = []
+
+        def count_write(request):
+            if request.method == "POST" and request.url.endswith("/api/machines"):
+                writes.append(request.post_data_json["action"])
+
+        manager.on("request", count_write)
+        await disable.scroll_into_view_if_needed()
+        await expect_reachable(disable, touch=not desktop_only)
+        original = await disable.element_handle()
+        before = await disable.bounding_box()
+        async with delayed(manager, "**/api/machines") as held:
+            await activate(disable)
+            await asyncio.wait_for(held.wait(), 5)
+            await expect(controls.locator(".machineStatus")).to_have_text("正在停用…")
+            assert await disable.bounding_box() == before
+            if desktop_only:
+                await expect(disable).to_be_focused()
+                await manager.keyboard.press("Space")
+            else:
+                await manager.touchscreen.tap(
+                    before["x"] + before["width"] / 2,
+                    before["y"] + before["height"] / 2,
+                )
+            await manager.select_option("#language", "en")
+            await expect(controls.locator(".machineStatus")).to_have_text("Disabling…")
+            await manager.select_option("#language", "zh-CN")
         await expect(enable).to_be_enabled()
+        await expect(controls.locator(".machineStatus")).to_have_text("已停用")
+        assert await original.evaluate("el => el.isConnected")
+        assert await enable.bounding_box() == before
+        if desktop_only:
+            await expect(enable).to_be_focused()
+        manager.remove_listener("request", count_write)
+        assert writes == ["disable"], writes
         await expect(session_button(pg, sid, h)).to_have_count(0)
         assert saved_host()["enabled"] is False
         await until(pg, "id => !machine(id).enabled && !active.socket", h)
-        await activate(enable)
+
+        # A lost reply is scoped to the original host. Refresh only reads
+        # state, never sends a second mutation.
+        async def lose_reply(route):
+            if route.request.method == "POST":
+                response = await route.fetch()
+                assert response.ok
+                if desktop_only:
+                    await proxy_error(route)
+                else:
+                    await route.abort()
+            else:
+                await route.continue_()
+
+        # A read already in flight before the write cannot confirm its outcome.
+        stale, release = asyncio.Event(), asyncio.Event()
+
+        async def stale_read(route):
+            before = await route.fetch()
+            stale.set()
+            await release.wait()
+            await route.fulfill(response=before)
+
+        await manager.route("**/api/machines", lose_reply)
+        await manager.route("**/api/machines", stale_read, times=1)
+        await activate(manager.locator("#machineReload"))
+        await asyncio.wait_for(stale.wait(), 5)
+        manager.on("request", count_write)
+        try:
+            await activate(enable)
+            await expect(controls.locator(".machineIssue")).to_contain_text("未确认")
+        finally:
+            release.set()
+        await expect(manager.locator("#machineReload")).to_be_enabled()
+        await expect(controls.locator(".machineIssue")).to_contain_text("未确认")
+        await expect(controls.locator(".machineIssue")).not_to_contain_text(
+            "proxy-internal"
+        )
+        await expect(controls.locator(".machineStatus")).to_have_text("结果未确认")
+        await manager.select_option("#language", "en")
+        await expect(controls.locator(".machineIssue")).to_contain_text("unconfirmed")
+        await expect(controls.locator(".machineStatus")).to_have_text("Unconfirmed")
+        await manager.route("**/api/machines", lambda route: route.abort(), times=1)
+        await activate(manager.locator("#machineReload"))
+        await expect(manager.locator("#machineNotice")).to_contain_text(
+            "previous host list"
+        )
+        await expect(controls.locator(".machineIssue")).to_contain_text("unconfirmed")
+        await manager.select_option("#language", "zh-CN")
+        await expect(manager.locator("#machineNotice")).to_contain_text("仍显示上次")
+        await manager.unroute("**/api/machines", lose_reply)
+
+        # A registry change on Build must not discard work on Studio.
+        studio = manager.locator(".machineCard[data-host=studio]")
+        await activate(studio.locator(".badgeButton"))
+        icon = studio.locator('[value="chip"]')
+        await activate(icon)
+        await activate(studio.get_by_role("button", name="改名"))
+        draft_name = studio.locator(".rowRename input")
+        await draft_name.fill("Studio draft")
+        async with delayed(manager, "**/api/machines") as held:
+            await activate(manager.locator("#machineReload"))
+            await asyncio.wait_for(held.wait(), 5)
+            await draft_name.focus()
         await expect(disable).to_be_enabled()
+        await expect(controls.locator(".machineStatus")).to_have_text("已启用")
+        await expect(controls.locator(".machineIssue")).to_be_empty()
+        await expect(draft_name).to_be_focused()
+        await expect(draft_name).to_have_value("Studio draft")
+        await expect(icon).to_have_attribute("aria-pressed", "true")
+        await draft_name.press("Escape")
+        await activate(studio.get_by_role("button", name="取消", exact=True))
+        manager.remove_listener("request", count_write)
+        assert writes == ["disable", "enable"], writes
         await pg.locator("#terminalHome").click(button="right")
         await pg.get_by_role("menuitem", name="Refresh sessions").click()
         await expect(session_button(pg, sid, h)).to_be_visible()

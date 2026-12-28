@@ -772,6 +772,23 @@ export function initTasks() {
     }
   }
 
+  function detailKey(el) {
+    return JSON.stringify([
+      el.closest("[data-run]")?.dataset.run || el.dataset.check,
+      el.closest("[data-pane]")?.dataset.pane,
+      el.closest("[data-wait]")?.dataset.wait,
+      el.dataset.reference,
+      el.tagName,
+      el.className,
+      el.getAttribute("aria-label"),
+    ]);
+  }
+
+  function detailControl(key) {
+    return [...detail.querySelectorAll("button,select,summary,pre")]
+      .find((el) => detailKey(el) === key) || detail;
+  }
+
   function refresh(force = false) {
     if (!form.hidden) return;
     context();
@@ -830,17 +847,7 @@ export function initTasks() {
     }
     const focus = document.activeElement;
     const focused = focus instanceof HTMLElement && list.contains(focus) ? focus.dataset.id : null;
-    const identity = (el) =>
-      JSON.stringify([
-        el.closest("[data-run]")?.dataset.run || el.dataset.check,
-        el.closest("[data-pane]")?.dataset.pane,
-        el.closest("[data-wait]")?.dataset.wait,
-        el.dataset.reference,
-        el.tagName,
-        el.className,
-        el.getAttribute("aria-label"),
-      ]);
-    const restore = detail.contains(focus) && identity(focus);
+    const restore = detail.contains(focus) && detailKey(focus);
     const previous = list.scrollTop;
     const key =
       row &&
@@ -876,12 +883,7 @@ export function initTasks() {
       if (row) renderDetail(row, expanded);
       if (referencesOpen) detail.querySelector(".taskReferences")?.setAttribute("open", "");
       detail.scrollTop = position;
-      if (restore && old === selected) {
-        const next = [
-          ...detail.querySelectorAll("button,select,summary,pre"),
-        ].find((el) => identity(el) === restore);
-        (next || detail).focus({ preventScroll: true });
-      }
+      if (restore && old === selected) detailControl(restore).focus({ preventScroll: true });
     }
     detail.hidden = !row;
     // Host activity can arrive between press and release. Keep each task's
@@ -908,6 +910,35 @@ export function initTasks() {
     }
   }
 
+  function startBoard() {
+    clearInterval(timer);
+    timer = setInterval(() => refresh(), 30000);
+    refresh(true);
+  }
+
+  // A visit to Settings still tears down previews and pending controls on leave.
+  // Rebuild from live task data without resetting the filter, search or selection.
+  function rememberBoard() {
+    const id = selected, listTop = list.scrollTop, detailTop = detail.scrollTop;
+    const focus = document.activeElement;
+    const key = detail.contains(focus) && detailKey(focus);
+    const row = focus instanceof HTMLElement && list.contains(focus) && focus.dataset.id;
+    const opened = [".taskChecks details", ".taskReferences"]
+      .filter(selector => detail.querySelector(selector + "[open]"));
+    return () => {
+      navigate("taskBoard");
+      startBoard();
+      if (selected !== id) board.classList.remove("readingTask");
+      list.scrollTop = listTop;
+      if (id && selected === id) {
+        for (const selector of opened) detail.querySelector(selector)?.setAttribute("open", "");
+        detail.scrollTop = detailTop;
+        if (key) return detailControl(key);
+      }
+      if (row) return [...list.children].find(el => el.dataset.id === row);
+    };
+  }
+
   function open(key = "all", id?) {
     if (page !== "taskBoard") origin = page;
     filter = key;
@@ -916,9 +947,7 @@ export function initTasks() {
     cancelPreview();
     board.classList.toggle("readingTask", !!id);
     navigate("taskBoard");
-    clearInterval(timer);
-    timer = setInterval(() => refresh(), 30000);
-    refresh(true);
+    startBoard();
     if (id || key === "inbox") detail.scrollTop = 0;
     list
       .querySelector('[aria-current="true"]')
@@ -969,10 +998,7 @@ export function initTasks() {
 
   function watch() {
     taskStore.watch();
-    if (page === "taskBoard") {
-      timer = setInterval(() => refresh(), 30000);
-      refresh(true);
-    }
+    if (page === "taskBoard") startBoard();
   }
 
   function stop() {
@@ -1041,6 +1067,7 @@ export function initTasks() {
     refresh,
     context,
     leave,
+    rememberBoard,
     show,
     open,
     forPane,

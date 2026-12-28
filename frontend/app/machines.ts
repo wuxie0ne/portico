@@ -1,17 +1,18 @@
 import { isHostTerminal } from "../workspace/target.ts";
 import { agents } from "./agents.ts";
 import { form, login } from "./auth.ts";
-import { $, element, icon } from "./dom.ts";
+import { $, bindRefresh, element, icon, progressDelay } from "./dom.ts";
 import { updateFileHosts } from "./files.ts";
 import { countLabel, gatewayMessage, setMessage, tr } from "./i18n.ts";
 import { updateActivity } from "./overview.ts";
 import { reviewNotes } from "./review-notes.ts";
 import { drawRecent, sessionHeader } from "./session-list.ts";
 import { createSession, updateNewSession } from "./sessions.ts";
+import { enterSettings, returnFromSettings } from "./settings-navigation.ts";
 import { updateBackgroundTabs } from "./tabs.ts";
 import { terminalCache } from "./terminal-cache.ts";
 import { forgetTerminalDrafts } from "./terminal.ts";
-import { confirmAction, goBack, inlineRename, navigate, page, panels } from "./workspace.ts";
+import { confirmAction, inlineRename, page, panels, small } from "./workspace.ts";
 
 let notice;
 
@@ -68,9 +69,10 @@ export function hostVersion(data) {
   const version = data.server_version ? "ADE " + data.server_version : "ADE";
   return version + " · herdr-core " + data.version;
 }
-let checkNumber = 0;
 let editRevision;
+class UnconfirmedMachineChange extends Error {}
 export async function machineRequest(body?) {
+  const changing = body && body.action !== "check" && body.action !== "pair";
   const tested = body?.action === "check" && machine(body.id);
   const rechecking = tested && deniedHosts.has(tested.id);
   const res = await fetch(
@@ -78,13 +80,17 @@ export async function machineRequest(body?) {
     body
       ? {
           method: "POST",
+          signal: changing ? AbortSignal.timeout(15000) : undefined,
           redirect: "manual",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
         }
-      : {},
+      : { signal: AbortSignal.timeout(15000) },
   );
   const contentType = res.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
+  // A proxy error can replace the response after the registry has committed.
+  if (changing && (res.type === "opaqueredirect" || contentType === "text/html" || res.status >= 500))
+    throw new UnconfirmedMachineChange();
   if (res.type === "opaqueredirect" || (contentType === "text/html" &&
       [200, 401, 403].includes(res.status))) {
     throw Error(tr("访问代理要求验证，请重新登录后刷新主机列表。"));
@@ -103,12 +109,18 @@ export async function machineRequest(body?) {
     if (message) throw Error(message);
   }
   if (!res.ok || contentType !== "application/json") {
+    if (changing) throw new UnconfirmedMachineChange();
     const reason = body?.action === "pair"
       ? "未收到配对确认，请先刷新主机列表，再检查网关与远端的连接。"
       : "未收到网关的有效响应，请检查代理和网关。";
     throw Error(tr(reason) + " (HTTP " + res.status + ")");
   }
-  return res.json();
+  const data = await res.json();
+  if (body?.action !== "check" && !Array.isArray(data?.hosts)) {
+    if (changing) throw new UnconfirmedMachineChange();
+    throw Error(tr("未收到网关的有效响应，请检查代理和网关。"));
+  }
+  return data;
 }
 let requestNumber = 0;
 export function setFleet(data) {
@@ -169,8 +181,9 @@ export function setFleet(data) {
 export async function syncFleet(force = false) {
   const n = ++requestNumber;
   const data = await machineRequest();
-  if (n === requestNumber && (force || data.revision !== fleet.revision))
-    setFleet(data);
+  if (n !== requestNumber) return false;
+  if (force || data.revision !== fleet.revision) setFleet(data);
+  return true;
 }
 let disconnectedFleet;
 export function refreshDisconnectedFleet() {
@@ -183,23 +196,68 @@ export function refreshDisconnectedFleet() {
     });
 }
 function report(text, bad = false) {
+  delete notice.dataset.msg;
   notice.textContent = text;
   notice.classList.toggle("off", bad);
 }
+// All host edits use one registry revision. Keep the focused control in place
+// while a write is pending and leave the rest of Settings usable.
+let writing = false;
 async function change(body) {
-  const rev = editRevision;
+  const pair = $("#pairOpen");
+  const refresh = $("#machineReload");
+  if (writing) return false;
+  const grid = $("#machineGrid");
+  const view = machineRows.get(body.id);
+  if (!view) return false;
+  if (pair.disabled) {
+    setMessage(view.issue, "正在验证 ADE 主机…");
+    return false;
+  }
+  // A read started before this write cannot settle a later lost reply.
+  requestNumber++;
+  writing = pair.disabled = refresh.disabled = true;
+  grid.setAttribute("aria-disabled", "true");
+  const delay = window.setTimeout(() => {
+    const label = body.action === "enable" ? "正在启用…" :
+      body.action === "disable" ? "正在停用…" : "保存中…";
+    setMessage(view.status, label);
+    view.status.dataset.state = "pending";
+  }, progressDelay);
   try {
-    report(tr("保存中…"));
-    const data = await machineRequest({ ...body, revision: rev });
+    const data = await machineRequest({ ...body, revision: editRevision });
+    if (!form.hidden) return false;
+    const removedFocus = body.action === "remove" && view.card.contains(document.activeElement);
     setFleet(data);
     renderManager();
-    if (body.action !== "remove") report(tr("配置已保存"));
-    else if (data.revoked) report(tr("已移除主机并撤销此网关的访问权限，远端进程继续运行"));
-    else report(tr("已移除本地连接，无法确认远端撤销结果。请在远端检查授权设备。") + " ~/.local/bin/ade-server devices", true);
+    if (removedFocus && page === "machines") {
+      refresh.disabled = false;
+      refresh.focus({ preventScroll: true });
+    }
+    view.clearIssue();
+    if (body.action === "remove") {
+      if (data.revoked) report(tr("已移除主机并撤销此网关的访问权限，远端进程继续运行"));
+      else report(tr("已移除本地连接，无法确认远端撤销结果。请在远端检查授权设备。") + " ~/.local/bin/ade-server devices", true);
+    }
     return true;
   } catch (e) {
-    report(e.message, true);
+    if (!form.hidden) return false;
+    if (e instanceof TypeError || e instanceof SyntaxError || e instanceof UnconfirmedMachineChange ||
+        e.name === "TimeoutError" || e.name === "AbortError") {
+      setMessage(view.issue, "更改结果未确认，请刷新主机列表并核对。");
+      if (body.action === "enable" || body.action === "disable" || body.action === "remove")
+        view.card.setAttribute("aria-disabled", "true");
+    } else {
+      delete view.issue.dataset.msg;
+      view.issue.textContent = e.message;
+    }
+    if (!view.card.isConnected) report(view.label.textContent + " · " + view.issue.textContent, true);
     return false;
+  } finally {
+    window.clearTimeout(delay);
+    writing = pair.disabled = refresh.disabled = false;
+    grid.removeAttribute("aria-disabled");
+    view.restoreStatus();
   }
 }
 function describeHostMetrics({cpu_percent, memory_used_bytes, memory_total_bytes, disk_used_bytes, disk_total_bytes, git_version}) {
@@ -212,29 +270,27 @@ function describeHostMetrics({cpu_percent, memory_used_bytes, memory_total_bytes
   ].filter(Boolean).join(" · ");
 }
 async function check(button, out, params) {
-  const seq = String(++checkNumber);
-  out.dataset.seq = seq;
-  button.disabled = true;
-  out.textContent = tr("正在验证 ADE 主机…");
-  out.classList.remove("off");
+  if (button.hasAttribute("aria-disabled")) return;
+  button.setAttribute("aria-disabled", "true");
+  const delay = window.setTimeout(() => {
+    out.textContent = tr("正在验证 ADE 主机…");
+    out.classList.remove("off");
+  }, progressDelay);
   try {
     const result = await machineRequest({ action: "check", ...params });
-    if (out.dataset.seq === seq)
-      out.textContent =
-        hostVersion(result) +
-        "  ·  " +
-        countLabel(result.count, " 个会话") +
-        "  ·  RPC " +
-        result.rpcMs +
-        " ms" +
-        (result.metrics ? " · " + describeHostMetrics(result.metrics) : "");
+    out.classList.remove("off");
+    out.textContent = [
+      hostVersion(result),
+      countLabel(result.count, " 个会话"),
+      tr("网关查询") + " " + result.rpcMs + " ms",
+      result.metrics && describeHostMetrics(result.metrics),
+    ].filter(Boolean).join(" · ");
   } catch (e) {
-    if (out.dataset.seq === seq) {
-      out.textContent = e.message;
-      out.classList.add("off");
-    }
+    out.textContent = e.message;
+    out.classList.add("off");
   } finally {
-    if (out.dataset.seq === seq) button.disabled = false;
+    window.clearTimeout(delay);
+    button.removeAttribute("aria-disabled");
   }
 }
 const hostColors = {
@@ -288,25 +344,16 @@ export function hostBadge(el, h) {
   el.replaceChildren();
   icon(el, glyph);
 }
-function appearancePicker(head, container, host) {
+function appearancePicker(head, container, host: Host) {
   const trigger = element("button", "", head);
   head.prepend(trigger);
   trigger.className = "badgeButton";
-  trigger.title = tr("机器外观");
-  trigger.setAttribute(
-    "aria-label",
-    trigger.title + (host ? " · " + host.label : ""),
-  );
   trigger.setAttribute("aria-expanded", "false");
   const badge = element("i", "", trigger);
-  const original = host || { color: fleet.nextColor, icon: "remote" };
-  const style = { color: original.color, icon: original.icon };
-  hostBadge(badge, style);
-  if (!host) element("span", tr("机器外观"), trigger);
+  const style = { color: host.color, icon: host.icon };
   const editor = element("div", "", container);
   editor.className = "badgePicker";
   editor.hidden = true;
-  let save;
   function preview() {
     hostBadge(badge, style);
     for (const btn of editor.querySelectorAll("button[data-choice]"))
@@ -314,20 +361,20 @@ function appearancePicker(head, container, host) {
         "aria-pressed",
         String(style[btn.dataset.choice] === btn.value),
       );
-    if (save)
-      save.disabled =
-        style.color === original.color && style.icon === original.icon;
+    save.disabled = style.color === host.color && style.icon === host.icon;
   }
   function choices(key, label, options) {
     const group = element("div", "", editor);
     group.className = key + "Choices";
     group.setAttribute("role", "group");
     group.setAttribute("aria-label", tr(label));
+    group.setAttribute("data-msg-aria-label", label);
     for (const [id, option] of Object.entries(options)) {
       const btn = element("button", "", group);
       btn.dataset.choice = key;
       btn.value = id;
-      btn.title = tr(key === "color" ? option[1] : option);
+      btn.dataset.msgTitle = key === "color" ? option[1] : option;
+      btn.title = tr(btn.dataset.msgTitle);
       btn.setAttribute("aria-label", btn.title);
       if (key === "color") {
         btn.style.setProperty("--host-color", option[0]);
@@ -340,105 +387,128 @@ function appearancePicker(head, container, host) {
     }
   }
   function toggle(open) {
+    const restore = editor.contains(document.activeElement);
     editor.hidden = !open;
     trigger.setAttribute("aria-expanded", String(open));
-    if (!open && host) {
-      style.color = original.color;
-      style.icon = original.icon;
+    if (!open) {
+      style.color = host.color;
+      style.icon = host.icon;
       preview();
+      if (restore) trigger.focus({ preventScroll: true });
     }
   }
   trigger.onclick = () => toggle(editor.hidden);
   editor.onkeydown = (e) => {
-    if (e.key === "Escape") {
+    if (e.key === "Escape" && !writing) {
+      e.preventDefault();
       toggle(false);
-      trigger.focus();
     }
   };
-  if (host) container.insertBefore(editor, head.nextSibling);
+  container.insertBefore(editor, head.nextSibling);
   choices("color", "机器颜色", hostColors);
   choices("icon", "机器图标", hostIcons);
-  if (host) {
-    const controls = element("div", "", editor);
-    controls.className = "badgeActions";
-    element("button", tr("取消"), controls).onclick = () => toggle(false);
-    save = element("button", tr("保存外观"), controls);
-    save.className = "primary";
-    save.onclick = async () => {
-      editor.inert = trigger.disabled = true;
-      if (!(await change({ action: "appearance", id: host.id, ...style }))) {
-        editor.inert = trigger.disabled = false;
-        preview();
-      }
-    };
-  }
+  const controls = element("div", "", editor);
+  controls.className = "badgeActions";
+  const cancel = element("button", "", controls);
+  setMessage(cancel, "取消");
+  cancel.onclick = () => toggle(false);
+  const save = element("button", "", controls);
+  setMessage(save, "保存外观");
+  save.className = "primary";
+  save.onclick = () => change({ action: "appearance", id: host.id, ...style });
   preview();
-  return style;
-}
-function machineStatus(h) {
-  return tr(h.enabled ? "ADE 主机" : "已停用");
+  return (next: Host) => {
+    const changed = host.color !== next.color || host.icon !== next.icon;
+    host = next;
+    trigger.title = tr("机器外观");
+    trigger.setAttribute("aria-label", trigger.title + " · " + host.label);
+    if (changed) toggle(false);
+  };
 }
 function machineCard(id) {
-  return document.querySelector('.machineCard[data-host="' + CSS.escape(id) + '"]');
+  return machineRows.get(id)?.card;
 }
-function paintCredentials(card, host) {
+function paintCredentials(card: HTMLElement, host: Host) {
   const denied = deniedHosts.has(host.id);
-  const start = card.querySelector(".hostStart");
-  if (start) start.disabled = denied;
-  const hint = card.querySelector(".credentialHint");
+  const unconfirmed = card.hasAttribute("aria-disabled");
+  const start = card.querySelector<HTMLButtonElement>(".hostStart");
+  if (start) start.disabled = denied || unconfirmed || !host.available;
+  const status = card.querySelector<HTMLElement>(".machineStatus");
+  const state = unconfirmed ? "unconfirmed" : !host.enabled ? "disabled" :
+    denied || !host.available ? "denied" : "enabled";
+  status.dataset.state = state;
+  const label = unconfirmed ? "结果未确认" : !host.enabled ? "已停用" :
+    denied ? "凭证被拒" : !host.available ? "未授权" : "已启用";
+  if (status.dataset.msg !== label) setMessage(status, label);
+  const hint = card.querySelector<HTMLElement>(".credentialHint");
   hint.hidden = !denied;
   if (denied) setMessage(hint, host.address
     ? "凭证被拒，已暂停重连。请检测连接。若已撤销授权，请选择重新配对以保留工作区。"
     : "凭证被拒，已暂停重连。请检查网关与主机的凭证配置，再检测连接。");
 }
-function renderManager() {
-  editRevision = fleet.revision;
-  const grid = $("#machineGrid");
-  grid.replaceChildren();
-  for (const h of fleet.hosts) {
-    const card = element("div", "", grid);
-    card.className = "machineCard";
-    card.dataset.host = h.id;
-    const head = element("div", "", card);
-    element("strong", h.label, head);
-    element("small", machineStatus(h), head);
-    if (h.address) element("code", h.address, card);
-    element("p", "", card).className = "credentialHint off";
-    const controls = element("div", "", card);
-    controls.className = "machineControls";
-    const output = element("output", "", card);
-    if (h.address && h.available) {
-      const start = element("button", tr("新建终端"), controls);
-      start.className = "hostStart";
-      start.onclick = () => createSession(h.id, { newTab: true });
-    }
-    paintCredentials(card, h);
-    const test = element("button", tr("检测"), controls);
-    test.className = "hostCheck";
-    test.disabled = !h.available;
-    test.onclick = () => check(test, output, { id: h.id });
-    if (h.address && fleet.adePairing) {
-      const renew = element("button", tr("重新配对"), controls);
-      renew.onclick = () => openPairing(h);
-    }
-    const rename = element("button", tr("改名"), controls);
-    head.className = "machineName";
-    if (fleet.nextColor) appearancePicker(head, card, h);
-    rename.onclick = () =>
-      inlineRename(head, rename, h.label, tr("机器名称"), 40, async (label) => {
-        if (!(await change({ action: "rename", id: h.id, label })))
-          throw Error(notice.textContent);
-      });
-    if (h.fixed) continue;
-    const enable = element(
-      "button",
-      h.enabled ? tr("停用") : tr("启用"),
-      controls,
-    );
+
+function machineRow(h: Host) {
+  const card = document.createElement("div");
+  card.className = "machineCard";
+  card.dataset.host = h.id;
+  const head = element("div", "", card);
+  head.className = "machineName";
+  const caption = element("div", "", head);
+  caption.className = "machineCaption";
+  const label = element("strong", "", caption);
+  label.id = "machineName-" + h.id;
+  card.setAttribute("role", "group");
+  card.setAttribute("aria-labelledby", label.id);
+  const status = element("small", "", caption);
+  status.className = "machineStatus";
+  status.setAttribute("role", "status");
+  // Configured hosts intentionally do not expose their socket or URL.
+  const address = element("code", "", head);
+  const controls = element("div", "", card);
+  controls.className = "machineControls";
+  element("p", "", card).className = "credentialHint off";
+  const issue = element("p", "", card);
+  issue.className = "machineIssue off";
+  issue.setAttribute("role", "status");
+  function clearIssue() {
+    card.removeAttribute("aria-disabled");
+    delete issue.dataset.msg;
+    issue.textContent = "";
+  }
+  let output = element("output", "", card);
+  const appearance = fleet.nextColor && appearancePicker(head, card, h);
+  if (!appearance) hostBadge(element("i", "", head), h);
+  if (h.address) {
+    const start = element("button", "", controls);
+    setMessage(start, "新建终端");
+    start.className = "hostStart";
+    start.onclick = () => createSession(h.id, { newTab: true });
+  }
+  const test = element("button", "", controls);
+  setMessage(test, "检测");
+  test.className = "hostCheck";
+  test.onclick = () => check(test, output, { id: h.id });
+  const rename = element("button", "", controls);
+  setMessage(rename, "改名");
+  rename.onclick = () =>
+    inlineRename(head, rename, h.label, "机器名称", 40, async (name) => {
+      if (!(await change({ action: "rename", id: h.id, label: name })))
+        throw Error(issue.textContent);
+    }, { keepDraft: true });
+  if (h.address && fleet.adePairing) {
+    const renew = element("button", "", controls);
+    setMessage(renew, "重新配对");
+    renew.onclick = () => openPairing(h);
+  }
+  let enable: HTMLButtonElement;
+  if (!h.fixed) {
+    enable = element("button", "", controls);
+    enable.className = "hostToggle";
     enable.onclick = () =>
       change({ action: h.enabled ? "disable" : "enable", id: h.id });
-    const remove = element("button", tr("移除"), controls);
-    remove.className = "danger";
+    const remove = element("button", "", controls);
+    setMessage(remove, "移除");
+    remove.className = "hostRemove";
     remove.onclick = () =>
       confirmAction(remove, {
         title: tr("移除连接 · ") + h.label,
@@ -450,47 +520,122 @@ function renderManager() {
         run: () => change({ action: "remove", id: h.id }),
       });
   }
+  const restoreStatus = () => paintCredentials(card, h);
+  function localize() {
+    address.textContent = h.address || tr("ADE 主机") + " · " + h.id;
+    appearance?.(h);
+  }
+  function update(next: Host, clearTest: boolean) {
+    if (clearTest || h.available !== next.available || h.address !== next.address) {
+      // A late check belongs to the previous connection.
+      output.remove();
+      output = element("output", "", card);
+    }
+    h = next;
+    if (label.textContent !== h.label) label.title = label.textContent = h.label;
+    test.disabled = !h.available;
+    if (enable) setMessage(enable, h.enabled ? "停用" : "启用");
+    localize();
+    restoreStatus();
+  }
+  const unchanged = (next: Host) => JSON.stringify(h) === JSON.stringify(next);
+  return { card, label, status, issue, clearIssue, localize, restoreStatus, update, unchanged };
 }
-async function reloadManager() {
-  try {
-    report(tr("读取配置…"));
-    await syncFleet();
-    if (editRevision !== fleet.revision) renderManager();
-    report("");
-  } catch (e) {
-    report(e.message, true);
+
+const machineRows = new Map<string, ReturnType<typeof machineRow>>();
+function renderManager(refresh = false, replaced?: string) {
+  editRevision = fleet.revision;
+  const grid = $("#machineGrid");
+  for (const [id, view] of machineRows) {
+    const next = machine(id);
+    if (next && id !== replaced && (!refresh || view.unchanged(next))) continue;
+    view.card.remove();
+    machineRows.delete(id);
+  }
+  for (const [index, host] of fleet.hosts.entries()) {
+    let view = machineRows.get(host.id);
+    if (!view) {
+      view = machineRow(host);
+      machineRows.set(host.id, view);
+    }
+    if (grid.children[index] !== view.card) grid.insertBefore(view.card, grid.children[index] ?? null);
+    view.update(host, refresh);
   }
 }
+let reloading: Promise<boolean>;
+function reloadManager() {
+  if (!writing) reloading ??= refreshManager();
+  return reloading;
+}
+async function refreshManager() {
+  const grid = $("#machineGrid");
+  grid.setAttribute("aria-busy", "true");
+  try {
+    const confirmed = await syncFleet();
+    if (writing) return;
+    if (editRevision !== fleet.revision) renderManager(true);
+    if (!confirmed) return;
+    for (const view of machineRows.values()) {
+      view.clearIssue();
+      view.restoreStatus();
+    }
+    report("");
+    return true;
+  } catch (e) {
+    if (writing || !form.hidden) return;
+    notice.classList.add("off");
+    const proxy = "访问代理要求验证，请重新登录后刷新主机列表。";
+    if (e.message === tr(proxy)) setMessage(notice, proxy);
+    else setMessage(notice, machineRows.size ?
+      "主机列表刷新失败。仍显示上次的记录，请检查连接后刷新。" :
+      "无法读取主机列表，请检查连接后刷新。");
+  } finally {
+    grid.removeAttribute("aria-busy");
+    reloading = undefined;
+  }
+}
+
+let settingsVisit = 0;
 export async function openMachines(id?) {
-  navigate("machines");
+  const visit = ++settingsVisit;
+  enterSettings("machines");
+  $(".settingsBody").scrollTop = 0;
+  const heading = $("#settingsHeading");
+  heading.focus({ preventScroll: true });
+  // Startup already loaded this revision for the sidebar. Show it while the
+  // refresh is in flight. Edits still carry the revision of the displayed list.
+  if (!machineRows.size && fleet.hosts.length) renderManager();
   await reloadManager();
-  if (id && page === "machines") machineCard(id)?.querySelector<HTMLButtonElement>(".hostCheck")?.focus();
+  if (id && page === "machines" && visit === settingsVisit && document.activeElement === heading)
+    machineCard(id)?.querySelector<HTMLButtonElement>(".hostCheck")?.focus();
 }
 let openPairing;
 
 export function initMachines() {
   notice = $("#machineNotice");
+  $("#machineGrid").addEventListener("click", event => {
+    if (event.target.closest('[aria-disabled="true"]')) event.stopPropagation();
+  }, true);
+  // Keep the current editor or terminal as the return focus on pointer entry.
+  $("#machineOpen").onmousedown = event => {
+    if (event.button === 0 && page === "panes" && !small.matches) event.preventDefault();
+  };
   $("#machineOpen").onclick = () => openMachines();
-  $("#machineReload").onclick = reloadManager;
-  $("#machineClose").onclick = () => goBack();
-  let fromSettings = false;
+  bindRefresh($("#machineReload"), reloadManager);
+  $("#machineClose").onclick = returnFromSettings;
   $("#portsOpen").onclick = () => {
-    if (page !== "ports") fromSettings = page === "machines";
-    navigate("ports");
+    if (page === "ports") return;
+    enterSettings("ports");
     $("#portAdd").focus();
   };
   $("#portsClose").onclick = () => {
-    if (!fromSettings) return goBack();
-    openMachines();
-    $("#portsOpen").focus();
+    returnFromSettings();
+    if (page === "machines") void reloadManager();
   };
   window.addEventListener("portico-language", () => {
-    if (page !== "machines") {
-      editRevision = undefined;
-      return;
-    }
-    renderManager();
-    report("");
+    // Template localization handles static labels. Update compound labels
+    // without replacing focused controls, unsaved edits or uncertain results.
+    for (const view of machineRows.values()) view.localize();
   });
 
   // A pairing invitation is short-lived. Keep it out of URLs, drafts and storage.
@@ -577,7 +722,7 @@ export function initMachines() {
         if (!$("#login").hidden) return;
         const host = data.hosts.find((h) => h.label === body.label);
         setFleet(data);
-        renderManager();
+        renderManager(true, body.id);
         if (body.id) {
           setHostDenied(body.id, false);
           report(tr(data.revoked ? "已更新配对" : "配对已更新，旧凭据撤销结果未确认"), !data.revoked);

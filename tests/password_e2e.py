@@ -70,7 +70,9 @@ async def exercise(browser, root):
         assert res.status == 403
         await pg.close()
     async with instance(root) as url:
-        pg = await browser.new_page(viewport={"width": 360, "height": 800})
+        pg = await browser.new_page(
+            viewport={"width": 360, "height": 800}, has_touch=True, is_mobile=True
+        )
         pg.on("pageerror", lambda e: errors.append(str(e)))
         await pg.goto(url)
         await pg.select_option("#loginLanguage", "zh-CN")
@@ -95,6 +97,18 @@ async def exercise(browser, root):
         assert await pg.locator("#machines").evaluate(
             "el=>el.scrollWidth<=el.clientWidth+1"
         )
+        # Returning to the phone sidebar must discard credentials before re-entry.
+        fields = ("currentPassword", "newPassword", "confirmPassword")
+        for field in fields:
+            await pg.fill("#" + field, "discard on return")
+        await pg.tap("#machineClose")
+        await expect(pg.locator("#passwordSettings")).to_have_js_property("open", False)
+        for field in fields:
+            await expect(pg.locator("#" + field)).to_have_value("")
+        await pg.tap("#machineOpen")
+        await expect(pg.locator("#passwordForm")).to_be_hidden()
+        await pg.tap("#passwordSettings summary")
+        await expect(pg.locator("#passwordForm button")).to_be_enabled()
         await pg.fill("#currentPassword", first)
         await pg.fill("#newPassword", second)
         await pg.fill("#confirmPassword", second)
@@ -102,7 +116,7 @@ async def exercise(browser, root):
         await expect(pg.locator("#passwordForm output")).to_have_text(
             "密码已保存", timeout=15000
         )
-        for field in ("currentPassword", "newPassword", "confirmPassword"):
+        for field in fields:
             await expect(pg.locator("#" + field)).to_have_value("")
         await pg.evaluate("""addEventListener("beforeunload", () => {
             const input = document.querySelector("#login input");

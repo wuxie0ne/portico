@@ -117,6 +117,8 @@ async def exercise(pg, root):
 
     await pg.evaluate("prefs.latencyMode = 'show'; left.style()")
     hint = part(pg, "draftOpen").locator(".localEdit")
+    badge = part(pg, "latency")
+    await expect(badge).to_have_text("—")
     for delay in (1100, 12000):
         await expect(hint).to_be_hidden()
         await pg.clock.run_for(delay)
@@ -124,10 +126,13 @@ async def exercise(pg, root):
             while not probes:
                 await asyncio.sleep(0.01)
         ws, seq = probes.pop()
+        await pg.clock.run_for(310)
         ws.send(json.dumps({"type": "pong", "seq": seq}))
-        await until(
-            pg,
-            "active.root.querySelector('[data-part=latency]').textContent.endsWith('ms')",
+        # One spike colors only the reading. The edit hint still needs two.
+        await expect(badge).to_have_attribute("data-rtt", "high")
+        await expect(badge).to_have_css("text-decoration-style", "double")
+        await expect(badge).to_have_attribute(
+            "title", re.compile(r"Host round trip \d+ ms · Very high")
         )
     await expect(hint).to_be_visible()
     await expect(hint).to_have_text("Edit locally")
@@ -144,6 +149,16 @@ async def exercise(pg, root):
     assert not await pg.evaluate("active.root.classList.contains('inputSent')")
     await pg.evaluate("prefs.latencyMode = 'hide'; left.style()")
     await expect(hint).to_be_hidden()
+    await expect(badge).to_have_text("—")
+    assert await badge.get_attribute("data-rtt") is None
+    await pg.evaluate("prefs.latencyMode = 'show'; left.style()")
+    await expect(badge).to_have_attribute("data-rtt", "high")
+    # The synthetic key above starts interactive probes after a quiet second.
+    # Leave one unanswered through the next probe, before a silent reconnect.
+    await pg.clock.run_for(5100)
+    await expect(badge).to_have_text("—")
+    assert await badge.get_attribute("data-rtt") is None
+    await pg.evaluate("prefs.latencyMode = 'hide'; left.style()")
     count = root / "count"
     await command(pg, f"printf x >>{count}")
     await part(pg, "draftOpen").click()

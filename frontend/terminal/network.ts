@@ -107,6 +107,14 @@ export function createTerminalNetwork(clock = () => performance.now()) {
 
 export const terminalNetwork = createTerminalNetwork();
 
+// Classify a single rounded sample for display. The link's slow flag also
+// includes send pressure and hysteresis, even when the latest RTT is low.
+export function roundTripSample(ms: number | null) {
+  if (ms === null) return { text: "—", level: null } as const;
+  const level = ms >= 300 ? "high" : ms >= 120 ? "elevated" : "normal";
+  return { text: ms ? ms + " ms" : "<1 ms", level } as const;
+}
+
 // Application payload sizes after decompression. Do not retain messages,
 // sockets, targets or a reference to the previous connection.
 const encoder = new TextEncoder();

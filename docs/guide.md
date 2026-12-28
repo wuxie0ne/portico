@@ -64,7 +64,7 @@ With an empty search, the previous pane appears first when available. Press Ente
 
 ### Customize keyboard shortcuts
 
-**Quick switch** is the only workspace action with a default shortcut. In **Settings → Keyboard shortcuts**, filter by action, select a binding, choose **Modifier keys** and **Key**, then **Save**. You can assign direct shortcuts for frequent actions such as switching tabs, focusing a split, visiting the previous pane, searching a terminal or opening a draft. Labels follow physical US keyboard positions. The printed character on your keyboard may differ.
+**Quick switch** is the only workspace action with a default shortcut. In **Settings → Workspace preferences → Keyboard shortcuts**, filter by action, select a binding, choose **Modifier keys** and **Key**, then **Save**. You can assign direct shortcuts for frequent actions such as switching tabs, focusing a split, visiting the previous pane, searching a terminal or opening a draft. Labels follow physical US keyboard positions. The printed character on your keyboard may differ.
 
 Choose **Disable** to remove a binding or **Restore default** for one action. **Modified only** lists your changes. **Reset defaults** restores the whole set. Changes apply across tabs for this site in the same browser profile and platform. They stay separate from shared workspace layouts.
 
@@ -148,19 +148,31 @@ Templates stay in this browser. The workspace they create syncs like other works
 
 Clearing site data resets browser preferences and signs you out. The shared layout returns after sign-in.
 
+## Settings and return paths
+
+Choose **Settings** beside the Portico logo. With the sidebar hidden, use the settings button in the tab bar. On a phone, open the session list first.
+
+- **Hosts and gateway** lets you test or add a host and configure [port forwarding](#forward-a-tcp-port). These changes can affect other devices.
+- **Workspace preferences** and **Terminal preferences** control this browser's [appearance and behavior](terminal.md#preferences).
+- **Account and security** contains idle locks, login password and sign out. Leaving Settings clears unsaved password fields.
+
+Use **Back** (×) in the upper right to return to the page that opened Settings. If you came from a filtered Overview or task search, the filter or query stays in place. Opening Port forwarding directly from Quick switch skips the Settings step on the way back.
+
 ## Forward a TCP port
 
-Suppose two execution hosts each run a web app on `127.0.0.1:3001`. On a desktop or phone, open **Settings → Ports** or type `>po`, `>tcp` or `>端` in Quick switch and choose **Port forwarding**.
+Suppose two execution hosts each run a web app on `127.0.0.1:3001`. On a desktop or phone, open **Settings → Hosts and gateway → Port forwarding** or type `>po`, `>tcp` or `>端` in Quick switch and choose **Port forwarding**.
 
-1. Choose **+**. Keep the gateway IP at `127.0.0.1`, enter gateway port `9001`, select the first host, enter target port `3001` and save. The new row starts off.
+1. Choose **Add forward** (**+** on a narrow screen). Keep the gateway IP at `127.0.0.1`, enter gateway port `9001`, select the first host, enter target port `3001` and save. The new row starts off.
 2. Check the address and target, then switch the row on. Repeat with gateway port `9002` and the second host.
 3. On the gateway machine, connect to ports 9001 and 9002. On another device, `127.0.0.1` points to that device. Use a private proxy on the gateway or select a reachable gateway IP when editing the row.
+
+If you switch pages mid-edit, the browser tab keeps your entries in memory. On return, Portico checks the host and forwarding configuration before restoring the form. If the configuration changed, compare the original entry with the latest list and edit again. Cancel, reload and sign-out discard unsubmitted entries.
 
 **Anyone who can reach the listening address and port can connect without a Portico login.** The target sees a connection from its own loopback interface. Forward only trusted services. Use a separate browser hostname for web applications because [cookies can cross ports](https://www.rfc-editor.org/rfc/rfc6265#section-8.5). Changing a target leaves existing cookies, site storage and open pages associated with the previous browser origin.
 
 Choose the gateway's Tailscale or LAN IP for access over that network. A public address must be assigned locally to bind it directly. `0.0.0.0` listens on all IPv4 interfaces and `::` on all IPv6 interfaces, including interfaces added later. Before enabling, restrict incoming traffic and arrange authentication and encryption appropriate to the service. Portico leaves DNS, TLS termination, firewall rules and NAT to the operator.
 
-The switch applies across workspaces and devices. Enabled rows stay active after logout and resume after gateway restart. Switch a row off to close existing connections and release the port before editing or deleting it. The target process keeps running.
+The switch shows the last confirmed setting. If the result is uncertain, refresh and check the row before trying again. The setting applies across workspaces and devices. Enabled rows stay active after logout and resume after gateway restart. Switch a row off to close existing connections and release the port before editing or deleting it. The target process keeps running.
 
 **Listening** means the gateway bound the socket. The host connection and service are tried on demand. Upgrade the selected execution server if it lacks forwarding support. If the IP is missing at startup, the gateway waits for that exact IP. If a port is occupied, resolve the conflict and switch the row off and on. After a connection drops, reconnect from the client. Portico never replays the stream.
 
@@ -174,7 +186,7 @@ The pane keeps its last screen. Wait for the connection and input indicator befo
 
 ### Automatic locking
 
-Open **Settings → Security** and enter whole minutes from 0 to 480. Choose **Save**. Setting either value to 0 disables that timer. The settings stay in this browser. The input timer tracks this page. The screen timer uses activity across all pages sharing the login.
+Open **Settings → Account and security → Security** and enter whole minutes from 0 to 480. Choose **Save**. Setting either value to 0 disables that timer. The settings stay in this browser. The input timer tracks this page. The screen timer uses activity across all pages sharing the login.
 
 | Default idle time | Effect | How to resume |
 | --- | --- | --- |

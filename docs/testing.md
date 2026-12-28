@@ -28,6 +28,9 @@ Use `mise run setup` and `mise run ade-setup` for the clients, server and dispos
 | Workflow | Example |
 | --- | --- |
 | Shared layout, tab switching and dragging | `mise run check sync tabs drag` |
+| Discover Settings and return to the original task on desktop and phone | `mise run check settings ports overview` |
+| Host controls, pairing, passwords and idle lock | `mise run check appearance pairing password idle` |
+| Host round trip, missing samples and terminal details | `mise run check stall details-target` |
 | Forward TCP from desktop and stop it on a phone | `mise run check ports` and `mise run test tests.test_ports` |
 | Phone replies across hosts | `mise run check reply` |
 | Silent socket loss and host restart | `mise run check stall host-return` |
@@ -54,6 +57,17 @@ Identify the failure a change could cause and which component can observe it. If
 | Does a phone reply reach the original terminal after switching hosts? | Run the `reply` browser scenario with disposable terminals. |
 
 Before adding a scenario, check the [registry](../tests/local_checks.py) for a workflow that already reaches the same state. Extend it if the new assertion belongs to the same user action. Keep separate tests for independently reproducible failures, especially cancellation, lost replies and authorization changes.
+
+### Page behavior
+
+For a new or changed control, start with the [task and return path](page-design.md#short-review-record). Use the [shared assertions](../tests/ui.py) in the workflow that exercises the component.
+
+- Run `mise run test tests.test_assets` after changing the page template. It checks the embedded document for duplicate IDs and unresolved static label, description and control references, including sections hidden at startup.
+- Call `expect_reachable` before clicking or tapping an essential control. Playwright can otherwise scroll a clipped control into view. The check covers its accessible name, viewport intersection, center hit test and internal overflow. Pass `touch=True` for a 44 × 44 CSS pixel target.
+- Use `expect_management_page` after the relevant state appears. It checks the visible page, translated heading, names of visible form controls and horizontal fit of the content area. It does not detect a clipped choice inside a nested scroller. Check that choice directly.
+- Follow the real focus path with Tab, activation and return. Delay one response, move focus, and verify the affected target, number of writes and resulting state. A stable switch should keep its original node and bounds. See [Settings](../tests/settings_e2e.py), [Ports](../tests/ports_e2e.py) and [pairing](../tests/pairing_e2e.py).
+
+Review both languages with working fonts, long values, both themes and the narrowest affected container. Browser emulation cannot establish screen reader announcements, keyboard occlusion or physical reach on a real phone.
 
 ### Fixtures and boundaries
 

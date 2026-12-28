@@ -21,7 +21,7 @@ Maintain Portico as a lightweight browser environment for one person working acr
 - Put frontend state transitions and transport policies in strict TypeScript modules under `frontend/`. Import directly from the owner, register browser effects in `frontend/app/main.ts` and keep test probes out of production bundles.
 - Ghostty is the terminal engine. Keep input disabled until both renderer and connection are ready. A new or reconnected terminal follows the page input switch. Only the focused writable pane receives keys. Never replay interrupted input.
 - Bind asynchronous work to the original host and target. Handle cancellation, focus changes, connection loss and uncertain delivery. Make permissions and effects visible before execution. Keep the user able to inspect, stop and recover.
-- Design for full desktop browser use. On phones prioritize checking progress, switching targets, short replies and approvals. Share controls and keep precision work desktop-first.
+- Apply the [page design review](docs/page-design.md#short-review-record) to new and changed UI. Design for full desktop browser use. On phones prioritize checking progress, switching targets, short replies and approvals. Share controls and keep precision work desktop-first.
 
 ## Verify and record the change
 

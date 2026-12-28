@@ -1,10 +1,12 @@
-"""Static transfers must never change the cache policy for user content."""
+"""Check the embedded page and keep its cache policy separate from user content."""
 
 import gzip
 import re
 import struct
 import tempfile
 import unittest
+from collections import Counter
+from html.parser import HTMLParser
 from pathlib import Path
 
 from tests.ade_fixture import studio_config
@@ -24,6 +26,33 @@ class Assets(unittest.IsolatedAsyncioTestCase):
             headers={**self.headers, "Accept-Encoding": encoding, **extra},
             auto_decompress=False,
         )
+
+    async def test_page_control_references(self):
+        # Guard the whole entry document, including sections hidden at startup.
+        # References created dynamically belong in their browser scenario.
+        ids = Counter()
+        references = set()
+
+        class Controls(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                attributes = dict(attrs)
+                if "id" in attributes:
+                    ids[attributes["id"]] += 1
+                for key in (
+                    "for",
+                    "list",
+                    "aria-controls",
+                    "aria-labelledby",
+                    "aria-describedby",
+                ):
+                    references.update(attributes.get(key, "").split())
+
+        parser = Controls()
+        page = await self.get("/", "identity")
+        parser.feed(await page.text())
+        parser.close()
+        self.assertFalse({key for key, count in ids.items() if count > 1})
+        self.assertFalse(references.difference(ids))
 
     async def test_embedded_page_preserves_sources_and_preloads(self):
         page = await self.get("/", "identity")

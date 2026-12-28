@@ -1,3 +1,5 @@
+import { setMessage } from "./i18n.ts";
+
 export const $ = (s) => document.querySelector(s);
 
 // A modified keystroke must not fall through to a widget's plain-key action.
@@ -97,6 +99,49 @@ export function renderNotice(line, text, tone) {
   label.textContent = text;
   line.append(label);
 }
+
+// Lock on activation. Only slow requests need a visible intermediate state.
+export const progressDelay = 200;
+
+// A successful manual refresh can leave the list unchanged. Give it a brief
+// receipt in the same button. Automatic reads and errors stay with the list.
+export function bindRefresh(button: HTMLButtonElement, read: () => Promise<boolean>) {
+  const path = button.querySelector("path");
+  const status = document.createElement("span");
+  status.setAttribute("role", "status");
+  status.className = "visuallyHidden";
+  button.after(status);
+  let timer: number;
+  function reset() {
+    window.clearTimeout(timer);
+    delete button.dataset.refresh;
+    path.setAttribute("d", icons.refresh);
+    status.textContent = "";
+  }
+  button.onclick = async () => {
+    if (button.getAttribute("aria-disabled") === "true") return;
+    reset();
+    button.setAttribute("aria-disabled", "true");
+    timer = window.setTimeout(() => {
+      button.dataset.refresh = "pending";
+      setMessage(status, "正在刷新…");
+    }, progressDelay);
+    let updated = false;
+    try {
+      updated = await read();
+    } finally {
+      reset();
+      button.removeAttribute("aria-disabled");
+    }
+    if (updated && button.getClientRects().length) {
+      button.dataset.refresh = "done";
+      path.setAttribute("d", icons.check);
+      setMessage(status, "已刷新");
+      timer = window.setTimeout(reset, 1400);
+    }
+  };
+}
+
 export function element(name, text, parent) {
   const n = document.createElement(name);
   n.textContent = text;

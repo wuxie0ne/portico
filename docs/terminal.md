@@ -14,7 +14,7 @@ Drafts stay in this browser tab's memory. They follow their original host, sessi
 
 When you switch desktop tabs in the middle of an edit, returning to the same pane reopens the input box at your selection once input is available. Clicking the terminal itself before switching makes the next visit focus the program. A disconnection or input lock clears this focus preference. After reconnecting, choose **Continue editing draft**.
 
-With the latency indicator enabled, two samples of at least 120 ms highlight the pencil button. Wide panes also show **Edit locally**. A brief underline on the pencil button means the browser has sent input. Check the program output for confirmation.
+With the [latency indicator](#diagnose-a-slow-connection) enabled, two recent samples of at least 120 ms or a backed-up send queue can highlight the pencil button. Wide panes also show **Edit locally**. A brief underline on the pencil button means the browser has sent input. Check the program output for confirmation.
 
 ## Insert files and paths
 
@@ -60,14 +60,14 @@ Each pane caches up to 24 images and 32 million pixels total. An additional inde
 
 ## Desktop motion
 
-In **Settings → Preferences**, **Smooth scrolling** and **Smooth cursor motion** are independent. Both default to on. Each change applies immediately to terminals on this page without reconnecting. The browser remembers your choices. A system preference for reduced motion takes priority.
+In **Settings → Terminal preferences**, **Smooth scrolling** and **Smooth cursor motion** are independent. Both default to on. Each change applies immediately to terminals on this page without reconnecting. The browser remembers your choices. A system preference for reduced motion takes priority.
 
 - **Scrolling** animates wheel and trackpad movement through local terminal history. Small trackpad movements still have to add up to a row. Full-screen apps and programs that handle the wheel themselves show their updates as soon as they arrive. A selection or an image overlay can skip the effect.
 - **Cursor motion** follows typing, Backspace, arrows and line changes after the terminal reports a move. The cursor slides briefly without changing shape. Long returns stay near the new prompt. Alternate screens, mouse-tracking applications and application-drawn cursors keep their native behavior. Inline tools on the normal screen can look like a shell. You can turn off cursor motion independently of scrolling.
 
 ## Scrollback and full-screen apps
 
-Use **Settings → Preferences → Scrollback lines** to request 5,000 (default), 10,000 or 50,000 lines per pane in the browser. The exact number retained by Ghostty depends on how lines fit into memory pages. Larger buffers use more memory, especially with wide terminals and multiple splits. Lowering the limit can immediately discard older lines. Raising it cannot retrieve history the server no longer supplies.
+Use **Settings → Terminal preferences → Scrollback lines** to request 5,000 (default), 10,000 or 50,000 lines per pane in the browser. The exact number retained by Ghostty depends on how lines fit into memory pages. Larger buffers use more memory, especially with wide terminals and multiple splits. Lowering the limit can immediately discard older lines. Raising it cannot retrieve history the server no longer supplies.
 
 - **Read earlier output** with the wheel or a vertical swipe. Incoming lines keep your place until older lines fall out of the buffer. A dot on the down arrow means terminal data arrived while you were reading. This can include updates to an existing line. Choose the arrow to return to live output and clear the dot. Touch scrolling respects reduced motion and leaves mouse-aware applications in control when input is enabled.
 - **Insert a line break** in a terminal chat with Shift+Enter or Ctrl+Enter. Portico pastes a newline when the program enables bracketed paste. Otherwise it sends the extended Shift+Enter sequence, which requires support from the program. Enter alone keeps its usual behavior.
@@ -95,7 +95,16 @@ When copying a long command after reconnecting, check the line breaks before run
 
 Open **Terminal details → Network diagnostics** for round-trip time, incoming and outgoing message bytes, queued sends, pending and peak rendering bytes, successful reconnects and the last recovery duration. Totals are uncompressed application bytes on this connection. Recovery statistics follow this terminal in the current pane. The panel refreshes every second while expanded and records no terminal text.
 
-The latency indicator samples visible panes about every 12 seconds, including read-only panes. It measures a round trip through the gateway to the execution host, including scheduling. Program echo and drawing take additional time. A dash means no sample or a timeout. Hidden panes pause sampling. If the connection falls silent after typing, the pane checks more frequently and can start a reconnect in about 13 seconds. Check the last input before trying it again.
+**Host round trip** is the latest time from your browser through the gateway to the execution host and back, including scheduling. The time you feel between pressing a key and seeing output also includes application processing, echo and drawing. Hover over the reading or expand **Network diagnostics** for its meaning.
+
+| Latest sample | Indicator |
+| --- | --- |
+| Below 120 ms | Normal. A value rounded to zero appears as `<1 ms`. |
+| 120–299 ms | Elevated, amber with one underline |
+| 300 ms or more | Very high, red with a double underline |
+| No sample or timeout | A dash with no severity |
+
+A single high reading changes the number immediately. The [local draft suggestion](#compose-terminal-input) uses sustained delays or queued sends. Use **Settings → Terminal preferences → Host round trip** to hide the indicator. The browser still checks the connection about every 12 seconds in visible panes, including read-only panes. Hidden panes pause sampling. If the connection falls silent after typing, the pane checks more frequently and can start a reconnect in about 13 seconds. Check the last input before trying it again.
 
 If a pane shows **Cannot start terminal** or **Cannot decode terminal**, choose **Retry** to reconnect that pane. It accepts no input while unavailable. Check the restored output before repeating a command. If startup keeps failing, copy any unsent drafts before reloading the page.
 
@@ -123,8 +132,12 @@ Use [Inbox](tasks.md#handle-an-interruption) to review pending questions, errors
 
 ## Preferences
 
-Choose English or Simplified Chinese at sign-in or in **Settings → Language**. Each browser remembers its choice. Switching languages preserves drafts and connections. Names, paths, program messages and terminal output stay in their original language.
+Choose English or Simplified Chinese at sign-in or in **Settings → Workspace preferences → Language**. Each browser remembers its choice. Switching languages preserves drafts and connections. Names, paths, program messages and terminal output stay in their original language.
 
 Portico uses Ghostty for all terminals. The browser loads its WebAssembly runtime on demand and draws text on Canvas. Your font determines row height. Changing the font or theme leaves the remote program running.
 
-In **Settings → Preferences**, choose navigation on any edge, comfortable or compact spacing, font, size and colors. Top and bottom session bars scroll horizontally. The font preview includes keyboard symbols and Nerd Fonts icons. Every font choice uses the same bundled symbols, so no client installation is needed. The choice controls the text face. JetBrains Mono ships locally for Latin text. Other scripts and color emoji use system fonts. The icon set loads in the background when you open a terminal or the preview.
+In **Settings → Workspace preferences**, choose a theme. On desktop you can place navigation on any edge and choose comfortable or compact pane spacing. Top and bottom session bars scroll horizontally.
+
+In **Terminal preferences**, choose the font and size. The font preview includes keyboard symbols and Nerd Fonts icons. Every font choice uses the same bundled symbols, so no client installation is needed. The choice controls the text face. JetBrains Mono ships locally for Latin text. Other scripts and color emoji use system fonts. The icon set loads in the background when you open a terminal or the preview.
+
+**Reset layout and terminal preferences** restores the theme, navigation position, pane spacing and terminal preferences in this browser. Your language, keyboard shortcuts, login settings and workspace contents stay as they were.

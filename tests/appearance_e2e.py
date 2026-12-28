@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from playwright.async_api import async_playwright, expect
 
 from tests.gateway import workspace
-from tests.ui import browser_env, sign_in
+from tests.ui import browser_env, expect_reachable, sign_in
 
 
 async def exercise(browser, root):
@@ -104,6 +104,15 @@ async def bindings(pg):
     await pg.check("#shortcutChanged")
     await expect(pg.locator("[data-shortcut]")).to_have_count(1)
     await expect(pg.locator("#quickOpen kbd")).to_have_text("Alt+J")
+    # Resetting terminal appearance must leave language and key bindings alone.
+    await pg.select_option("#language", "zh-CN")
+    await pg.select_option("#fontSize", "20")
+    await pg.click("#defaults")
+    await expect(pg.locator("#fontSize")).to_have_value("15")
+    await expect(pg.locator("#theme")).to_have_value("system")
+    await expect(pg.locator("#language")).to_have_value("zh-CN")
+    await expect(toggle.locator("kbd")).to_have_text("Alt+J")
+    await pg.select_option("#language", "en")
     await pg.locator("#shortcutFilter").press("Alt+j")
     await expect(pg.locator("#quick")).to_be_hidden()
     await toggle.press("Alt+j")
@@ -138,6 +147,19 @@ async def desktop(pg, lists, remote):
     await pg.keyboard.press("Escape")
     await expect(pg.locator("#quickBar")).to_be_focused()
     await pg.click("#sidebar")
+    # A visible sidebar makes the settings column narrower than the desktop breakpoint.
+    viewport = pg.viewport_size
+    await pg.set_viewport_size({"width": 800, "height": 640})
+    await expect_reachable(pg.locator("#sessionSidebar #machineOpen"))
+    await pg.locator("#machineOpen").press("Enter")
+    await expect(pg.locator("#settingsHeading")).to_be_focused()
+    for control in ("#machineReload", "#portsOpen", "#machineClose"):
+        await expect_reachable(pg.locator(control))
+    assert await pg.locator(".settingsBody").evaluate(
+        "el => el.scrollWidth <= el.clientWidth + 1"
+    )
+    await pg.locator("#machineClose").press("Enter")
+    await pg.set_viewport_size(viewport)
     await pg.keyboard.press("Control+Shift+Period")
     await pg.fill("#quickQuery", ">keyboard shortcuts")
     await pg.keyboard.press("Enter")

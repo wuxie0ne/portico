@@ -10,6 +10,7 @@ import { terminalInput } from "./page-input.ts";
 import { paneStart } from "./pane-start.ts";
 import { highlight, rememberPane } from "./session-list.ts";
 import { rememberClosedView } from "./sessions.ts";
+import { leaveSettings } from "./settings-navigation.ts";
 import { tabPreview } from "./tab-preview.ts";
 import {
   closeTab,
@@ -167,6 +168,15 @@ export function placeSettings() {
     parent.insertBefore(button, inBar ? $("#paneHistory") : null);
 }
 
+function leavePage(next: string) {
+  if (page === "machines" || page === "ports") leaveSettings(next);
+  if (page === "machines") {
+    $("#passwordSettings").open = false;
+    $("#passwordForm").reset();
+  }
+  if (page === "taskBoard") ade?.leave();
+}
+
 export function toggleSidebar(show) {
   $("aside").hidden = !show;
   placeSettings();
@@ -174,7 +184,7 @@ export function toggleSidebar(show) {
   if (!small.matches) localStorage.showSessions = String(show);
   if (small.matches && show) {
     if (page === "panes") active?.cancelInput?.();
-    if (page === "taskBoard") ade?.leave();
+    leavePage("home");
     page = "home";
     terminalInput.place();
     $("#machineOpen").classList.remove("selected");
@@ -197,13 +207,12 @@ export function canAutoFocusTerminal() {
     )
   );
 }
-export function navigate(id) {
+export function navigate(id, { focusWorkspace = true } = {}) {
   if (id !== "panes") {
     active?.cancelInput?.();
     tabPreview.hide();
   }
-  if (id !== "machines") $("#passwordSettings").open = false;
-  if (page === "taskBoard" && id !== page) ade?.leave();
+  if (id !== page) leavePage(id);
   page = id;
   terminalInput.place();
   document.body.dataset.page = id;
@@ -221,7 +230,7 @@ export function navigate(id) {
   }))
     $("#" + button).classList.toggle("selected", view === id);
   syncFiles?.();
-  if (id === "panes")
+  if (id === "panes" && focusWorkspace)
     requestAnimationFrame(() => {
       if (canAutoFocusTerminal() && $("#panes").offsetWidth) active?.focus();
     });
@@ -607,13 +616,17 @@ export function focusPaneDirection(direction) {
     best.focus();
   }
 }
-export function inlineRename(row, trigger, value, title, limit, commit) {
-  if (row.querySelector(".rowRename")) return;
+export function inlineRename(row, trigger, value, title, limit, commit, { keepDraft = false } = {}) {
+  const current = row.querySelector(".rowRename input");
+  if (current) {
+    if (keepDraft) current.focus({ preventScroll: true });
+    return;
+  }
   const edit = element("div", "", row);
   edit.className = "rowRename";
   const field = element("input", "", edit);
 
-  field.setAttribute("aria-label", title);
+  field.setAttribute("aria-label", tr(title));
   field.autocomplete = "off";
   field.maxLength = limit;
   field.value = value;
@@ -621,6 +634,11 @@ export function inlineRename(row, trigger, value, title, limit, commit) {
     cancel = element("button", "", edit);
   save.title = tr("保存名称");
   cancel.title = tr("取消改名");
+  if (keepDraft) {
+    field.setAttribute("data-msg-aria-label", title);
+    save.dataset.msgTitle = "保存名称";
+    cancel.dataset.msgTitle = "取消改名";
+  }
   icon(save, "check");
   icon(cancel, "x");
   const close = () => {
@@ -630,7 +648,7 @@ export function inlineRename(row, trigger, value, title, limit, commit) {
   };
   save.onmousedown = cancel.onmousedown = (e) => e.preventDefault();
   cancel.onclick = close;
-  edit.onfocusout = (e) => {
+  if (!keepDraft) edit.onfocusout = (e) => {
     if (!save.disabled && !edit.contains(e.relatedTarget)) edit.remove();
   };
   edit.onkeydown = (e) => {

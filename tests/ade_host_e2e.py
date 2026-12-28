@@ -157,7 +157,9 @@ async def desktop(browser, pg, root):
     await expect(pg.locator("#hosts > [data-host=studio] h3 .online")).to_be_visible()
     await pg.click("#machineOpen")
     await expect(pg.locator("#addMachine")).to_be_hidden()
-    await expect(pg.locator("#adeHostHint")).to_contain_text("ADE hosts use Ghostty")
+    await expect(pg.locator("#adeHostHint")).to_contain_text(
+        "Terminals and agents keep running"
+    )
     card = pg.locator(".machineCard[data-host=studio]")
     await card.get_by_role("button", name="Test").click()
     await expect(card.locator("output")).to_contain_text("herdr-core")

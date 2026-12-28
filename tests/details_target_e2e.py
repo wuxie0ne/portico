@@ -1,6 +1,7 @@
 """Copy a terminal's own output without disturbing its PTY or sibling."""
 
 import asyncio
+import re
 import sys
 import uuid
 
@@ -170,7 +171,11 @@ async def exercise(pg, root):
     await expect(network.locator("dl")).to_be_hidden()
     await network.locator("summary").press("Enter")
     await expect(network.locator("dl")).to_be_visible()
-    await expect(network.locator("dd").first).to_contain_text("ms")
+    await expect(network).to_contain_text("Excludes key echo and rendering")
+    await expect(network.locator("dt").first).to_have_text("Host round trip")
+    await expect(network.locator("dd").first).to_have_text(
+        re.compile(r"^<?\d+ ms · (Normal|Elevated|Very high)$")
+    )
     await expect(network.locator("dd").nth(1)).to_contain_text("B")
     await expect(network.locator("dd").nth(5)).to_have_text("0")
     # Keep the fixture output inside this disposable page.

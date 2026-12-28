@@ -1,7 +1,25 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createTerminalNetwork, TerminalTraffic } from "./network.ts";
+import { createTerminalNetwork, roundTripSample, TerminalTraffic } from "./network.ts";
 import { reconnectDelay } from "../transport/reconnect.ts";
+
+test("round trip reflects the latest sample, independently of sustained congestion", () => {
+  const link = createTerminalNetwork().watch("a");
+  assert.deepEqual(roundTripSample(null), { text: "—", level: null });
+  assert.deepEqual(roundTripSample(0), { text: "<1 ms", level: "normal" });
+  assert.deepEqual(roundTripSample(119), { text: "119 ms", level: "normal" });
+  link.pong(300);
+  assert.deepEqual(roundTripSample(300), { text: "300 ms", level: "high" });
+  assert.equal(link.slow, false);
+  link.pong(299);
+  assert.equal(roundTripSample(299).level, "elevated");
+  assert.equal(roundTripSample(120).level, "elevated");
+  assert.equal(link.slow, true);
+  link.buffered(4096);
+  link.pong(15);
+  assert.equal(link.slow, true);
+  assert.equal(roundTripSample(15).level, "normal");
+});
 
 test("only recent sustained latency constrains other work on the same host", () => {
   let now = 0;

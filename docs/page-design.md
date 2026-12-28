@@ -2,7 +2,7 @@
 
 [Product direction](direction.md) · [Browser boundaries](internals/browser.md) · [Testing](testing.md)
 
-**Review draft.** Use this guide to challenge a change to an existing screen or a new feature. The safety and continuity requirements come from [existing decisions](decisions.md). Layout recommendations and the pilot below are proposals. This document describes no new runtime behavior or automated checks.
+Use this review for changes to existing screens and new features. Start with the [product priorities](direction.md). Apply [safety and continuity decisions](decisions.md) across the whole interaction, including how someone resumes work. Use the [short review record](#short-review-record) for the affected task. The examples show which parts have executable checks.
 
 ## Start with the next action
 
@@ -46,7 +46,7 @@ Sketch the page with plain text before assigning colors. In reading order, ident
 
 ## Make room under pressure
 
-Design for the available container, including a split desktop pane. First protect the target, current choice, input safety, return path and essential action. Allow a title to wrap or give filters a separate line. Collapse occasional grouping controls into a labeled choice showing the current value. Move secondary actions to a discoverable menu before sacrificing readable type or touch area. Compare touch controls to the existing 44 CSS pixel Ports targets. Avoid a second implementation of the same task for phones.
+Design for the available container, including a split desktop pane. First protect the target, current choice, input safety, return path and essential action. Allow a title to wrap or give filters a separate line. Collapse occasional grouping controls into a labeled choice showing the current value. Move secondary actions to a discoverable menu before sacrificing readable type or touch area. Give touch controls a target of at least 44 × 44 CSS pixels, including the clickable padding. Avoid a second implementation of the same task for phones.
 
 Give each scrollable region a purpose and a keyboard path out. Code, terminal grids and tab strips may need local horizontal travel. Reveal the active item and signal overflow. An unclipped document can still hide a selected filter inside a nested scroller. Check against its nearest clipping ancestor. When a keyboard appears or the layout changes, keep the draft and the active control reachable.
 
@@ -55,11 +55,13 @@ Give each scrollable region a purpose and a keyboard path out. Code, terminal gr
 | Situation | Expected behavior |
 | --- | --- |
 | Loading, empty or filtered out | Distinguish pending data, no objects, no matches and inability to read. Offer creation or clearing a filter only where it helps. |
-| Repeated activation or slow write | Guard duplicate submission of the same pending mutation immediately. Preserve intentional repeats such as arrow keys. Show progress locally if still pending. Keep geometry, selection, scroll and focus stable. Ports uses a 200 ms delay for its switch. |
-| Confirmed result | Update visible state in place. Use brief local feedback for invisible effects such as a clipboard write. |
+| Repeated activation or slow write | Guard duplicate submission of the same pending mutation immediately. Preserve intentional repeats such as arrow keys. Keep geometry, selection, scroll and focus stable. Host changes, port switches and manual refreshes share a 200 ms delay before showing progress. |
+| Confirmed result | Update visible state in place. Use brief local feedback for invisible effects such as a clipboard write or refreshing an unchanged list. Keep a stable accessible name, announce the result and leave keyboard focus on the action. Background reads stay quiet. |
 | Failure or uncertain delivery | Preserve the draft and the path to recovery. Recheck the original target. A transient receipt must not erase a warning that still matters. Never replay interrupted terminal input. |
 | Stale or unavailable data | Clear misleading values and severity. The latest host round trip excludes application echo and painting. A listening socket says nothing about service health. |
 | Background refresh, reconnect or target change | Bind work to the original target and lifetime. An old response cannot update the new target or steal focus. Treat input permission and terminal readiness separately. |
+
+Use the smallest scope that makes a result understandable. An invalid port belongs beside its field or form. A rejected credential belongs to its host. A failed list refresh belongs near the refresh control and should say if the previous results are still visible. An interrupted write needs a fresh read that started after the attempt. A read that was already running cannot confirm it.
 
 ## Review at the layer that can fail
 
@@ -84,28 +86,19 @@ Wrong-target, missing or duplicate effects, loss of drafts, inaccessible essenti
 - **Transition and return** — Where do focus, selection, draft and pending work go on success, failure, cancellation and a target change?
 - **Evidence** — What specific failure would reject the design? Which check or observation demonstrates the result? What remains unverified?
 
-### Proposed first pilot
+## Applied example — Settings and Port forwarding
 
-Start with Settings and Ports. Make machine management and port forwarding discoverable together on the first settings screen. Keep direct command access. Evaluate returning to the original filtered overview when it was the source, alongside the existing Settings and workspace paths. Verify that an external listener's exposure is clear before enabling and the switch stays in place. Do not change transport or permissions for this experiment.
+A person wants to reach a service running on a second machine. They can use **Settings → Hosts and gateway → Port forwarding** or type `>po` in Quick switch. Keep both paths. Use the following checks when reusing the pattern.
 
-Use a common leading edge for the title, section headings and first labels. Keep the navigation action on the trailing edge. On narrow screens the two destinations stack, the related reset action follows its heading, and the field moves below its label. These sketches show ordering and alignment, leaving the final styling open.
+| Decision | What to verify |
+| --- | --- |
+| Put the gateway controls first. Keep workspace, terminal and account changes in separate sections. | The forwarding action and first host are visible together. The title, section headings and first labels share an edge. Preferences stack when the sidebar takes space. Passwords clear on exit. |
+| Share a page frame and switch appearance. Keep the meaning of state local to each control. | A motion preference applies immediately. A forward waits for the gateway. The row shows where it listens, where it goes, exposure before enabling and the reported listener state. No modal is needed for routine edits. |
+| Keep a single return path for this visit. | Back from Ports returns to its opener. From Settings it leads back to the previous work, including a filtered Overview or task search. If the original recipient disappears, return to a safe control. |
+| Distinguish a reading from a diagnosis. | A host round trip has a path, unit, level and unavailable state. An individual high sample and sustained link pressure have different cues. Neither can establish when the remote application displayed a keystroke. |
 
-```text
-Wide settings                                      Narrow settings
-Settings                                Close      Settings             Close
-─────────────────────────────────────────────      ──────────────────────────
-Machines and gateway                               Machines and gateway
-Manage hosts    ›      Port forwarding      ›      Manage hosts             ›
-                                                   Port forwarding          ›
-Workspace                                          Workspace
-Language        [ English ]   Navigation  [ … ]     Language
-                                                   [ English                ]
-Terminal appearance            Reset defaults      Navigation
-Font            [ … ]         Font size   [ … ]     [ …                      ]
-                                                   Terminal appearance
-Account and security                               Reset defaults
-…                                                  Font
-                                                   [ …                      ]
-```
+Run `mise run check settings ports appearance pairing password overview` and use the [page assertions](testing.md#page-behavior) for another consumer. See [browser ownership](internals/browser.md#settings-and-management-pages) for code boundaries.
 
-Then test the same rules against session identity in the sidebar and overview. Revisit the terminal toolbar only with a baseline for visible rows, columns and keyboard delivery. If the pilot needs a global router or a change in default Enter behavior, narrow it and review that trade-off separately.
+## Further review
+
+Test session identity in the sidebar and Overview with lookalike targets. Before changing the terminal toolbar, record the visible rows, columns and keyboard delivery for the same window and content. A global router, new shortcuts and a change in default Enter behavior each need a separate decision.

@@ -6,11 +6,28 @@ These comparisons document decisions on particular builds. Rerun the same worklo
 
 | Question | Compare |
 | --- | --- |
+| Can I find the host while the gateway is busy? | [Settings on a delayed connection](#opening-settings-with-a-delayed-registry) |
 | Why does text repaint after I stop scrolling? | [Scrollback redraws](#scrollback-redraws) and [terminal motion](#terminal-motion) |
 | Can I type while output or uploads compete for the link? | [Limited links](#limited-network-links) and [uplink pressure](#terminal-uplink-pressure-and-diagnostics--2026-12-26) |
 | What delays the first usable screen? | [Startup](#application-module-startup--2026-12-26) and [first edit](#cold-text-editor--2026-12-26) |
 | What survives a switch or reconnect? | [Input switching](#local-input-switching--2026-12-26) and [copy after reconnect](#copy-after-reconnect) |
 | Why did the runtime and renderer change? | [Gateway migration](#gateway-migration--2026-12-26) and [terminal engine comparison](#terminal-engine-comparison) |
+
+## Opening Settings with a delayed registry
+
+On 2026-12-28 we compared the installed UI at `a7e8d6c` with the grouped Settings and Port forwarding UI. Both ran from embedded production assets in disposable gateways with one Studio host. The new page starts with the revision already loaded for the sidebar. The [Settings scenario](../tests/settings_e2e.py) holds the next read open and checks that the host is already reachable and the reply leaves focus alone.
+
+In headless Chromium at 1280 × 800, start with a fresh Simplified Chinese page in the light theme. Wait for the sidebar host and document fonts, hold the response to the Settings registry GET for 600 ms after fetching it, then release it. Time a programmatic click on Settings to the first animation frame with a laid-out host row. Use two fresh contexts per gateway in A–B–B–A order.
+
+| Measurement | Installed UI | Grouped Settings |
+| --- | ---: | ---: |
+| Median time to host row layout, four trials | 621 ms | 35 ms |
+| Range | 618–641 ms | 27–44 ms |
+| Row bottom in CSS pixels from the viewport top | 978 | 194 |
+| Registry reads per visit | 1 | 1 |
+| Initial HTML, CSS and application JS, gzip bytes | 268,667 | 274,525 |
+
+The previous row required scrolling. The new row fits in the initial viewport while the same refresh is pending. The timing ends at layout and excludes human search time and confirmation of fresh data. Other tests ran during sampling. The transfer comparison counts response bodies for three requests, excluding headers, fonts, lazy modules and API traffic. It includes intervening changes since the installed build. Recheck the cost if another management feature adds startup requests or delays access to the current work.
 
 ## Scrollback redraws
 

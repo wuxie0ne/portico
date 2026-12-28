@@ -20,6 +20,16 @@ The [strict project](../../tsconfig.json) checks state, transport, editor and Ma
 
 Host, pairing, task, check and session errors with user-facing details carry stable `portico.*` codes in the gateway response body. Keep HTTP status and credential headers independent of the wording. The [browser catalog](../../frontend/i18n/messages.ts) resolves known codes. Refresh existing tabs after updating the gateway to load new translations. The [contract check](../../tests/test_gateway_messages.py) compares the code sets, and TypeScript requires each code to reference a catalog entry. Static labels also use the catalog. ESLint checks literal translation calls and the HTML check covers template labels.
 
+## Settings and management pages
+
+[Settings and Ports](../../static/index.html) share the `managementPage` frame. Its title and Back control stay outside the scrolling `managementBody`. The [frame and switch styles](../../static/style.css) define the common reading edge, target sizes and state cues. [Settings](../../static/settings.css) and [Ports](../../static/ports.css) use the available content width to reflow labels and actions. A native checkbox exposes its checked state. The forwarding button uses `role="switch"` with the last acknowledged `aria-checked` value and a separate listener status.
+
+[Settings navigation](../../frontend/app/settings-navigation.ts) captures one return path. The task board restores its own selection and scroll positions. The workspace verifies the original pane and target before returning focus. The phone avoids opening a keyboard as a side effect of navigation. Leaving Settings clears the password form.
+
+Keep record identity in the owning controller. [Machine rows](../../frontend/app/machines.ts) and [TCP forwards](../../frontend/app/ports.ts) update controls in place so polling or a slow change preserves focus. A refresh can read a new revision after an uncertain result. It cannot repeat the write. See the [page review](../page-design.md) and [browser checks](../testing.md#page-behavior).
+
+The [DOM helpers](../../frontend/app/dom.ts) keep `progressDelay` separate from the immediate guard against repeated actions. Use `bindRefresh` for an explicit refresh button with a refresh icon. The reader returns true only for a confirmed update and reports failures on its own surface. A short check mark and live status acknowledge that read. Background polling never generates this receipt. Keep the existing `renderNotice` for messages such as copy and paste results.
+
 ## Public asset transfers
 
 Run `mise run web-build` after changing [the editor](../../editor.ts) or [Markdown rendering](../../markdown.ts). The [asset staging script](../../scripts/web-assets.ts) follows the entry bundle’s imports to include only the current `editor-chunk-*.js` files. Both file views import only the selected language and load Markdown rendering for Markdown files. They check cancellation after module loading and before creating a view. The extra requests trade latency on long links for [less initial transfer](../results.md#cold-text-editor--2026-12-26).

@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="/html-preview.css" />
   <link rel="stylesheet" href="/pdf.css" />
   <link rel="stylesheet" href="/inspector.css" />
+  <link rel="stylesheet" href="/settings.css" />
   <link rel="stylesheet" href="/ports.css" />
   <!-- /bundle -->
   <body>
@@ -624,180 +625,201 @@
           </div>
           </div>
         </div>
-        <div id="ports" class="page" hidden>
+        <div id="ports" class="page managementPage" hidden>
           <div class="pageTitle">
             <h1>端口转发</h1>
             <button id="portRefresh" data-icon="refresh" title="刷新"></button>
-            <button id="portAdd" class="primary" data-icon="plus" title="添加转发"></button>
+            <button id="portAdd" class="primary" data-icon="plus" title="添加转发"><span>添加转发</span></button>
             <button id="portsClose" data-icon="x" title="返回"></button>
           </div>
-          <div id="portsBody"></div>
+          <div id="portsBody" class="managementBody">
+            <div class="portHints">
+              <p>网关通过 TCP 转发到目标主机的 127.0.0.1。新记录默认关闭，启用后网关重启会恢复监听。</p>
+              <p data-icon="info">只转发可信服务。转发端口无需登录 Portico，同一主机名的不同端口可能共享浏览器 Cookie。</p>
+            </div>
+            <div class="portColumns">
+              <div class="portRoute">
+                <span>网关监听地址</span>
+                <span>目标主机与端口</span>
+              </div>
+              <span>监听状态</span>
+              <span>转发操作</span>
+            </div>
+          </div>
         </div>
-        <div id="machines" class="page" hidden>
+        <div id="machines" class="page managementPage" hidden>
           <div class="pageTitle">
-            <h1>设置</h1>
-            <button id="portsOpen" data-icon="network" title="端口转发" aria-controls="ports">端口</button>
-            <button id="logout" data-icon="logout">退出登录</button>
+            <h1 id="settingsHeading" tabindex="-1">设置</h1>
             <button id="machineClose" data-icon="x" title="返回"></button>
           </div>
-          <div class="settingsBody">
-            <details id="shortcutHelp" class="desktop">
-              <summary>键盘快捷键</summary>
-              <p>点击操作可更改快捷键。键位按美式键盘的位置显示，仅保存在此浏览器。</p>
-              <label class="shortcutCheck">
-                <input type="checkbox" id="shortcutPass" aria-describedby="shortcutRule" />
-                <span>终端获得焦点时停用工作台快捷键</span>
-              </label>
-              <p id="shortcutRule">此选项只关闭下列工作台快捷键。系统或浏览器仍可能处理按键，终端程序不一定能收到。</p>
-              <div class="shortcutTools">
-                <input type="search" id="shortcutFilter" placeholder="筛选快捷键" aria-label="筛选快捷键" />
-                <label class="shortcutCheck"><input type="checkbox" id="shortcutChanged" /><span>仅显示已修改</span></label>
-                <button id="shortcutReset">恢复默认</button>
+          <div class="settingsBody managementBody">
+            <section id="gatewaySettings" aria-labelledby="gatewayHeading">
+              <div class="settingsTitle">
+                <h2 id="gatewayHeading">机器与网关</h2>
+                <button id="machineReload" data-icon="refresh" title="刷新"></button>
+                <button id="portsOpen" data-icon="network" aria-controls="ports">
+                  <span>端口转发</span><i data-icon="right"></i>
+                </button>
+                <button id="pairOpen" data-icon="plus" hidden>添加 ADE 主机</button>
               </div>
-              <p id="shortcutStatus" role="status"></p>
-              <div id="shortcutBindings"></div>
-              <p id="shortcutEmpty" hidden>没有匹配的快捷键</p>
-              <div id="shortcutEditor" role="group" aria-labelledby="shortcutEditing" hidden>
-                <strong id="shortcutEditing"></strong>
-                <select id="shortcutModifier" aria-label="修饰键"></select>
-                <select id="shortcutKey" aria-label="按键"></select>
-                <button class="primary" id="shortcutSave">保存</button>
-                <button id="shortcutCancel">取消</button>
-                <button id="shortcutClear">停用</button>
-                <button id="shortcutRestore">恢复此项默认值</button>
-                <p id="shortcutWarning" role="status"></p>
+              <div id="machineBody">
+                <output id="machineNotice" role="status"></output>
+                <div id="machineGrid"></div>
+                <p id="adeHostHint" hidden>关闭网页后，终端和 Agent 仍在主机上运行。</p>
               </div>
-              <h3>焦点内按键参考</h3>
-              <div id="shortcutGroups"></div>
-            </details>
-            <details id="securitySettings" hidden>
-              <summary>安全</summary>
-              <form id="idleForm">
-                <p>各页面独立计算输入空闲时间，同一登录共用锁屏计时。终端输出不会延长时间。设为 0 可关闭对应功能。</p>
-                <label>空闲后关闭所有终端输入（分钟）<input
-                  id="idleInput" type="number" min="0" max="480" required
-                  inputmode="numeric" /></label>
-                <label>空闲后锁屏并要求重新登录（分钟）<input
-                  id="idleScreen" type="number" min="0" max="480" required
-                  inputmode="numeric" /></label>
-                <p>锁屏不停止远程任务，传输可能中断。登录最长有效 8 小时。</p>
-                <div>
-                  <button class="primary">保存</button>
-                  <output role="status"></output>
-                </div>
-              </form>
-            </details>
-            <details id="passwordSettings">
-              <summary>登录密码</summary>
-              <form id="passwordForm" method="post">
-                <p>
-                  使用 15 至 128
-                  个字符。保存后，其他登录和未使用的登录码将失效。
-                </p>
-                <label id="currentField" hidden
-                  >当前密码或新的登录码<input
-                    type="password"
-                    autocomplete="current-password"
-                    id="currentPassword"
-                /></label>
+            </section>
+            <section aria-labelledby="workspaceHeading">
+              <h2 id="workspaceHeading">工作区偏好</h2>
+              <div class="prefs">
                 <label
-                  >新密码<input
-                    type="password"
-                    id="newPassword"
-                    autocomplete="new-password"
-                    required
-                /></label>
+                  >语言<select id="language" data-language>
+                    <option value="en" lang="en">English</option>
+                    <option value="zh-CN" lang="zh-CN">简体中文</option>
+                  </select></label
+                >
                 <label
-                  >确认新密码<input
-                    type="password"
-                    id="confirmPassword"
-                    autocomplete="new-password"
-                    required
-                /></label>
-                <div>
-                  <button class="primary" disabled>保存密码</button
-                  ><output role="status"></output>
+                  >外观<select id="theme">
+                    <option value="system">跟随系统</option>
+                    <option value="light">浅色</option>
+                    <option value="dark">深色</option>
+                  </select></label
+                >
+                <label class="desktop"
+                  >导航位置<select id="placement">
+                    <option value="left">左侧栏</option>
+                    <option value="right">右侧栏</option>
+                    <option value="top">顶部会话栏</option>
+                    <option value="bottom">底部会话栏</option>
+                  </select></label
+                >
+                <label class="desktop"
+                  >窗格间距<select id="density">
+                    <option value="normal">舒适</option>
+                    <option value="compact">紧凑</option>
+                  </select></label
+                >
+              </div>
+              <details id="shortcutHelp" class="desktop">
+                <summary>键盘快捷键</summary>
+                <p>点击操作可更改快捷键。键位按美式键盘的位置显示，仅保存在此浏览器。</p>
+                <label class="shortcutCheck">
+                  <input type="checkbox" id="shortcutPass" aria-describedby="shortcutRule" />
+                  <span>终端获得焦点时停用工作台快捷键</span>
+                </label>
+                <p id="shortcutRule">此选项只关闭下列工作台快捷键。系统或浏览器仍可能处理按键，终端程序不一定能收到。</p>
+                <div class="shortcutTools">
+                  <input type="search" id="shortcutFilter" placeholder="筛选快捷键" aria-label="筛选快捷键" />
+                  <label class="shortcutCheck"><input type="checkbox" id="shortcutChanged" /><span>仅显示已修改</span></label>
+                  <button id="shortcutReset">恢复默认</button>
                 </div>
-              </form>
-            </details>
-            <div class="settingsTitle">
-              <h2>终端外观</h2>
-              <button id="defaults">恢复默认</button>
-            </div>
-            <div class="prefs">
-              <label
-                >语言<select id="language" data-language>
-                  <option value="en" lang="en">English</option>
-                  <option value="zh-CN" lang="zh-CN">简体中文</option>
-                </select></label
-              >
-              <label class="desktop"
-                >导航位置<select id="placement">
-                  <option value="left">左侧栏</option>
-                  <option value="right">右侧栏</option>
-                  <option value="top">顶部会话栏</option>
-                  <option value="bottom">底部会话栏</option>
-                </select></label
-              >
-              <label class="desktop"
-                >窗格间距<select id="density">
-                  <option value="normal">舒适</option>
-                  <option value="compact">紧凑</option>
-                </select></label
-              >
-              <label
-                >回滚行数<select id="scrollback">
-                  <option value="5000">5,000</option>
-                  <option value="10000">10,000</option>
-                  <option value="50000">50,000</option>
-                </select></label
-              >
-              <label
-                >连接延迟<select id="latencyMode">
-                  <option value="show">显示延迟</option>
-                  <option value="hide">隐藏延迟</option>
-                </select></label
-              >
-              <label
-                >外观<select id="theme">
-                  <option value="system">跟随系统</option>
-                  <option value="light">浅色</option>
-                  <option value="dark">深色</option>
-                </select></label
-              >
-              <label
-                >等宽字体<select id="family">
-                  <option>JetBrains Mono</option>
-                  <option>Cascadia Mono</option>
-                  <option>Consolas</option>
-                  <option>Menlo</option>
-                </select></label
-              >
-              <label>字号<select id="fontSize"></select></label>
-              <label class="desktop auto"
-                ><input type="checkbox" id="smoothScroll" />平滑滚动</label
-              >
-              <label class="desktop auto"
-                ><input type="checkbox" id="smoothCursor" />平滑光标</label
-              >
-              <label class="desktop auto"
-                ><input type="checkbox" id="autoFit" />桌面自动适应窗口</label
-              >
+                <p id="shortcutStatus" role="status"></p>
+                <div id="shortcutBindings"></div>
+                <p id="shortcutEmpty" hidden>没有匹配的快捷键</p>
+                <div id="shortcutEditor" role="group" aria-labelledby="shortcutEditing" hidden>
+                  <strong id="shortcutEditing"></strong>
+                  <select id="shortcutModifier" aria-label="修饰键"></select>
+                  <select id="shortcutKey" aria-label="按键"></select>
+                  <button class="primary" id="shortcutSave">保存</button>
+                  <button id="shortcutCancel">取消</button>
+                  <button id="shortcutClear">停用</button>
+                  <button id="shortcutRestore">恢复此项默认值</button>
+                  <p id="shortcutWarning" role="status"></p>
+                </div>
+                <h3>焦点内按键参考</h3>
+                <div id="shortcutGroups"></div>
+              </details>
+            </section>
+            <section aria-labelledby="terminalHeading">
+              <h2 id="terminalHeading">终端偏好</h2>
+              <div class="prefs">
+                <label
+                  >等宽字体<select id="family">
+                    <option>JetBrains Mono</option>
+                    <option>Cascadia Mono</option>
+                    <option>Consolas</option>
+                    <option>Menlo</option>
+                  </select></label
+                >
+                <label>字号<select id="fontSize"></select></label>
+                <label
+                  >回滚行数<select id="scrollback">
+                    <option value="5000">5,000</option>
+                    <option value="10000">10,000</option>
+                    <option value="50000">50,000</option>
+                  </select></label
+                >
+                <label
+                  >主机往返<select id="latencyMode">
+                    <option value="show">显示延迟</option>
+                    <option value="hide">隐藏延迟</option>
+                  </select></label
+                >
+              </div>
+              <div class="prefToggles desktop">
+                <label>平滑滚动<input type="checkbox" role="switch" id="smoothScroll" /></label>
+                <label>平滑光标<input type="checkbox" role="switch" id="smoothCursor" /></label>
+                <label>桌面自动适应窗口<input type="checkbox" role="switch" id="autoFit" /></label>
+              </div>
               <div class="fontPreview">
                 <span>所有字体均支持内置 Nerd Fonts 图标</span>
                 <code id="sample"><span>❯ ~/src git status · 中文 0123456789</span><br />⌘C ⌘⇧K ⌥Z · &#xf120; &#xf07b; &#xe0a0; main &#xe0b0; &#xf04c5;</code>
               </div>
-            </div>
-            <div class="settingsTitle">
-              <h2>机器管理</h2>
-              <button id="machineReload" data-icon="refresh">刷新</button>
-              <button id="pairOpen" class="primary" data-icon="plus" hidden>添加 ADE 主机</button>
-            </div>
-            <output id="machineNotice" role="status"></output>
-            <div id="machineBody">
-              <p id="adeHostHint" hidden>ADE 主机使用 Ghostty。关闭网页后，终端和 Agent 继续在各自主机上运行。</p>
-              <div id="machineGrid"></div>
-            </div>
+              <button id="defaults" data-icon="refresh">重置布局与终端偏好</button>
+            </section>
+            <section aria-labelledby="accountHeading">
+              <h2 id="accountHeading">账户与安全</h2>
+              <details id="securitySettings" hidden>
+                <summary>安全</summary>
+                <form id="idleForm">
+                  <p>各页面独立计算输入空闲时间，同一登录共用锁屏计时。终端输出不会延长时间。设为 0 可关闭对应功能。</p>
+                  <label>空闲后关闭所有终端输入（分钟）<input
+                    id="idleInput" type="number" min="0" max="480" required
+                    inputmode="numeric" /></label>
+                  <label>空闲后锁屏并要求重新登录（分钟）<input
+                    id="idleScreen" type="number" min="0" max="480" required
+                    inputmode="numeric" /></label>
+                  <p>锁屏不停止远程任务，传输可能中断。登录最长有效 8 小时。</p>
+                  <div>
+                    <button class="primary">保存</button>
+                    <output role="status"></output>
+                  </div>
+                </form>
+              </details>
+              <details id="passwordSettings">
+                <summary>登录密码</summary>
+                <form id="passwordForm" method="post">
+                  <p>
+                    使用 15 至 128
+                    个字符。保存后，其他登录和未使用的登录码将失效。
+                  </p>
+                  <label id="currentField" hidden
+                    >当前密码或新的登录码<input
+                      type="password"
+                      autocomplete="current-password"
+                      id="currentPassword"
+                  /></label>
+                  <label
+                    >新密码<input
+                      type="password"
+                      id="newPassword"
+                      autocomplete="new-password"
+                      required
+                  /></label>
+                  <label
+                    >确认新密码<input
+                      type="password"
+                      id="confirmPassword"
+                      autocomplete="new-password"
+                      required
+                  /></label>
+                  <div>
+                    <button class="primary" disabled>保存密码</button
+                    ><output role="status"></output>
+                  </div>
+                </form>
+              </details>
+              <button id="logout" data-icon="logout">退出登录</button>
+            </section>
           </div>
         </div>
       </div>

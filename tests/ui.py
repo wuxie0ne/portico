@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -48,6 +49,34 @@ def tab_buttons(pg):
 
 def session_button(pg, sid, host="studio"):
     return pg.locator(f'#hosts > [data-host="{host}"] button[data-session="{sid}"]')
+
+
+async def expect_reachable(locator, *, touch=False):
+    """Check the current view before Playwright can scroll a control into reach."""
+    await expect(locator).to_be_visible()
+    await expect(locator).to_have_accessible_name(re.compile(r"\S"))
+    await expect(locator).to_be_in_viewport(ratio=1)
+    bounds = await locator.evaluate("""el => {
+        const {x, y, width, height} = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+        return {width, height, exposed: el.contains(hit), overflow: el.scrollWidth - el.clientWidth};
+    }""")
+    assert bounds["exposed"] and bounds["overflow"] <= 0, (locator, bounds)
+    if touch:
+        assert min(bounds["width"], bounds["height"]) >= 44, (locator, bounds)
+
+
+async def expect_management_page(pg, title):
+    """Exercise the shared page frame and the controls present in this state."""
+    page = pg.locator(".managementPage:visible")
+    await expect(page).to_have_count(1)
+    heading = page.get_by_role("heading", level=1)
+    await expect(heading).to_have_accessible_name(title)
+    body = page.locator(".managementBody")
+    assert await body.evaluate("el => el.scrollWidth <= el.clientWidth")
+    controls = page.locator(":is(button, input, select, textarea, summary):visible")
+    for control in await controls.all():
+        await expect(control).to_have_accessible_name(re.compile(r"\S"))
 
 
 async def select_session(pg, sid, *, host="studio", locked=False):

@@ -1,6 +1,14 @@
-import { terminalNetwork } from "../terminal/network.ts";
+import { roundTripSample, terminalNetwork } from "../terminal/network.ts";
 import { tr } from "./i18n.ts";
 import { prefs } from "./workspace.ts";
+
+export const roundTripScope = "最近一次从浏览器经网关到目标主机的往返时间，不含按键回显和绘制时间。";
+const levels = { normal: "常规", elevated: "偏高", high: "很高" };
+
+export function roundTripReading(ms: number | null) {
+  const { text, level } = roundTripSample(ms);
+  return { text, level, summary: level ? text + " · " + tr(levels[level]) : text };
+}
 
 // The browser can leave a disconnected WebSocket OPEN after network loss.
 // Use the same probes for visible panes even when latency is hidden.
@@ -8,6 +16,13 @@ export function paneFeedback(host, ws, badge, draft, traffic, stalled) {
   const link = terminalNetwork.watch(host);
   const pane = badge.closest("article");
   let pulse;
+  function showRoundTrip() {
+    const { text, level, summary } = roundTripReading(badge.hidden ? null : traffic.rtt);
+    badge.textContent = text;
+    if (level) badge.dataset.rtt = level;
+    else delete badge.dataset.rtt;
+    badge.title = tr("主机往返") + " " + summary + "\n" + tr(roundTripScope);
+  }
   function showLink() {
     const show = link.slow && !badge.hidden;
     if (pane.classList.contains("slowLink") === show) return;
@@ -58,7 +73,7 @@ export function paneFeedback(host, ws, badge, draft, traffic, stalled) {
     resetSilence();
     sent = undefined;
     traffic.rtt = null;
-    badge.textContent = "—";
+    showRoundTrip();
   }
   function sample(afterInput = false) {
     if (ws.readyState > 1 || document.hidden || !visible) return stop();
@@ -70,25 +85,28 @@ export function paneFeedback(host, ws, badge, draft, traffic, stalled) {
     // until the initial screen and input modes have been restored.
     if (!started) return;
     clearTimeout(expiry);
+    // The next interactive probe can supersede the previous probe just
+    // before its timeout runs. Drop its stale reading in that case too.
+    if (sent !== undefined) {
+      traffic.rtt = null;
+      showRoundTrip();
+    }
     sent = now;
     traffic.send(ws, JSON.stringify({ type: "ping", seq: ++seq }));
     expiry = setTimeout(() => {
       sent = undefined;
       showLink();
       traffic.rtt = null;
-      badge.textContent = "—";
+      showRoundTrip();
     }, Math.min(delay, 6000));
   }
   function configure() {
     if (disposed) return;
     badge.hidden = !started || prefs.latencyMode !== "show";
     showLink();
-    badge.title = tr(
-      "经 Web 网关到目标主机的往返时间，不含按键回显和绘制时间",
-    );
-    if (!visible || document.hidden) stop();
-    else if (!timer)
-      timer = setTimeout(sample, link.dueIn);
+    if (!visible || document.hidden) return stop();
+    showRoundTrip();
+    if (!timer) timer = setTimeout(sample, link.dueIn);
   }
   const observer = new IntersectionObserver((entries) => {
     visible = entries.at(-1).isIntersecting;
@@ -134,7 +152,7 @@ export function paneFeedback(host, ws, badge, draft, traffic, stalled) {
       traffic.rtt = ms;
       link.pong(ms);
       showLink();
-      badge.textContent = ms ? ms + " ms" : "<1 ms";
+      showRoundTrip();
       sent = undefined;
       clearTimeout(expiry);
     },

@@ -32,7 +32,7 @@ Follow the [workspace guide](guide.md) to open a terminal, switch sessions, arra
 
 ## Understand and change Portico
 
-For a browser UI change, consult the [page design review draft](page-design.md).
+For a browser UI change, consult the [page design review](page-design.md).
 
 1. Start with [product priorities](direction.md) and [the reasons behind major choices](decisions.md).
 2. Trace ownership and failure boundaries in the [architecture](architecture.md). Follow its subsystem links for implementation details or read the [protocol](protocol.md) for the gateway and host contract.

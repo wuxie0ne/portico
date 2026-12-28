@@ -14,7 +14,7 @@ The gateway and execution server share a Go module and deploy independently. Kee
 | Execution server | [Command](server/cmd/ade-server/), [host](server/internal/host/), [terminals](server/internal/terminal/), [disk and Git](server/internal/disk/), [agents](server/internal/agent/) |
 | Build and deployment | [Build commands](server/cmd/build/), [scripts](scripts/), [pinned browser dependencies](docs/internals/browser.md#sources-and-dependencies), [service examples](deploy/) |
 
-For a UI change, use the [page design review](docs/page-design.md#short-review-record) to explain the user task, placement, return path and evidence. Apply it to the affected workflow, including changes to existing controls.
+For a UI change, use the [page design review](docs/page-design.md#short-review-record) to explain the user task, placement, return path and evidence. Apply it to new features and changes to existing controls. Exercise the affected transition with the [shared browser checks](docs/testing.md#page-behavior), including a second consumer when changing a common control.
 
 Import TypeScript modules directly from their owners. Keep state transitions testable without a document and register page effects at startup. Keep English and Simplified Chinese UI strings in sync. Write project documentation in English.
 

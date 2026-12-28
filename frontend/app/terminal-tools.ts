@@ -1,6 +1,7 @@
 import { isTerminal } from "../workspace/target.ts";
 import { form } from "./auth.ts";
 import { $, element, renderNotice } from "./dom.ts";
+import { roundTripReading, roundTripScope } from "./feedback.ts";
 import { openInspector } from "./files.ts";
 import { gitStatus } from "./git-status.ts";
 import { setMessage, tr } from "./i18n.ts";
@@ -43,12 +44,13 @@ export function initTerminalTools() {
     diagnostics.id = "terminalNetwork";
     facts.after(diagnostics);
     setMessage(element("summary", "", diagnostics), "网络诊断");
+    setMessage(element("small", "", diagnostics), roundTripScope);
     const metrics = element("dl", "", diagnostics);
     function metric(label) {
       setMessage(element("dt", "", metrics), label);
       return element("dd", "", metrics);
     }
-    const rtt = metric("往返时间");
+    const rtt = metric("主机往返");
     const received = metric("接收流量");
     const sent = metric("发送流量");
     const queued = metric("待发送");
@@ -66,7 +68,7 @@ export function initTerminalTools() {
       clearTimeout(refresh);
       if (!diagnostics.open || !isDetailsOpen() || !current(shown)) return;
       const { traffic, socket } = shown.pane;
-      rtt.textContent = traffic.rtt == null ? "—" : traffic.rtt + " ms";
+      rtt.textContent = roundTripReading(traffic.rtt).summary;
       received.textContent = bytes(traffic.received);
       sent.textContent = bytes(traffic.sent);
       queued.textContent = bytes(socket?.bufferedAmount ?? 0);
