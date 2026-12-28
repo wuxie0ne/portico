@@ -39,6 +39,32 @@ async def delayed(pg, pattern):
         await pg.unroute_all(behavior="wait")
 
 
+async def manual_refresh(pg, button, endpoint):
+    # Two consecutive presses while waiting must still issue a single read.
+    requests = []
+
+    def count(request):
+        if request.url.endswith(endpoint):
+            requests.append(request.method)
+
+    pg.on("request", count)
+    box = await button.bounding_box()
+    try:
+        async with delayed(pg, "**" + endpoint) as held:
+            await button.press("Space")
+            await asyncio.wait_for(held.wait(), 5)
+            await expect(button).to_have_attribute("data-refresh", "pending")
+            await pg.keyboard.press("Space")
+            assert await button.bounding_box() == box
+        await expect(button).to_have_attribute("data-refresh", "done")
+        await expect(button).to_have_accessible_name("Refresh")
+        await expect(button).to_be_focused()
+        assert await button.bounding_box() == box
+        assert requests == ["GET"]
+    finally:
+        pg.remove_listener("request", count)
+
+
 def part(pg, name):
     return pg.locator(f'article.focused [data-part="{name}"]')
 

@@ -16,6 +16,7 @@ import { createSession, endTerminal, rememberClosedView } from "./sessions.ts";
 import { mac } from "./shortcuts.ts";
 import { tabPreview } from "./tab-preview.ts";
 import { terminalCache } from "./terminal-cache.ts";
+import { terminalHint } from "./terminal-identity.ts";
 import { localizeResources } from "./views.ts";
 import {
   active,
@@ -292,10 +293,12 @@ export function cycleTab(step) {
 }
 function renameTab(tab) {
   tabPreview.hide();
+  // Identity hints are local presentation. Never persist one as a tab name.
+  const target = tabLeaves(tab.layout).find((leaf) => leaf.target)?.target;
   inlineRename(
     tab.row,
     tab.button,
-    tab.button.textContent,
+    tabTitle(tab, target),
     tr("标签页改名"),
     80,
     (name) => {
@@ -359,6 +362,8 @@ function requestTabClose(tab) {
 function buildTab(tab) {
   const row = (tab.row = element("div", "", tabStrip));
   const button = (tab.button = element("button", "", row));
+  element("bdi", "", button);
+  element("small", "", button);
   button.id = "terminalTab" + ++nextTabID;
   button.setAttribute("role", "tab");
   button.setAttribute("aria-controls", "terminalPanel");
@@ -443,6 +448,9 @@ export function renderTabs() {
     const leaves = tabLeaves(tab.layout);
     const targets = leaves.map((item) => item.target).filter(Boolean);
     const title = tabTitle(tab, targets[0]);
+    const hint = !tab.name && isHostTerminal(targets[0]) ? terminalHint(targets[0]) : "";
+    const suffix = hint ? " · " + hint : "";
+    const caption = title + suffix;
     if (selected) {
       $("#terminalPanel").classList.toggle(
         "sessionInTab",
@@ -460,17 +468,19 @@ export function renderTabs() {
     row.classList.toggle("selected", selected);
     button.setAttribute("aria-selected", selected);
     button.tabIndex = close.tabIndex = selected ? 0 : -1;
-    if (button.textContent !== title) button.textContent = title;
+    const [name, context] = button.children;
+    if (name.textContent !== title) name.textContent = title;
+    if (context.textContent !== suffix) context.textContent = suffix;
     button.setAttribute("aria-description", tabPreview.description(targets));
     button.setAttribute(
       "aria-label",
-      [title, leaves.length > 1 && countLabel(leaves.length, " 个窗格"), status]
+      [caption, leaves.length > 1 && countLabel(leaves.length, " 个窗格"), status]
         .filter(Boolean)
         .join(" · "),
     );
     const ends = terminalInTab(tab);
     close.title = tr(ends ? "结束终端" : "关闭标签页，保留会话");
-    close.setAttribute("aria-label", tr(ends ? "结束终端" : "关闭标签页") + " · " + title);
+    close.setAttribute("aria-label", tr(ends ? "结束终端" : "关闭标签页") + " · " + caption);
     if (tabStrip.children[index] !== row)
       tabStrip.insertBefore(row, tabStrip.children[index] || null);
   });

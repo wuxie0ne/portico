@@ -7,6 +7,7 @@ import { displayHost } from "./machines.ts";
 import { workInfo } from "./overview.ts";
 import { paneLabel } from "./session-list.ts";
 import { draggingTab, layoutReady, selectTab, selectedTab, tabStrip, terminalTabs } from "./tabs.ts";
+import { terminalHint } from "./terminal-identity.ts";
 import { resourceKinds, resourceRevision } from "./views.ts";
 import { active, focusPaneIndex, page, small } from "./workspace.ts";
 
@@ -17,10 +18,18 @@ export function initTabPreview() {
   // Even a read-only mount would resize or connect a terminal on another host.
   const box = $("#tabPreview");
   let shown, timer;
+  function paneName(target, info) {
+    if (!target) return tr("空白窗格");
+    const label = paneLabel(target, info);
+    const hint = terminalHint(target, true);
+    // The preview already shows the directory. Keep the fallback identifier
+    // when even the full path is shared by more than one terminal.
+    return hint && !info?.cwd?.endsWith(hint) ? label + " · " + hint : label;
+  }
   function description(targets) {
     const panes = targets.map((t) => {
       const info = workInfo?.(t);
-      return [paneLabel(t, info), displayHost(t.host), t.view?.path || info?.cwd]
+      return [paneName(t, info), displayHost(t.host), t.view?.path || info?.cwd]
         .filter(Boolean).join(" · ");
     });
     return [tr("按 ↓ 选择窗格"), ...panes].join(". ");
@@ -94,7 +103,7 @@ export function initTabPreview() {
   function paint(row) {
     const { target, leaf, button, name, host, path, status, program, tile } = row;
     const info = target && workInfo?.(target);
-    const label = target ? paneLabel(target, info) : tr("空白窗格");
+    const label = paneName(target, info);
     const revision = target?.view?.base && resourceRevision(target.view.base, target.view.head);
     const secondary = info?.conversation === label ? info?.program : info?.conversation || info?.program;
     name.textContent = revision ? tr(target.view.head ? "提交比较" : "Git 变更") : label;

@@ -7,6 +7,20 @@ export function parentPath(path: string): string {
   return path.slice(0, path.lastIndexOf("/")) || "/";
 }
 
+// Show only enough path segments to distinguish the target from its peers.
+// Retain the root slash when the full path is itself a suffix of another.
+export function pathHint(path: string, peers: readonly string[]): string {
+  if (!path || path === "/") return path;
+  let start = path.lastIndexOf("/");
+  while (start >= 0) {
+    const suffix = path.slice(start);
+    if (!peers.some(other => other !== path && other.endsWith(suffix))) return suffix.slice(1);
+    if (!start) break;
+    start = path.lastIndexOf("/", start - 1);
+  }
+  return path;
+}
+
 export function resolveFilePath(value: string, folder?: string, home?: string): string {
   if (!value || value === "~") return "~";
   if (value.startsWith("~/") && home) value = joinPath(home, value.slice(2));

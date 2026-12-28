@@ -225,6 +225,7 @@ async def exercise(pg, root):
     await pg.click("#machineOpen")
     await pg.select_option("#language", "zh-CN")
     await pg.click("#machineClose")
+    grid = await pg.evaluate("[term.cols, term.rows]")
     await part(pg, "historyOpen").click()
     await expect(status).to_have_text("跳至提示符")
     await bar.get_by_role("button", name="上一个提示符").click()
@@ -232,7 +233,9 @@ async def exercise(pg, root):
     await match(1)
     await query.fill("never-matches")
     await expect(status).to_have_text("没有匹配项")
+    assert await pg.evaluate("[term.cols, term.rows]") == grid
     await press("Escape")
+    await expect(part(pg, "historyOpen")).to_be_focused()
     assert await pg.evaluate("term.options.disableStdin && !term.hasSelection()")
     # The pinned core repaints text without OSC 133 on reattachment.
     # The previous connection must not leave its prompt controls behind.

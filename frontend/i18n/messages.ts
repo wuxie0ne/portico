@@ -483,7 +483,6 @@ export const messages = Object.freeze({
   "无法恢复，请刷新会话列表": "Could not restore. Refresh the session list.",
   "撤销": "Undo",
   "正在恢复输出": "Restoring output",
-  "输出已恢复": "Output restored",
   "连接已恢复，请核对断线前的输入": "Reconnected. Check your last input before retrying.",
   "无法开启输入，请重新连接": "Input unavailable. Reconnect to try again.",
   "退出码 ": "Exit code ",

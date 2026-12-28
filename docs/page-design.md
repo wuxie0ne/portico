@@ -99,6 +99,14 @@ A person wants to reach a service running on a second machine. They can use **Se
 
 Run `mise run check settings ports appearance pairing password overview` and use the [page assertions](testing.md#page-behavior) for another consumer. See [browser ownership](internals/browser.md#settings-and-management-pages) for code boundaries.
 
+## Applied example — Following a terminal through live updates
+
+Try two machines with the same terminal name and two terminals sharing a folder on the same machine. Identify one in the sidebar, open its preview from a filtered Overview, then return from the terminal. A person should be able to recognize the target before pressing Enter and again before confirming **End terminal**. Keep the distinguishing text visible without hover. Preserve the saved name when editing.
+
+Hold the pointer down while a progress report arrives. Release it and check the actual recipient. Repeat after removing the target. When an item has disappeared, do not give its neighbor the pending action. For keyboard users, return to the original control or a safe filter. In another pane, wait longer than the lifetime of an ordinary receipt, then return to check the interrupted input. Copying should leave that reminder readable.
+
+See [same-name terminals](../tests/terminal_names_e2e.py), [live results](../tests/tools_e2e.py), [interrupted input](../tests/terminal_recovery_e2e.py) and [changing Git rows](../tests/review_passage_e2e.py).
+
 ## Further review
 
-Test session identity in the sidebar and Overview with lookalike targets. Before changing the terminal toolbar, record the visible rows, columns and keyboard delivery for the same window and content. A global router, new shortcuts and a change in default Enter behavior each need a separate decision.
+Before changing the terminal toolbar, record the visible rows, columns and keyboard delivery for the same window and content. A global router, new shortcuts and a change in default Enter behavior each need a separate decision.

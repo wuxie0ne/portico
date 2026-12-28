@@ -186,8 +186,7 @@ async def exercise(pg, root):
     await pg.clock.run_for(4500)
     assert dials == 2
     await pg.evaluate("delete left.socket.bufferedAmount")
-    # Advance in small steps to let the live sibling answer its pings
-    # and to inspect the transient warning as soon as the new dial lands.
+    # Advance in small steps to let the live sibling answer its pings.
     await pg.clock.run_for(14000)
     assert dials == 3, "Silent connection survived interactive probes"
     for _ in range(18):
@@ -215,11 +214,40 @@ async def exercise(pg, root):
             await asyncio.sleep(0.01)
     assert count.read_bytes() == b"x"
     assert (4, "access") not in messages and (4, "input") not in messages
+    # A background recovery must not spend the user's reading time or
+    # announce the other terminal's interrupted input in the focused pane.
+    await pg.clock.run_for(10000)
+    await expect(
+        pg.locator('[data-part="pasteStatus"]').filter(has_text="Check your last input")
+    ).to_have_count(0)
     await pg.locator("article:not(.focused) .paneHost").click()
     await ready(pg, first, False)
-    await expect(part(pg, "pasteStatus")).to_contain_text("Check your last input")
+    notice = part(pg, "pasteStatus")
+    await expect(notice).to_contain_text("Check your last input")
+    await pg.click("#terminalInputToggle")
+    await ready(pg, first, True)
+    await part(pg, "screen").click()
+    await pg.keyboard.press("q")
+    await expect(notice).to_contain_text("Click the lock in the tab bar")
+    await pg.click("#terminalInputToggle")
+    await ready(pg, first, False)
+    await expect(notice).not_to_contain_text("Click the lock in the tab bar")
+    await expect(notice).to_contain_text("Check your last input")
+    await pg.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    await pg.evaluate("term.selectAll()")
+    await part(pg, "copy").click()
+    await expect(notice).to_contain_text("Copied")
+    await expect(notice).to_contain_text("Check your last input")
+    await pg.clock.run_for(1500)
+    await expect(notice).not_to_contain_text("Copied")
+    await expect(notice).to_contain_text("Check your last input")
     await part(pg, "draftOpen").click()
     await expect(draft(pg).locator("textarea")).to_have_value("keep this")
+    await pg.clock.run_for(10000)
+    await pg.keyboard.press("Escape")
+    await expect(notice).to_contain_text("Check your last input")
+    await pg.clock.run_for(6100)
+    await expect(notice).to_be_empty()
     assert (4, "input") not in messages and count.read_bytes() == b"x"
 
 

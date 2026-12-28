@@ -31,6 +31,8 @@ Two clients can type into the same terminal. Their keystrokes can interleave. [C
 
 ### Recognize the focused pane
 
+Two terminals called **deploy** may both be running in a directory called `dist`. Look for a distinguishing path such as `api/dist` or `web/dist`. If they share the directory too, use the short ID shown beside the name. Type it directly in **Quick switch**. These hints adapt as sessions change. Renaming a terminal or a tab starts with its saved name.
+
 Portico saves a name such as **Terminal 1** on the host using the first unused number across listed hosts. In a split, the pane header shows the host and saved name first, then the directory if space permits. A single pane can show the folder and program when its tab already shows the name. Drag a pane title to move it.
 
 Click the terminal or the empty part of its title bar to type there. Dragging a divider keeps keyboard focus. Only the focused writable Ghostty terminal shows a cursor. An application can still hide it or choose a steady cursor. Opening search, drafting a message or leaving the browser hides the terminal cursor until focus returns.
@@ -39,17 +41,20 @@ When two [managed conversations](agents.md) on a host have the same name, a shor
 
 ### Find and organize sessions
 
+- **Check several terminals** in **Overview**. Filter by activity and group by host, workspace or priority. On desktop, use the eye button to inspect the last output. Esc inside the preview returns to its button. Open a terminal, then reopen Overview from that terminal to resume the filtered list. If the row no longer matches, focus returns to the filter.
 - **Reorder sessions** on desktop by dragging a row above or below another on the same host. The insertion line shows where it will land. In the session menu, choose **Move to top**, **Move up** or **Move down**. The host stores the order for all clients. A session's panes move together. New sessions can still appear above a session moved to the top.
 - **Find** a session by its saved name, working directory or conversation title. When a recognized agent such as Codex or Pi publishes a title, the first line shows it and the second keeps the folder, program and saved name. The title comes from the foreground program's terminal title or status report and may depend on its settings. Without a title, the first line shows the folder and program as usual. Hover for more detail.
 - **Rename** by clicking a pane title or choosing **Rename** in the session menu. Press Enter to save or Esc to cancel. Program titles sent over OSC 0/2 do not rename the session.
 
-Right-click the sidebar or use **Refresh sessions** in the command palette to update the list.
+When several entries share the same folder and program, the host list puts their saved names first. Right-click the sidebar or use **Refresh sessions** in the command palette to update the list.
 
 ## Switch sessions and run commands
 
 Open **Quick switch** with **Ctrl+Shift+.** (the period key on Windows and Linux) or **Control+Command+K** (⌃⌘K on macOS). You can also click the button beside the sidebar search field. When the sidebar is hidden, look in the tab bar. Use these buttons while typing in an editor, draft or search field. These fields keep their own editing keys. On a phone, tap **… → Command palette** in a terminal.
 
 Type several words to narrow the results. Choose a search mode or start the query with its prefix **inside Quick switch**. For example, type `>focus tab` and press Enter to move to the tab bar.
+
+While you choose a session, live updates keep surviving results in place. If the selected result disappears, choose another with the arrow keys or change the query before pressing Enter.
 
 | Mode | Prefix | What to look for |
 | --- | --- | --- |
@@ -179,6 +184,8 @@ The switch shows the last confirmed setting. If the result is uncertain, refresh
 ## Recover after a disconnection
 
 The pane keeps its last screen. Wait for the connection and input indicator before typing. With page input enabled, typing resumes automatically after the terminal reconnects. Portico never replays uncertain input. **Check the last command and its effects before trying it again.**
+
+If you typed or pasted before the interruption, the reminder waits until you return to that pane. A copy receipt can appear alongside it. The reminder only means this connection was used for input. The remote program may already have acted on it.
 
 - **View draft** lets you copy unsent text or save attached files without enabling input, even after the process exits.
 - If the host no longer lists the terminal, **Retry** checks the same host and terminal ID. **Close view** releases the last screen. **Undo** reopens the same address and restores its draft in this tab. None of these actions starts a shell.

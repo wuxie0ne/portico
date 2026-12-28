@@ -166,7 +166,24 @@ async def exercise(pg, root):
     facts = pg.locator("#detailsPane #terminalFacts")
     await expect(facts).to_contain_text("Studio")
     await expect(facts).to_contain_text("Origin TUI")
-    await expect(facts.locator("button")).to_be_enabled()
+    size_action = facts.locator("button")
+    await expect(size_action).to_be_enabled()
+    # A redundant owner update cannot swallow a click or turn a release
+    # into a fit action. The real host acknowledges each request below.
+    await until(pg, "active.owner === 'self'")
+    await size_action.hover()
+    await pg.mouse.down()
+    try:
+        await pg.evaluate("""() => active.socket.onmessage({
+            data: JSON.stringify({type:'owner', value:active.owner})
+        })""")
+        await expect(size_action).to_be_focused()
+    finally:
+        await pg.mouse.up()
+    await until(pg, "active.owner === 'free'")
+    await expect(size_action).not_to_be_focused()
+    await size_action.click()
+    await until(pg, "active.owner === 'self'")
     network = pg.locator("#terminalNetwork")
     await expect(network.locator("dl")).to_be_hidden()
     await network.locator("summary").press("Enter")

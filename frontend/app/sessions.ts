@@ -24,6 +24,7 @@ import {
   workspaces,
 } from "./tabs.ts";
 import { ade } from "./tasks.ts";
+import { terminalHint, terminalHost } from "./terminal-identity.ts";
 import { forgetTerminalDrafts } from "./terminal.ts";
 import { resourceKinds } from "./views.ts";
 import {
@@ -289,9 +290,9 @@ export async function endTerminal(target, anchor) {
   if (!isHostTerminal(target)) return;
   const original = { ...target };
   const info = workInfo(original);
-  const details = [original.label, info?.program, info?.cwd].filter(Boolean);
+  const details = [original.label, terminalHint(original, true), info?.program, info?.cwd].filter(Boolean);
   if (!await askConfirm(anchor, {
-    title: tr("结束终端") + " · " + displayHost(original.host),
+    title: tr("结束终端") + " · " + terminalHost(original, displayHost(original.host)),
     detail: details.join(" · ") + "\n" + tr("终止进程并删除输出。要保留进程，请选择隐藏。"),
     accept: tr("结束终端"),
     danger: true,

@@ -1,3 +1,4 @@
+import { InputReview } from "../terminal/input-review.ts";
 import { TerminalTraffic } from "../terminal/network.ts";
 import { scheduleReconnect } from "../transport/reconnect.ts";
 import { isAgent, isHostTerminal, isResource, isTerminal, samePane } from "../workspace/target.ts";
@@ -30,6 +31,7 @@ import { resources } from "./resources.ts";
 import { highlight, list, paneLabel, rememberPane, routeName } from "./session-list.ts";
 import { changeSession, createHere, endTerminal } from "./sessions.ts";
 import { layoutReady, renderTabs, saveLayout, terminalTabs } from "./tabs.ts";
+import { terminalHint } from "./terminal-identity.ts";
 import { taskReferences } from "./task-references.ts";
 import { ade } from "./tasks.ts";
 import { terminalCache } from "./terminal-cache.ts";
@@ -74,7 +76,7 @@ export function makePane(root) {
     cancelRetry,
     current,
     generation = 0,
-    sentInput = false,
+    inputReview = new InputReview(),
     released = false,
     fitTimer,
     lastFit = "",
@@ -155,6 +157,7 @@ export function makePane(root) {
     transfer: null as ReturnType<typeof paneTransfers>,
     owner: null as string,
     notice: showNotice,
+    syncRecovery,
     busy: () => false,
     syncInput: null as (initial?: boolean) => void,
     cancelInput: null as () => void,
@@ -242,6 +245,8 @@ export function makePane(root) {
     title() {
       const info = current && workInfo?.(current);
       const name = current ? paneLabel(current, info) : tr("终端");
+      const hint = terminalHint(current, true);
+      const caption = hint ? name + " · " + hint : name;
       root.dataset.state = info?.state || "";
       const owned = isHostTerminal(current) && !panel.missing;
       $("#hidePane").hidden = !owned;
@@ -265,8 +270,8 @@ export function makePane(root) {
         const host = current ? displayHost(current.host) : tr("返回会话列表");
         const progress = info?.progressLabel || "";
         hostBadge(phoneBadge, current && machine(current.host));
-        if ($("#phoneName").textContent !== name)
-          $("#phoneName").textContent = name;
+        if ($("#phoneName").textContent !== caption)
+          $("#phoneName").textContent = caption;
         if ($("#phoneHost").textContent !== host)
           $("#phoneHost").textContent = host;
         if ($("#phoneState").textContent !== progress)
@@ -274,7 +279,7 @@ export function makePane(root) {
         phoneBack.dataset.state = info?.state || "";
         phoneBack.setAttribute(
           "aria-label",
-          [tr("返回会话列表"), name, current && host, progress]
+          [tr("返回会话列表"), caption, current && host, progress]
             .filter(Boolean)
             .join(" · "),
         );
@@ -283,7 +288,7 @@ export function makePane(root) {
       if (editable) {
         route.setAttribute("role", "button");
         route.tabIndex = 0;
-        route.setAttribute("aria-label", tr("点击改名") + " · " + name);
+        route.setAttribute("aria-label", tr("点击改名") + " · " + caption);
       } else {
         route.removeAttribute("role");
         route.removeAttribute("tabindex");
@@ -292,7 +297,7 @@ export function makePane(root) {
       if (current) {
         hostBadge(root.querySelector(".paneGlyph"), machine(current.host));
         const detail = isTerminal(current) && (info?.work || info?.conversation);
-        const context = detail && detail !== name ? detail : "";
+        const context = hint || (detail && detail !== name ? detail : "");
         // In a split, keep the actual name ahead of a shared directory.
         // A single tab that already shows the name can omit it in CSS.
         if (route.firstElementChild?.textContent !== name ||
@@ -327,7 +332,6 @@ export function makePane(root) {
       route.removeAttribute("title");
       hostName.textContent = "";
       status(message);
-      $("#pasteStatus").textContent = "";
       if (active === panel) highlight();
     },
     dispose() {
@@ -588,11 +592,7 @@ export function makePane(root) {
     root.querySelector(".lockedSearch").hidden = !locked;
     if (small.matches) historyTools?.revealCursor();
     renderQuickChips();
-    const notice = $("#pasteStatus");
-    if (!locked && notice.dataset.tone === "lock") {
-      clearTimeout(noticeTimer);
-      notice.replaceChildren();
-    }
+    if (!locked && notice.dataset.tone === "lock") clearReceipt();
   }
   let openDraftOnUnlock = false;
 
@@ -633,13 +633,56 @@ export function makePane(root) {
       };
     }
   }
+  // Keep a single local live region. Clipboard receipts and the reminder
+  // have separate lifetimes and neither changes the terminal's geometry.
+  const notice = $("#pasteStatus");
+  const receipt = document.createElement("span");
+  const review = document.createElement("span");
+  let reviewEvents: AbortController | undefined, reviewTimer: number;
+  function clearReceipt() {
+    clearTimeout(noticeTimer);
+    receipt.remove();
+    receipt.replaceChildren();
+    delete notice.dataset.tone;
+  }
   function showNotice(text, tone, duration) {
     clearTimeout(noticeTimer);
-    const line = $("#pasteStatus");
-    renderNotice(line, text, tone);
-    noticeTimer = setTimeout(() => {
-      line.replaceChildren();
-    }, duration);
+    notice.dataset.tone = tone;
+    renderNotice(receipt, text, tone);
+    if (!receipt.parentNode) notice.append(receipt);
+    noticeTimer = setTimeout(clearReceipt, duration);
+  }
+  function pauseRecovery() {
+    clearTimeout(reviewTimer);
+    inputReview.display(false);
+    review.remove();
+    reviewEvents?.abort();
+    reviewEvents = undefined;
+  }
+  function syncRecovery() {
+    if (!reviewEvents) return;
+    clearTimeout(reviewTimer);
+    const visible = active === panel && page === "panes" && root.isConnected &&
+      !document.hidden && document.hasFocus() && !document.activeElement?.closest("dialog[open]");
+    const delay = inputReview.display(visible);
+    if (!inputReview.pending) return pauseRecovery();
+    if (!visible) return review.remove();
+    if (!review.parentNode) {
+      renderNotice(review, tr("连接已恢复，请核对断线前的输入"), "info");
+      notice.prepend(review);
+    }
+    reviewTimer = window.setTimeout(syncRecovery, delay);
+  }
+  function resumeRecovery() {
+    if (reviewEvents || !inputReview.attached()) return;
+    reviewEvents = new AbortController();
+    const { signal } = reviewEvents;
+    window.addEventListener("focus", syncRecovery, { signal });
+    window.addEventListener("blur", syncRecovery, { signal });
+    document.addEventListener("visibilitychange", syncRecovery, { signal });
+    document.addEventListener("focusin", syncRecovery, { signal });
+    document.addEventListener("close", syncRecovery, { signal, capture: true });
+    syncRecovery();
   }
   function releaseView() {
     disposeView?.();
@@ -649,7 +692,6 @@ export function makePane(root) {
     cancelRetry?.();
     cancelRetry = null;
     clearTimeout(fitTimer);
-    clearTimeout(noticeTimer);
     socket?.close();
     resetControls();
     recovery.clear();
@@ -657,6 +699,8 @@ export function makePane(root) {
     current = socket = null;
   }
   function resetControls(keepDraft = false, keepSearch = false) {
+    clearReceipt();
+    pauseRecovery();
     delete root.dataset.fitPreview;
     attached = false;
     panel.syncInput = panel.cancelInput = panel.setParked = null;
@@ -681,7 +725,7 @@ export function makePane(root) {
     const same = samePane(target, current);
     if (!same) {
       panel.traffic = null;
-      sentInput = false;
+      inputReview = new InputReview();
     }
     panel.owner = null;
     released = false;
@@ -690,7 +734,6 @@ export function makePane(root) {
     $("#hint").className = "";
     lastFit = "";
     clearTimeout(fitTimer);
-    clearTimeout(noticeTimer);
     resetControls(same, same && isHostTerminal(target) && !deniedHosts.has(target.host));
     const start = performance.now(),
       id = ++generation;
@@ -721,7 +764,6 @@ export function makePane(root) {
     highlight();
     const { host, session_id, block_id, label } = target;
     panel.title();
-    $("#pasteStatus").textContent = "";
     panel.hostAccessChanged = null;
     if (isHostTerminal(target)) {
       panel.hostAccessChanged = () => {
@@ -802,10 +844,10 @@ export function makePane(root) {
         traffic.send(ws, JSON.stringify(msg));
         // Keep just a flag through failed dials, never the text. A focus
         // report or an image staged without a paste isn't a user edit.
-        if (msg.type === "paste") sentInput = true;
+        if (msg.type === "paste") inputReview.sent();
         if (msg.type === "input") {
           const edit = msg.data !== "\x1b[I" && msg.data !== "\x1b[O";
-          if (edit) sentInput = true;
+          if (edit) inputReview.sent();
           feedback?.input(edit);
         }
         if (msg.type === "input" && /[\r\n]/.test(msg.data))
@@ -815,11 +857,6 @@ export function makePane(root) {
     const note = (msg, tone = "info", duration = 3500) => {
       if (id === generation) showNotice(msg, tone, duration);
     };
-    function recovered() {
-      if (sentInput) note(tr("连接已恢复，请核对断线前的输入"), "info", 6000);
-      else note(tr("输出已恢复"));
-      sentInput = false;
-    }
     let epoch = 0;
     async function copyText(text) {
       if (!text) return note(tr("按住 Shift 拖选"));
@@ -966,7 +1003,6 @@ export function makePane(root) {
       if (term) term.options.disableStdin = true;
       panel.owner = null;
       panel.transfer.bind(null);
-      $("#pasteStatus").textContent = "";
       if (missing) {
         // Missing on this host does not identify a process exit. Preserve
         // the address, frame and draft until the user closes this view.
@@ -1140,7 +1176,7 @@ export function makePane(root) {
         }
         statusLine.dataset.ms = String(Math.round(performance.now() - start));
         panel.syncInput(true);
-        if (sentInput) recovered();
+        resumeRecovery();
       } else if (m.type === "owner") {
         panel.owner = m.value;
         if (panel.owner === "other") delete root.dataset.fitPreview;
@@ -1293,7 +1329,6 @@ export function makePane(root) {
       panel.owner = null;
       if (term) term.options.disableStdin = true;
       $("#hint").hidden = true;
-      $("#pasteStatus").textContent = "";
       status("已断开 · 等待重连");
       // The host event feed owns tree refresh and HTTP fallback. Do not
       // queue another session.list for every disconnected pane.

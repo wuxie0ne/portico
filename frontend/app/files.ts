@@ -1,5 +1,5 @@
 import { mac } from "./shortcuts.ts";
-import { joinPath, parentPath, resolveFilePath } from "../files/paths.ts";
+import { joinPath, parentPath, pathHint, resolveFilePath } from "../files/paths.ts";
 import { form, login, porticoSigningOut } from "./auth.ts";
 import { inspectFileChanges, refreshChanges, reviewLocation, syncReviewTarget } from "./changes.ts";
 import { documentType, mountDocument } from "./document-preview.ts";
@@ -302,15 +302,26 @@ export function initFiles() {
   }
   function drawTabs() {
     const bar = $("#fileTabs");
+    // The reader already names its host. Share that label only when every
+    // open file belongs to it, even if the tree has moved to another host.
+    const sharedHost = tabs.length > 1 && tabs.every(t => t.host === tab?.host);
+    bar.classList.toggle("sharedHost", sharedHost);
     for (const [index, t] of tabs.entries()) {
       const { wrap, open, caption, close } = t.controls ??= fileTab(t);
       if (bar.children[index] !== wrap) bar.insertBefore(wrap, bar.children[index]);
       wrap.classList.toggle("selected", t === tab);
       wrap.classList.toggle("dirty", !!dirty(t));
-      const title = displayHost(t.host) + " · " + t.path.split("/").pop();
+      const peers = tabs.filter(other => other.host === t.host).map(other => other.path);
+      const name = displayHost(t.host);
+      const sameName = tabs.some(other => other.host !== t.host && displayHost(other.host) === name);
+      const origin = sameName ? name + " · " + t.host : name;
+      const suffix = pathHint(t.path, peers);
+      const title = sharedHost ? suffix : origin + " · " + suffix;
       if (caption.textContent !== title) caption.textContent = title;
-      open.title = displayHost(t.host) + " · " + t.path;
-      close.title = tr("关闭 ") + t.path;
+      open.title = origin + " · " + t.path;
+      open.setAttribute("aria-label", origin + " · " + suffix);
+      open.setAttribute("aria-current", String(t === tab));
+      close.title = tr("关闭 ") + open.title;
     }
   }
   function release(t) {
@@ -323,10 +334,15 @@ export function initFiles() {
     if (!(await canDrop(t))) return;
     const idx = tabs.indexOf(t);
     if (idx < 0) return;
+    const returnFocus = t.label?.contains(document.activeElement);
     tabs.splice(idx, 1);
     release(t);
     if (tab === t) activate(tabs[Math.min(idx, tabs.length - 1)]);
     else drawTabs();
+    if (returnFocus) {
+      if (tab) tab.controls.open.focus({ preventScroll: true });
+      else focusFileRow(t);
+    }
   }
   function status(t) {
     t.label?.classList.toggle("dirty", !!dirty(t));
@@ -377,6 +393,11 @@ export function initFiles() {
   }
   // Signing out or locking the page also retires a mounted document.
   new MutationObserver(syncDocument).observe($("main"), { attributes: true, attributeFilter: ["hidden"] });
+  function rememberPreview() {
+    if (!tab || preview.firstChild !== tab.content || !preview.getClientRects().length) return;
+    tab.scroll = preview.scrollTop;
+    tab.scrollLeft = preview.scrollLeft;
+  }
   function show(t) {
     if (t !== tab || !t) return;
     const md = t.md && t.cm;
@@ -387,6 +408,7 @@ export function initFiles() {
     $("#reloadFile").disabled = !!t.saving;
     $("#findFile").hidden = $("#lineWrap").hidden = !source;
     $("#lineWrap").classList.toggle("selected", !!t.wrap);
+    $("#lineWrap").ariaPressed = String(!!t.wrap);
     const writable = canEdit(t);
     $("#edit").hidden = !writable || !!t.editing;
     $("#save").hidden = $("#discard").hidden = !t.editing;
@@ -407,6 +429,10 @@ export function initFiles() {
       e.preventDefault();
       downloadFile(t);
     };
+    // Host metadata and permissions refresh in place. Only restore offsets
+    // when switching documents or coming back from the source editor.
+    const enteringPreview = !source && (preview.hidden || preview.firstChild !== t.content);
+    if (source && !preview.hidden) rememberPreview();
     editor.hidden = !source;
     preview.hidden = !!source;
     if (editor.firstChild !== t.node) editor.replaceChildren(t.node);
@@ -423,13 +449,16 @@ export function initFiles() {
       );
       t.renderDoc = t.cm.view.state.doc;
     }
-    preview.scrollTop = t.scroll || 0;
+    if (enteringPreview) {
+      preview.scrollTop = t.scroll || 0;
+      preview.scrollLeft = t.scrollLeft || 0;
+    }
     status(t);
     if (t.editing && !writable)
       info.textContent = tr("已失去写入权限，草稿仍可复制");
   }
   function activate(t) {
-    if (tab) tab.scroll = preview.scrollTop;
+    rememberPreview();
     tab = t;
     reading = !!t;
     if (!reading) full = false;
@@ -1541,11 +1570,31 @@ export function initFiles() {
     }
     openInspector("files");
   }
-  $("#openTabs").onclick = () => activate(tab);
+  function focusFileRow(file) {
+    if (small.matches || panel.hidden || activeInspector !== "files") return;
+    if (file && !tree.inert && host === file.host) {
+      for (const row of tree.querySelectorAll('button[data-kind="file"]')) {
+        if (row.dataset.path !== file.path || !row.getClientRects().length) continue;
+        row.focus({ preventScroll: true });
+        row.scrollIntoView({ block: "nearest", inline: "nearest" });
+        return;
+      }
+    }
+    // A filter, another directory or a host switch may have hidden the
+    // original row. Leave the current tree and its filter alone.
+    focusInspectorTab();
+  }
+  $("#openTabs").onclick = () => {
+    activate(tab);
+    if (!tab || small.matches) return;
+    if (tab.editing && !tab.rendered) tab.cm.view.focus();
+    else tab.controls.open.focus({ preventScroll: true });
+  };
   $("#hideReader").onclick = $("#fileBack").onclick = () => {
     reading = false;
     full = false;
     syncFiles();
+    focusFileRow(tab);
   };
   $("#expandReader").onclick = () => {
     full = !full;

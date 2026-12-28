@@ -3,7 +3,7 @@ import { agents as agentsApi } from "./agents.ts";
 import { form, login } from "./auth.ts";
 import { notifyWorkChanged } from "./changes.ts";
 import { updateQuick } from "./commands.ts";
-import { $, element, icon, storedJSON } from "./dom.ts";
+import { $, bindRefresh, element, icon, localKey, storedJSON } from "./dom.ts";
 import { setMessage, tr } from "./i18n.ts";
 import {
   activeHosts,
@@ -21,6 +21,7 @@ import { list, renderSessionTree } from "./session-list.ts";
 import { terminalSnapshot } from "./sessions.ts";
 import { renderTabs, workspaceOf } from "./tabs.ts";
 import { ade } from "./tasks.ts";
+import { refreshTerminalHints, terminalHint, terminalHost } from "./terminal-identity.ts";
 import { refreshTerminalSize } from "./terminal-tools.ts";
 import { nextWaitingPane, triage } from "./triage.ts";
 import { resourceInfo } from "./views.ts";
@@ -159,20 +160,29 @@ export function initOverview() {
     }
     paintActivity = (host) => {
       const rows = cache.get(host);
+      const sharedTitles = new Set<string>();
+      const seen = new Set<string>();
+      for (const item of rows?.values() || []) {
+        if (item.work && seen.has(item.work)) sharedTitles.add(item.work);
+        seen.add(item.work);
+      }
       for (const el of hostSection(host)?.querySelectorAll<HTMLElement>(".paneRow") || []) {
         const item = rows?.get(el.dataset.block);
         const records = item?.records || [];
         const btn = el.querySelector<HTMLButtonElement>("button[data-session]");
         const { label, detail } = btn.dataset;
         const check = ade?.checkFor(item);
-        const title = item?.work || label;
-        const subtitle = item?.work
+        const hint = terminalHint(item, true);
+        const leadWithName = hint || sharedTitles.has(item?.work);
+        const title = leadWithName ? label : item?.work || label;
+        const subtitle = leadWithName ? hint || item.work : item?.work
           ? (label === item.work ? item.cwd : label)
           : detail;
         updateText(btn.querySelector("b"), check ? check.name : title);
         updateText(btn.querySelector("small"), check ? check.cwd || label : subtitle);
         btn.dataset.cwd = item?.cwd || "";
         const tooltip = [
+          hint,
           item?.cwd,
           item?.program,
           label,
@@ -412,6 +422,7 @@ export function initOverview() {
         el.title = time.toLocaleString(document.documentElement.lang);
       } else el?.remove();
     }
+    let previewOpener: HTMLButtonElement;
     function closePreview() {
       previewController?.abort();
       previewController = null;
@@ -421,8 +432,19 @@ export function initOverview() {
         detail.hidden = true;
         detail.replaceChildren();
       }
+      previewOpener = null;
     }
-    async function openPreview(item) {
+    function dismissPreview() {
+      const opener = previewOpener;
+      closePreview();
+      (opener?.isConnected ? opener : filters.get(filter)).focus({ preventScroll: true });
+    }
+    $("#overviewDetail").onkeydown = (event) => {
+      if (event.key !== "Escape" || !localKey(event)) return;
+      event.preventDefault();
+      dismissPreview();
+    };
+    async function openPreview(item, opener) {
       const detail = $("#overviewDetail");
       if (!detail || small.matches) return;
       const target = activityTarget(item);
@@ -430,16 +452,17 @@ export function initOverview() {
       previewController = new AbortController();
       const { signal } = previewController;
       previewTarget = target;
+      previewOpener = opener;
       detail.hidden = false;
       const frag = document.createDocumentFragment();
       const head = element("div", "", frag);
       head.className = "overviewDetailHead";
       const titleWrap = element("div", "", head);
-      const title = item.conversation || item.work || item.session;
+      const title = item.conversation || item.session;
       element("b", title, titleWrap);
       element(
         "small",
-        [displayHost(item.host), item.session, item.cwd]
+        [terminalHost(item, displayHost(item.host)), terminalHint(item, true), item.program, item.cwd]
           .filter(Boolean)
           .join(" · "),
         titleWrap,
@@ -447,7 +470,7 @@ export function initOverview() {
       const closeBtn = element("button", "", head);
       closeBtn.title = tr("关闭");
       icon(closeBtn, "x");
-      closeBtn.onclick = closePreview;
+      closeBtn.onclick = dismissPreview;
       const metaRow = element("div", "", frag);
       metaRow.className = "overviewDetailRecords";
       for (const record of item.records.length ? item.records : [{}])
@@ -457,10 +480,15 @@ export function initOverview() {
       const open = element("button", tr("打开终端"), actions);
       open.className = "primary";
       icon(open, "terminal");
-      open.onclick = () => visitPane(target);
+      open.onclick = () => {
+        const current = workInfo(target);
+        if (!current || !samePane(target, previewTarget)) return dismissPreview();
+        openActivity(current);
+      };
       const pre = element("pre", tr("加载中…"), frag);
       pre.className = "overviewSnapshot";
       detail.replaceChildren(frag);
+      closeBtn.focus({ preventScroll: true });
       try {
         const res = await terminalSnapshot(target, signal);
         const text = await res.text();
@@ -493,19 +521,26 @@ export function initOverview() {
       const button = wrap.firstElementChild;
       button.dataset.session = item.session_id;
       button.dataset.block = item.block_id;
-      const title =
-        item.conversation || (!small.matches && item.work) || item.session;
+      const title = item.conversation || item.session;
       const caption = button.firstElementChild;
       if (groupBy !== "host") hostBadge(caption.firstElementChild, machine(item.host));
       updateText(caption.lastElementChild, title);
+      const hostName = displayHost(item.host);
+      const qualifiedHost = terminalHost(item, hostName);
+      const host = (groupBy !== "host" || qualifiedHost !== hostName) && qualifiedHost;
+      const hint = terminalHint(item, true);
+      const disambiguate = hint && !item.cwd?.endsWith("/" + hint) && hint !== item.cwd;
       const details = [
-        groupBy !== "host" && displayHost(item.host),
+        host,
+        disambiguate && hint,
         title !== item.session && item.session,
+        !item.conversation && item.program,
         item.cwd,
       ].filter(Boolean);
-      const subtitle = small.matches
-        ? title !== item.session && item.session
-        : details.join("  /  ");
+      const compact = item.conversation ? title !== item.session && item.session
+        : [host, hint].filter(Boolean).join(" · ");
+      const subtitle = small.matches ? compact : details.join(" · ");
+      button.classList.toggle("quiet", !item.records.length);
       caption.nextElementSibling.hidden = !subtitle;
       updateText(caption.nextElementSibling, subtitle || "");
       button.title = [title, ...details, item.block, item.block_id.slice(-6)]
@@ -526,9 +561,11 @@ export function initOverview() {
         const preview = element("button", "", side);
         preview.className = "overviewPreview";
         icon(preview, "eye");
-        preview.onclick = () => openPreview(wrap.item);
+        preview.onclick = () => openPreview(wrap.item, preview);
       }
-      side.firstElementChild.title = tr("预览");
+      const preview = side.firstElementChild;
+      preview.title = tr("预览");
+      preview.setAttribute("aria-label", [preview.title, title, qualifiedHost, hint].filter(Boolean).join(" · "));
     }
 
     // Keep both the row and its action buttons attached across status frames.
@@ -617,11 +654,16 @@ export function initOverview() {
       grid.hidden = empty;
       $("#activityEmpty").hidden = !empty;
     }
+    let lastVisit: { target: ReturnType<typeof activityTarget>; top: number } | undefined;
     function openActivity(item) {
       const target = activityTarget(item);
       if (item.state === "review" && isAgent(item)) {
         if (item.records[0]?.kind === "delivery") return agentsApi.showDelivery(target);
         return agentsApi.showReport(target);
+      }
+      if (page === "overview" && !isAgent(item)) {
+        lastVisit = { target, top: $("#overviewGrid").scrollTop };
+        closePreview();
       }
       visitPane(target);
     }
@@ -636,6 +678,10 @@ export function initOverview() {
       ade?.refresh();
       updateQuick?.();
       if (page !== "overview") return;
+      if (previewTarget && !workInfo(previewTarget)) {
+        if ($("#overviewDetail").contains(document.activeElement)) dismissPreview();
+        else closePreview();
+      }
       setToggle();
       $("#nextWaiting").hidden = !count;
       for (const [key, button] of filters) {
@@ -751,15 +797,23 @@ export function initOverview() {
       // the HTTP fallback after a lost feed to fail on the same ADE host.
       if (disconnected && !feeds.get(host)?.data && data.error === "unavailable")
         clearHostPreviews(host);
-      const items = new Map(
+      const previous = cache.get(host);
+      const items = new Map<string, ReturnType<typeof describe>>(
         (data.blocks || []).map((b) => [
           b.block_id,
           describe({ ...b, host }),
         ]),
       );
-      transitions(cache.get(host), items);
+      transitions(previous, items);
       meta.set(host, { version: data.version, error: data.error });
       cache.set(host, items);
+      // A progress frame with unchanged names and paths does not require
+      // comparing directories again across the entire fleet.
+      if (previous?.size !== items.size || [...items.values()].some(item => {
+        const prior = previous.get(item.block_id);
+        return !prior || prior.session_id !== item.session_id ||
+          prior.session !== item.session || prior.cwd !== item.cwd;
+      })) refreshTerminalHints(terminalActivity(), displayHost);
       if (pushed?.tree) paintTree(host, feeds.get(host));
       paintActivity(host);
       renderView(host);
@@ -868,6 +922,8 @@ export function initOverview() {
       closePreview();
       triage?.clear();
       cache.clear();
+      lastVisit = undefined;
+      refreshTerminalHints([], displayHost);
       meta.clear();
       filter = "all";
       renderView();
@@ -889,6 +945,7 @@ export function initOverview() {
           cache.delete(h);
           meta.delete(h);
         }
+      refreshTerminalHints(terminalActivity(), displayHost);
       for (const host of feeds.keys()) if (!machine(host)?.available) stop(host);
       if (document.hidden && !enabled()) return;
       await Promise.all(
@@ -905,7 +962,9 @@ export function initOverview() {
           }
         }),
       );
-      if (serial === cycle) refreshTimer = setTimeout(poll, 20000);
+      if (serial !== cycle) return false;
+      refreshTimer = setTimeout(poll, 20000);
+      return activeHosts().every(({ id }) => meta.has(id) && !meta.get(id).error && !deniedHosts.has(id));
     }
     updateActivity = () => {
       renderView();
@@ -914,16 +973,29 @@ export function initOverview() {
     let returnToTerminal = false;
     $("#overviewOpen").onclick = () => {
       returnToTerminal = small.matches && page === "panes";
-      filter = "all";
+      const resume = page === "panes" && lastVisit && samePane(active?.target, lastVisit.target)
+        ? lastVisit : undefined;
+      lastVisit = undefined;
+      if (!resume) filter = "all";
       closePreview();
       navigate("overview");
       updateActivity();
+      const grid = $("#overviewGrid");
+      grid.scrollTop = resume?.top ?? 0;
+      if (resume) {
+        const row = [...grid.querySelectorAll(".overviewItem")]
+          .find(row => samePane(row.item, resume.target));
+        const button = row?.querySelector(".overviewMain");
+        (button || filters.get(filter)).focus({ preventScroll: true });
+        button?.scrollIntoView({ block: "nearest" });
+      }
     };
     $("#overviewClose").onclick = () => {
+      closePreview();
       if (returnToTerminal && active?.target) navigate("panes");
       else goBack();
     };
-    $("#overviewRefresh").onclick = () => refreshOverview(true);
+    bindRefresh($("#overviewRefresh"), () => refreshOverview(true));
     function pause() {
       for (const host of feeds.keys()) stop(host);
       cycle++;

@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { draftReference, joinPath, parentPath, relativePath, resolveFilePath, shellPath } from "./paths.ts";
+import { draftReference, joinPath, parentPath, pathHint, relativePath, resolveFilePath, shellPath } from "./paths.ts";
+
+test("path hints reveal just enough of the path to resolve a collision", () => {
+  const files = ["/readme", "/app/api/docs/readme", "/app/web/docs/readme", "/app/web/main"];
+  assert.deepEqual(files.map((path) => pathHint(path, files)),
+    ["/readme", "api/docs/readme", "web/docs/readme", "main"]);
+  assert.equal(pathHint(files[1], [files[1]]), "readme");
+  assert.equal(pathHint("/", files), "/");
+  assert.equal(pathHint("", files), "");
+});
 
 test("resolve paths from the host folder, home or root", () => {
   assert.equal(resolveFilePath(".././a//b", "/repo/src"), "/repo/a/b");

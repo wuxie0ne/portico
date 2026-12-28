@@ -62,7 +62,19 @@ async def exercise(pg, root):
     await expect(screen).to_be_focused()
 
     tabs = tab_buttons(pg)
-    await expect(tabs).to_have_text(["server", "server"])
+    await expect(tabs).to_have_text(["server · release", "server · local"])
+    await expect(tabs.first).to_have_accessible_name(re.compile("server · release"))
+    assert await tabs.locator("small").evaluate_all(
+        "items => items.every(el => el.clientWidth && el.clientWidth >= el.scrollWidth)"
+    )
+    # Disambiguation belongs to the UI. A rename still starts with the raw name.
+    await tabs.first.press("F2")
+    rename = pg.locator("#terminalTabs input")
+    await expect(rename).to_have_value("server")
+    await rename.press("Escape")
+    await expect(tabs.first).to_be_focused()
+    await tabs.last.click()
+    await expect(screen).to_be_focused()
     await expect(tabs.first).to_have_attribute(
         "aria-description", re.compile("regression")
     )

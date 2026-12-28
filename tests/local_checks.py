@@ -44,6 +44,7 @@ INDEPENDENT = {
     "inline-comments": "inline_comments_e2e",
     "review-passage": "review_passage_e2e",
     "pane-identity": "pane_identity_e2e",
+    "terminal-names": "terminal_names_e2e",
     "pane-return": "pane_return_e2e",
     "pane-history": "pane_history_e2e",
     "tab-preview": "tab_preview_e2e",

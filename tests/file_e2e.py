@@ -12,6 +12,58 @@ from tests.gateway import login_code
 from tests.ui import sign_in
 
 
+async def reading_position(pg, base):
+    tree = pg.locator("#fileTree")
+    for name in ("one", "two"):
+        folder = base / name
+        folder.mkdir()
+        (folder / "readme.md").write_text("Paragraph\n\n" * 150)
+    await pg.click("#treeReload")
+    await tree.get_by_text("one", exact=True).click()
+    rows = tree.get_by_text("readme.md", exact=True)
+    await rows.first.click()
+    preview = pg.locator("#preview.markdown")
+    await preview.locator("p").first.wait_for()
+    await preview.evaluate("el => el.scrollTop = 550")
+    await pg.evaluate("updateFileHosts()")
+    await expect(preview).to_have_js_property("scrollTop", 550)
+    await pg.click("#sourceMode")
+    await pg.click("#renderMode")
+    await expect(preview).to_have_js_property("scrollTop", 550)
+    await tree.get_by_text("two", exact=True).click()
+    await expect(rows).to_have_count(2)
+    await rows.last.click()
+    await preview.locator("p").first.wait_for()
+    await expect(preview).to_have_js_property("scrollTop", 0)
+    tabs = pg.locator(".fileTab").filter(has_text="readme.md")
+    await expect(tabs).to_have_count(2)
+    await expect(tabs.first).to_contain_text("one/readme.md")
+    await expect(tabs.last).to_contain_text("two/readme.md")
+    await expect(tabs.first.locator("button").first).to_have_accessible_name(
+        "Studio · one/readme.md"
+    )
+    await expect(pg.locator("#fileOrigin")).to_have_text("Studio")
+    # Earlier drafts remain in this scrollable strip. The active file must
+    # fit without scrolling away from it to reveal the distinguishing text.
+    await expect(tabs.last.locator("button").first).to_be_in_viewport(ratio=1)
+    await tabs.first.locator("button").first.click()
+    await expect(preview).to_have_js_property("scrollTop", 550)
+    await pg.click("#hideReader:visible, #fileBack:visible")
+    await expect(rows.first).to_be_focused()
+    await pg.keyboard.press("Enter")
+    await expect(preview).to_have_js_property("scrollTop", 550)
+    # A collapsed source must never return focus to a different namesake.
+    await tree.get_by_text("one", exact=True).click()
+    await pg.click("#hideReader:visible, #fileBack:visible")
+    await expect(pg.locator('#inspectorTabs [data-tab="files"]')).to_be_focused()
+    await pg.click("#openTabs")
+    await expect(tabs.first.locator("button").first).to_be_focused()
+    await expect(preview).to_have_js_property("scrollTop", 550)
+    await tree.get_by_text("two", exact=True).click()
+    await expect(pg.locator("#target")).to_have_value(str(base))
+    print("Distinct file tabs, Markdown reading position and tree focus OK")
+
+
 async def browse(browser):
     async with web_ade() as (root, _):
         base = root / "work"
@@ -59,6 +111,11 @@ async def browse(browser):
         await pg.click("#quickOpen")
         await pg.keyboard.press("Escape")
         await expect(editor).to_be_focused()
+        await pg.click("#hideReader:visible, #fileBack:visible")
+        await expect(tree.get_by_text("draft.txt", exact=True)).to_be_focused()
+        await pg.click("#openTabs")
+        await expect(editor).to_be_focused()
+        await expect(editor).to_have_text("new content")
         # Revoking file access must lock any already open draft.
         await pg.evaluate("machine('studio').files=false; updateFileHosts()")
         await expect(pg.locator("#save")).to_be_disabled()
@@ -156,6 +213,7 @@ async def browse(browser):
         print(
             "Tree create, rename, draft guard, cancel and permanent nonempty folder removal OK"
         )
+        await reading_position(pg, base)
         await pg.set_viewport_size({"width": 390, "height": 844})
         assert await pg.locator("#filesDialog").evaluate(
             "el=>el.scrollWidth<=el.clientWidth"

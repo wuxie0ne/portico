@@ -44,6 +44,12 @@ The [PDF viewer](../../frontend/app/pdf-preview.ts) imports PDF.js only when a P
 
 ## Interaction boundaries
 
+[Terminal hints](../../frontend/workspace/terminal-identity.ts) compare the full activity snapshot before applying a filter. The host, name, directory suffix and short ID help a person choose. Keep using the complete target to route the action. Hints can change after a rename, a directory change or another terminal exiting. Never write a hint back to a tab, launch request or host. Recompute it when identities change and keep ordinary progress updates cheap.
+
+Preserve a live row while its action retains the same meaning. Quick switch ranks sessions on entry and on query changes. During a background update it retains surviving options in order and appends new matches. Git status uses host, repository, staging group and path. Changing a size control from releasing to taking ownership requires a fresh press. Replacing an action can cost a click, but reusing its button for a different operation can change the wrong target.
+
+The [input reminder](../../frontend/terminal/input-review.ts) retains an edit flag and remaining display time in the original pane. Input, paste and recovery are separate from clipboard feedback. Neither focus reports nor automatic replies count as edits. Wait until the user returns before spending the display time. Revisit the wording if delivery acknowledgements become available.
+
 Desktop browsers expose the full layout controls. Phones show one focused pane and use the session list to navigate the same layout. This keeps project organization and split ratios intact without requiring precise drags or small tab targets. Checking progress should leave the keyboard closed and the remote grid unchanged. The user can explicitly start a draft, open terminal keys or request a resize. Revisit phone layout editing if organizing terminals becomes a common touch workflow.
 
 The desktop has one default [workspace shortcut](../guide.md#switch-sessions-and-run-commands). Quick switch takes focus before interpreting search prefixes. This avoids buffering a terminal keystroke while waiting for a second key or replaying it after a timeout. The button stays reachable even in focus mode. Additional bindings are local to the browser because keyboard layouts, applications and conflicts differ between clients sharing a workspace.

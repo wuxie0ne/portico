@@ -26,6 +26,8 @@ Someone who opens port forwarding from a filtered Overview expects to find the s
 
 The [Settings and Ports flow](../tests/settings_e2e.py) shares a page frame and a return path. Each list still owns its filters, identity and async updates. This costs explicit return logic for each source and avoids synchronizing temporary navigation across devices. Reconsider a broader navigation model if another group of pages needs nested history or browser Back integration.
 
+When choosing a terminal, show just enough additional context to distinguish matching names. Short IDs and path suffixes belong to the display. Only the full host and target identity may determine where a press lands. Preserve the pressed object across background updates, and cancel the operation if it disappears. This defers reranking in an open switcher until the query changes. [Measured clicks during progress updates](results.md#choosing-a-terminal-during-progress-updates) justify the trade-off. Revisit it if stable ordering conceals urgent work during long searches.
+
 Apply the [page design review](page-design.md) to both existing and new controls. Test actual focus, target, request count and geometry when possible. Visual hierarchy and phrasing still need review with real content in both languages.
 
 ## Restore the view without replaying the user's actions

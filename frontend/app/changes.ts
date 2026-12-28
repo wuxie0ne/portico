@@ -3,7 +3,7 @@ import { reviewPatch } from "../files/patch.ts";
 import { joinPath, referenceRange } from "../files/paths.ts";
 import { isResource, isTerminal, paneKey, samePane } from "../workspace/target.ts";
 import { form, login } from "./auth.ts";
-import { $, element, icon, localKey } from "./dom.ts";
+import { $, bindRefresh, element, icon, localKey } from "./dom.ts";
 import { acceptsDraft, addToDraft } from "./draft-target.ts";
 import {
   checkExternalChanges,
@@ -112,24 +112,28 @@ export function initChanges() {
   }
   diffLines.onscroll = rememberPosition;
 
-  // Only one line action belongs in the tab order, even on a large patch.
-  diffLines.onfocusin = (event) => {
-    const button = event.target;
-    if (!button.matches(".diffCommentBtn") || !button.tabIndex) return;
-    const old = diffLines.querySelector('.diffCommentBtn[tabindex="0"]');
-    if (old) old.tabIndex = -1;
-    button.tabIndex = 0;
-  };
-  diffLines.onkeydown = (event) => {
-    if (!event.target.matches(".diffCommentBtn") || !localKey(event) ||
-        !["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
-    const buttons = [...diffLines.querySelectorAll(".diffCommentBtn")];
-    const index = buttons.indexOf(event.target);
-    const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 :
-      index + (event.key === "ArrowUp" ? -1 : 1);
-    event.preventDefault();
-    buttons[next]?.focus();
-  };
+  // One tab stop per list. Browsing never opens a patch or a comment.
+  function browseButtons(list: HTMLElement, selector: string) {
+    list.addEventListener("focusin", ({ target }) => {
+      if (!(target instanceof HTMLButtonElement) || !target.matches(selector) || !target.tabIndex) return;
+      const old = list.querySelector<HTMLButtonElement>(selector + '[tabindex="0"]');
+      if (old) old.tabIndex = -1;
+      target.tabIndex = 0;
+    });
+    list.addEventListener("keydown", (event) => {
+      const button = event.target;
+      if (!(button instanceof HTMLButtonElement) || !button.matches(selector) || !localKey(event) ||
+          !["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
+      const buttons = [...list.querySelectorAll<HTMLButtonElement>(selector)];
+      const index = buttons.indexOf(button);
+      const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 :
+        index + (event.key === "ArrowUp" ? -1 : 1);
+      event.preventDefault();
+      buttons[next]?.focus();
+    });
+  }
+  browseButtons(diffLines, ".diffCommentBtn");
+  browseButtons(changesList, "button");
 
   function restoreFile(host, data) {
     const saved = lastFile();
@@ -547,6 +551,7 @@ export function initChanges() {
     diffController?.abort();
     rememberPosition();
     selectedHost = selectedRoot = selectedFile = opened = activeForm = position = null;
+    for (const current of changesList.querySelectorAll("button.active")) markCurrent(current);
     syncInspectorPane?.();
     diffView.hidden = true;
     diffLines.replaceChildren();
@@ -583,10 +588,7 @@ export function initChanges() {
     opened = previous;
     const key = viewedKey(rootDir, item.path, hostId);
     for (const el of changesList.querySelectorAll("button[data-file]"))
-      el.classList.toggle(
-        "active",
-        el.dataset.host === hostId && el.dataset.file === item.path && el.dataset.root === rootDir,
-      );
+      markCurrent(el);
     diffView.hidden = false;
     diffFile.textContent = item.path;
     diffFile.title = joinPath(rootDir, item.path);
@@ -644,13 +646,79 @@ export function initChanges() {
     renderReviewBar();
   }
 
-  function renderFileButton(item, hostId, rootDir, parent) {
-    const btn = element("button", "", parent);
-    btn.type = "button";
-    btn.dataset.file = item.path;
-    btn.dataset.host = hostId;
-    btn.dataset.root = rootDir;
-    const badge = element("span", item.status.trim() || "M", btn);
+  // A path can occur twice in the same checkout (staged and unstaged),
+  // and on several hosts. Never reuse a pressed button for another target.
+  function changeRows() {
+    const old = new Map<string, HTMLElement>();
+    for (const node of changesList.children) old.set(node.dataset.key, node);
+    const next: HTMLElement[] = [];
+    const focus = document.activeElement;
+    const anchor = focus instanceof HTMLElement && changesList.contains(focus) ? focus : null;
+    const top = anchor?.getBoundingClientRect().top;
+    function take<K extends "button" | "div">(tag: K, host: string, root: string, group: string, path?: string) {
+      const key = JSON.stringify([host, root, group, path]);
+      let row = old.get(key);
+      if (!row) {
+        row = document.createElement(tag);
+        row.dataset.key = key;
+        if (row instanceof HTMLButtonElement) {
+          row.type = "button";
+          row.tabIndex = -1;
+        }
+      }
+      old.delete(key);
+      next.push(row);
+      return row as HTMLElementTagNameMap[K];
+    }
+    function finish() {
+      for (const stale of old.values()) stale.remove();
+      next.forEach((row, index) => {
+        const sibling = changesList.children[index];
+        if (row !== sibling) changesList.insertBefore(row, sibling || null);
+      });
+      if (!changesList.querySelector('button[tabindex="0"]')) {
+        const start = changesList.querySelector("button.active") || changesList.querySelector("button");
+        if (start) start.tabIndex = 0;
+      }
+      if (!anchor) return;
+      if (!anchor.isConnected) {
+        $("#changesRefresh").focus({ preventScroll: true });
+        return;
+      }
+      if (document.activeElement !== anchor) anchor.focus({ preventScroll: true });
+      changesList.scrollTop += anchor.getBoundingClientRect().top - top;
+    }
+    return { take, finish };
+  }
+
+  function clearRows() {
+    if (changesList.contains(document.activeElement)) $("#changesRefresh").focus({ preventScroll: true });
+    changesList.replaceChildren();
+  }
+
+  function markCurrent(btn: HTMLButtonElement) {
+    const current = btn.dataset.host === selectedHost && btn.dataset.root === selectedRoot &&
+      btn.dataset.file === selectedFile;
+    btn.classList.toggle("active", current);
+    if (current) btn.setAttribute("aria-current", "true");
+    else btn.removeAttribute("aria-current");
+  }
+
+  function renderFileButton(item, hostId, rootDir, rows: ReturnType<typeof changeRows>, group) {
+    const btn = rows.take("button", hostId, rootDir, group, item.path);
+    if (!btn.firstElementChild) {
+      btn.dataset.file = item.path;
+      btn.dataset.host = hostId;
+      btn.dataset.root = rootDir;
+      element("span", "", btn);
+      const label = element("bdi", "", btn);
+      const split = item.path.lastIndexOf("/") + 1;
+      if (split) element("span", item.path.slice(0, split), label);
+      element("b", item.path.slice(split), label);
+    }
+    const badge = btn.firstElementChild;
+    const status = item.status.trim() || "M";
+    if (badge.textContent !== status) badge.textContent = status;
     badge.className =
       "gitBadge " +
       (item.status.includes("?")
@@ -660,48 +728,37 @@ export function initChanges() {
           : item.status.includes("A")
             ? "added"
             : "modified");
-    element("bdi", item.path, btn);
     btn.title = item.path;
-    btn.classList.toggle(
-      "active",
-      selectedHost === hostId && selectedRoot === rootDir && selectedFile === item.path,
-    );
+    markCurrent(btn);
     const key = viewedKey(rootDir, item.path, hostId);
     btn.classList.toggle("viewed", viewed(key, item.stamp));
-    if (viewedFiles.has(key) && !viewed(key, item.stamp)) {
-      btn.classList.add("revised");
-      btn.title += " · " + tr("审阅后有更新");
-    }
+    const revised = viewedFiles.has(key) && !viewed(key, item.stamp);
+    btn.classList.toggle("revised", revised);
+    if (revised) btn.title += " · " + tr("审阅后有更新");
     btn.onclick = () => openDiff(item, hostId, rootDir);
   }
 
-  function renderRepoItems(items, hostId, rootDir, parent) {
+  function renderRepoItems(items, hostId, rootDir, rows: ReturnType<typeof changeRows>) {
     const staged = items.filter((i) => i.staged);
     const unstaged = items.filter((i) => i.unstaged || !i.staged);
-    if (staged.length && unstaged.length) {
-      const sHead = element("div", "", parent);
-      sHead.className = "changesGroupLabel";
-      element("span", tr("已暂存"), sHead);
-      element("span", String(staged.length), sHead);
-      for (const item of staged)
-        renderFileButton(item, hostId, rootDir, parent);
-      const uHead = element("div", "", parent);
-      uHead.className = "changesGroupLabel";
-      element("span", tr("未暂存"), uHead);
-      element("span", String(unstaged.length), uHead);
-      for (const item of unstaged)
-        renderFileButton(item, hostId, rootDir, parent);
-    } else {
-      for (const item of items)
-        renderFileButton(item, hostId, rootDir, parent);
+    function group(id, label, files) {
+      if (staged.length && unstaged.length) {
+        const head = rows.take("div", hostId, rootDir, id);
+        head.className = "changesGroupLabel";
+        head.replaceChildren();
+        element("span", label, head);
+        element("span", String(files.length), head);
+      }
+      for (const item of files) renderFileButton(item, hostId, rootDir, rows, id);
     }
+    group("staged", tr("已暂存"), staged);
+    group("unstaged", tr("未暂存"), unstaged);
   }
 
   function renderStatusList(targetHost, data, location) {
-    const top = changesList.scrollTop;
-    changesList.replaceChildren();
     changesNotice.hidden = true;
     if (!data.repo) {
+      clearRows();
       changesState = null;
       clearDiff();
       updateBadge(0);
@@ -721,17 +778,19 @@ export function initChanges() {
       data.root.split("/").filter(Boolean).at(-1);
     changesBranch.title = data.root;
     if (!data.items.length) {
+      clearRows();
       clearDiff();
       changesNotice.textContent = tr("工作区干净，暂无变更");
       changesNotice.hidden = false;
       return;
     }
-    renderRepoItems(data.items, targetHost, data.root, changesList);
+    const rows = changeRows();
+    renderRepoItems(data.items, targetHost, data.root, rows);
+    rows.finish();
     if (data.truncated) {
       changesNotice.textContent = tr("变更条目过多，仅显示前 500 项");
       changesNotice.hidden = false;
     }
-    changesList.scrollTop = top;
     if (location) {
       const item = workingFile(location, targetHost, data.root, data.items);
       clearDiff();
@@ -749,7 +808,7 @@ export function initChanges() {
     const targets = workspaceDirectories().get(group) || [];
     changesNotice.hidden = true;
     if (!targets.length) {
-      changesList.replaceChildren();
+      clearRows();
       clearDiff();
       changesBranch.textContent = workspaceLabel(group);
       changesNotice.textContent = tr("工作区中没有可检查的目录");
@@ -767,7 +826,7 @@ export function initChanges() {
       }),
     );
     if (signal.aborted) return;
-    changesList.replaceChildren();
+    const rows = changeRows();
     const repos = new Map();
     for (const r of results) {
       if (r.status !== "fulfilled" || !r.value.data?.repo) continue;
@@ -778,28 +837,26 @@ export function initChanges() {
     for (const [repo, { host: h, data }] of repos) {
       total += data.items.length;
       if (!data.items.length) continue;
-      const head = element("button", "", changesList);
-      head.type = "button";
+      const head = rows.take("button", h, data.root, "repo");
       head.className = "changesRepoHead";
       const collapsed = collapsedRepos.has(repo);
-      icon(head, collapsed ? "right" : "down");
-      element(
-        "span",
-        displayHost(h) + " · " + (data.branch || tr("游离 HEAD")) +
-          " · " +
-          data.root.split("/").filter(Boolean).at(-1) +
-          " (" +
-          data.items.length +
-          ")",
-        head,
-      );
+      if (head.getAttribute("aria-expanded") !== String(!collapsed)) {
+        head.setAttribute("aria-expanded", String(!collapsed));
+        head.querySelector("svg")?.remove();
+        icon(head, collapsed ? "right" : "down");
+      }
+      const label = head.querySelector("span") || element("span", "", head);
+      const name = [displayHost(h), data.branch || tr("游离 HEAD"),
+        data.root.split("/").filter(Boolean).at(-1)].join(" · ") + " (" + data.items.length + ")";
+      if (label.textContent !== name) label.textContent = name;
       head.onclick = () => {
         if (collapsedRepos.has(repo)) collapsedRepos.delete(repo);
         else collapsedRepos.add(repo);
         refreshChanges(true);
       };
-      if (!collapsed) renderRepoItems(data.items, h, data.root, changesList);
+      if (!collapsed) renderRepoItems(data.items, h, data.root, rows);
     }
+    rows.finish();
     changesBranch.textContent =
       workspaceLabel(group) + (repos.size ? " · " + repos.size : "");
     updateBadge(total);
@@ -817,6 +874,7 @@ export function initChanges() {
       clearDiff();
     }
     renderReviewBar();
+    return results.every((r) => r.status === "fulfilled" && !!r.value.data);
   }
 
   refreshChanges = async (quiet = false, location) => {
@@ -828,7 +886,7 @@ export function initChanges() {
     if (reviewKey !== key) {
       reviewKey = key;
       changesState = null;
-      changesList.replaceChildren();
+      clearRows();
       clearDiff();
       changesNotice.hidden = true;
       changesBranch.title = "";
@@ -848,7 +906,7 @@ export function initChanges() {
     syncInspectorActions?.();
     if (scope === "workspace") {
       try {
-        await refreshWorkspaceChanges(quiet);
+        return await refreshWorkspaceChanges(quiet);
       } catch {
         changesNotice.textContent = tr("读取失败，请重试");
         changesNotice.hidden = false;
@@ -859,7 +917,7 @@ export function initChanges() {
     if (!machine(targetHost)?.files) {
       changesState = null;
       clearDiff();
-      changesList.replaceChildren();
+      clearRows();
       updateBadge(0);
       renderReviewBar();
       changesBranch.textContent = displayHost(targetHost) || "";
@@ -879,10 +937,11 @@ export function initChanges() {
       if (commit && data.root !== directory) throw Error();
       if (location && (inspectorTab() !== "changes" || $("#filesDialog").hidden)) return;
       renderStatusList(targetHost, data, location);
+      return true;
     } catch {
       if (!signal.aborted) {
         changesState = null;
-        changesList.replaceChildren();
+        clearRows();
         clearDiff();
         changesBranch.textContent = displayHost(targetHost);
         changesNotice.textContent = tr("读取失败，请重试");
@@ -991,7 +1050,7 @@ export function initChanges() {
         (entering || reviewTarget().key !== reviewKey))
       refreshChanges(!pendingLocation, pendingLocation);
   };
-  $("#changesRefresh").onclick = () => refreshChanges(false);
+  bindRefresh($("#changesRefresh"), () => refreshChanges(true));
   reviewClear.onclick = async () => {
     const items = commentsForRoot(targetRootForReview());
     if (await askConfirm(reviewClear, {

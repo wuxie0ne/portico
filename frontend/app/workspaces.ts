@@ -17,6 +17,7 @@ import { deniedHosts, displayHost, machine } from "./machines.ts";
 import { terminalActivity, workInfo } from "./overview.ts";
 import { routeName } from "./session-list.ts";
 import { filterSessions, sessionActions } from "./sessions.ts";
+import { terminalHint, terminalHost } from "./terminal-identity.ts";
 import {
   appendWorkspaceTab,
   currentWorkspace,
@@ -405,10 +406,12 @@ export function renderWorkspaces() {
     if (small.matches) item.status.textContent = info?.progressLabel || "";
     const name = info?.conversation || t.label;
     const tab = opened.get(key);
+    const hint = terminalHint(t, true);
     const description = [
-      displayHost(t.host),
+      terminalHost(t, displayHost(t.host)),
+      hint,
       tab !== name && tab,
-      name !== t.label ? t.label : !tab && info?.work !== "~" && info?.work,
+      name !== t.label ? t.label : !hint && !tab && info?.work !== "~" && info?.work,
       t.view?.path,
     ]
       .filter(Boolean)

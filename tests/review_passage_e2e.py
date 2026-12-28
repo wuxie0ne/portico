@@ -23,6 +23,8 @@ def setup(repo):
     path.write_text("".join(lines))
     git(repo, "add", "src", "removed.py")
     git(repo, "commit", "-qm", "Catalog")
+    git(repo, "add", "app.py")
+    (repo / "app.py").write_text("value = 3\n")
     (repo / "removed.py").unlink()
     lines[2:2] = [f"extra_{n} = 1\n" for n in range(8)]
     lines[50:80] = [f"discount_{n} = 2\n" for n in range(30)]
@@ -32,15 +34,52 @@ def setup(repo):
     return path
 
 
-async def line_links(pg):
+async def browse_changes(pg, repo):
+    disappearing = repo / "temporary.txt"
+    disappearing.touch()
     await pg.click("#paneChanges")
-    await pg.click('#changesList [data-file="removed.py"]')
+    refresh = pg.locator("#changesRefresh")
+    temporary = pg.locator('#changesList [data-file="temporary.txt"]')
+    await temporary.focus()
+    disappearing.unlink()
+    # Trigger a status read without moving focus to the refresh button.
+    await refresh.evaluate("button => button.click()")
+    await expect(temporary).to_have_count(0)
+    await expect(refresh).to_be_focused()
+
+    both = pg.locator('#changesList [data-file="app.py"]')
+    await expect(both).to_have_count(2)
+    removed = pg.locator('#changesList [data-file="removed.py"]')
+    await removed.focus()
+    await pg.keyboard.press("Home")
+    await expect(both.first).to_be_focused()
+    await pg.keyboard.press("ArrowDown")
+    await expect(both.last).to_be_focused()
+    await expect(pg.locator("#diffView")).to_be_hidden()
+    # A real status update between press and release must preserve the press.
+    await removed.hover()
+    await pg.mouse.down()
+    try:
+        await refresh.evaluate("button => button.click()")
+        await expect(refresh).to_have_attribute("data-refresh", "done")
+        await expect(removed).to_be_focused()
+    finally:
+        await pg.mouse.up()
+    await expect(removed).to_have_attribute("aria-current", "true")
+
+
+async def line_links(pg):
     lines = pg.locator("#diffLines")
     await expect(lines.locator(".del")).to_contain_text("gone")
     await expect(lines.locator(".diffHunk button")).to_have_count(0)
     await expect(pg.locator("#diffOpenFile")).to_be_disabled()
     await expect(pg.locator("#diffQuoteFile")).to_be_disabled()
-    await pg.click('#changesList [data-file="src/catalog.py"]')
+    await pg.keyboard.press("End")
+    catalog = pg.locator('#changesList [data-file="src/catalog.py"]')
+    await expect(catalog).to_be_focused()
+    await expect(pg.locator("#diffFile")).to_have_text("removed.py")
+    await pg.keyboard.press("Enter")
+    await expect(catalog).to_have_attribute("aria-current", "true")
     # This addition starts with "+++ " and follows a no-newline marker.
     last = lines.locator(".add").filter(has_text="new header")
     await expect(last.locator(".diffNum")).to_have_text(["", "158"])
@@ -75,9 +114,12 @@ async def exercise(pg, root):
     await select_session(pg, sessions[1], host="studio")
     await split_grid(pg, paths)
     before = activity(paths)
+    await browse_changes(pg, repo)
     await line_links(pg)
     await pg.click("#diffQuoteFile")
-    await expect(draft(pg).locator("textarea")).to_have_value("@../src/catalog.py#L125 ")
+    await expect(draft(pg).locator("textarea")).to_have_value(
+        "@../src/catalog.py#L125 "
+    )
     assert activity(paths) == before
 
 

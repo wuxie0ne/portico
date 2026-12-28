@@ -186,6 +186,7 @@ export function toggleSidebar(show) {
     if (page === "panes") active?.cancelInput?.();
     leavePage("home");
     page = "home";
+    active?.syncRecovery();
     terminalInput.place();
     $("#machineOpen").classList.remove("selected");
     $("#overviewOpen").classList.remove("selected");
@@ -220,6 +221,7 @@ export function navigate(id, { focusWorkspace = true } = {}) {
   document
     .querySelectorAll<HTMLElement>(".page")
     .forEach((el) => (el.hidden = el.id !== id));
+  active?.syncRecovery();
   if (small.matches) $("aside").hidden = true;
   else if (id !== "panes" && id !== "machines" && id !== "ports") $("aside").hidden = false;
   placeSettings();
@@ -255,6 +257,7 @@ function responsive() {
   applyPrefs();
 }
 export function focusPane(p) {
+  const previous = active;
   const changed = active !== p;
   // A pointer action or a layout change can select a pane without moving DOM
   // focus. Never leave the old terminal listening for the next keystroke.
@@ -263,6 +266,8 @@ export function focusPane(p) {
     active?.term?.blur();
   }
   active = p;
+  if (changed) previous?.syncRecovery();
+  p.syncRecovery();
   terminalInput.place();
   followFiles?.();
   for (const el of panels) el.root.classList.toggle("focused", el === p);

@@ -124,6 +124,21 @@ async def workspace_tabs(pg, first, second):
     await pg.click("#terminalInputToggle")
     await ready(pg, second, True)
     await assert_page_input(pg, False, 2)
+    # Narrow split panes put Find in the menu. A miss must leave room
+    # to edit, and Escape must return to a visible control while locked.
+    initial_size = pg.viewport_size
+    await pg.set_viewport_size({"width": 800, "height": 720})
+    await expect(part(pg, "historyOpen")).to_be_hidden()
+    await pg.keyboard.press("Control+Shift+f")
+    bar = pg.locator("article.focused .terminalFind")
+    await bar.locator("input").fill("no-such-output")
+    await expect(bar.locator("output")).to_have_text("No matches")
+    assert await bar.evaluate("""bar => bar.scrollWidth <= bar.clientWidth &&
+        bar.querySelector('input').getBoundingClientRect().width >= 72""")
+    await pg.keyboard.press("Escape")
+    await expect(part(pg, "paneMenu")).to_be_focused()
+    await pg.set_viewport_size(initial_size)
+    await assert_page_input(pg, False, 2)
     toggle = pg.locator("#terminalInputToggle")
     assert await toggle.get_attribute("aria-keyshortcuts") is None
     await tabs.first.press("Control+Shift+Enter")

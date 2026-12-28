@@ -7,11 +7,26 @@ These comparisons document decisions on particular builds. Rerun the same worklo
 | Question | Compare |
 | --- | --- |
 | Can I find the host while the gateway is busy? | [Settings on a delayed connection](#opening-settings-with-a-delayed-registry) |
+| Can I select a terminal while its status changes? | [Quick switch during progress updates](#choosing-a-terminal-during-progress-updates) |
 | Why does text repaint after I stop scrolling? | [Scrollback redraws](#scrollback-redraws) and [terminal motion](#terminal-motion) |
 | Can I type while output or uploads compete for the link? | [Limited links](#limited-network-links) and [uplink pressure](#terminal-uplink-pressure-and-diagnostics--2026-12-26) |
 | What delays the first usable screen? | [Startup](#application-module-startup--2026-12-26) and [first edit](#cold-text-editor--2026-12-26) |
 | What survives a switch or reconnect? | [Input switching](#local-input-switching--2026-12-26) and [copy after reconnect](#copy-after-reconnect) |
 | Why did the runtime and renderer change? | [Gateway migration](#gateway-migration--2026-12-26) and [terminal engine comparison](#terminal-engine-comparison) |
+
+## Choosing a terminal during progress updates
+
+On 2026-12-28, headless Chromium at 1280 × 800 used the embedded application from `845acb7` and the updated workspace in A–B–B–A order. Each fresh gateway had two disposable terminals. Filter Quick switch to the second terminal, hold the mouse down on the result, advance the target's reported progress, wait for the sidebar update and release. A fifth press in each context held for 120 ms without an update. Verify the selected session in the host list and focus in the terminal.
+
+| Observation | Previous | Updated |
+| --- | ---: | ---: |
+| Original result nodes detached during a progress frame | 8 of 8 | 0 of 8 |
+| Successful switches across an update | 0 of 8 | 8 of 8 |
+| Successful control presses | 2 of 2 | 2 of 2 |
+
+For the eight recovered presses the median time from release to the second animation callback was 24 ms (14.5–79.8 ms). The old build stayed in the dialog. This measures feedback on loopback under concurrent test load. It cannot establish paint time, readiness for input or the frequency of this race in ordinary use. [The regression check](../tests/tools_e2e.py) also removes a result while it is pressed.
+
+With two named deploy terminals, one question, one progress report and three terminals without reports, the host card in Overview measured 519 px before and 461 px after. The same measurements held at 1280 × 780 in Simplified Chinese and 1060 × 780 in English. Unreported status now shares a row with the name and directory. Longer labels and additional reports can still wrap.
 
 ## Opening Settings with a delayed registry
 

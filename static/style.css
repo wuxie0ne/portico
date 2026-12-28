@@ -1016,6 +1016,10 @@ nav button {
 }
 [data-part="pasteStatus"]:not(:empty) {
   position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
   top: 41px;
   right: 12px;
   z-index: 6;
@@ -2007,14 +2011,34 @@ summary {
   border-radius: 0;
   font-size: 12px;
 }
-#changesList button.active,
 #changesList button:hover {
+  background: var(--hover);
+}
+#changesList button.active {
   background: var(--tint);
+  box-shadow: inset 3px 0 var(--accent);
 }
 #changesList bdi {
+  min-width: 0;
+  display: flex;
+}
+#changesList bdi > span {
+  color: var(--sub);
+}
+#changesList bdi > b {
+  flex: 0 0 auto;
+  max-width: 100%;
+  font-weight: 600;
+}
+#changesList bdi > *, #changesList .changesRepoHead span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+@media (pointer: coarse) {
+  #changesList button {
+    min-height: 44px;
+  }
 }
 .gitBadge {
   flex: none;
@@ -2569,6 +2593,7 @@ mark.diffWord {
   flex: 1;
   overflow: auto;
   scrollbar-width: thin;
+  container: file-tabs / inline-size;
 }
 .fileTab {
   flex: none;
@@ -2587,6 +2612,26 @@ mark.diffWord {
 }
 .fileTab span {
   max-width: 155px;
+}
+@container file-tabs (width < 440px) {
+  #fileTabs.sharedHost .fileTab {
+    padding-inline: 2px;
+  }
+  #fileTabs.sharedHost .fileTab button:first-child svg {
+    display: none;
+  }
+  #fileTabs.sharedHost:has(> :nth-child(2):last-child) .fileTab {
+    flex: 1 1 auto;
+    min-width: 112px;
+    justify-content: space-between;
+  }
+  #fileTabs.sharedHost .fileTab button:first-child {
+    min-width: 0;
+    padding-inline: 3px;
+  }
+  #fileTabs.sharedHost .fileTab span {
+    font-size: 11.5px;
+  }
 }
 .fileTab.dirty button:first-child:after {
   content: "";
@@ -3432,6 +3477,29 @@ mark.diffWord {
 .terminalFind button:nth-of-type(2) svg {
   transform: rotate(180deg);
 }
+/* Leave room to edit in a narrow desktop split, even with a result message. */
+@media (width > 760px) and (pointer: fine) {
+  @container (width < 360px) {
+    .terminalFind {
+      padding-inline: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .terminalFind input {
+      min-width: 72px;
+      padding-inline: 5px;
+    }
+    .terminalFind output {
+      white-space: normal;
+      line-height: 1.2;
+      text-align: center;
+    }
+    .terminalFind button {
+      flex: none;
+      padding-inline: 5px;
+    }
+  }
+}
 nav [data-part="historyBottom"].pending {
   position: relative;
 }
@@ -3791,12 +3859,26 @@ nav [data-part="historyBottom"] {
   opacity: 0.5;
 }
 #terminalTabs [role="tab"] {
-  display: block;
+  display: flex;
+  gap: 0;
   max-width: 190px;
   min-width: 76px;
+  justify-content: flex-start;
+  overflow: hidden;
+  text-align: left;
+}
+#terminalTabs [role="tab"] :is(bdi, small) {
+  white-space: pre;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-align: left;
+}
+#terminalTabs [role="tab"] small {
+  flex: none;
+  max-width: 96px;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 400;
+  unicode-bidi: isolate;
 }
 #terminalTabs .selected [role="tab"] {
   color: var(--accent);
@@ -3845,6 +3927,7 @@ nav [data-part="historyBottom"] {
 #terminalTabs [data-state]:not([data-state=""]) [role="tab"]::before {
   content: "";
   display: inline-block;
+  flex: none;
   width: 7px;
   height: 7px;
   border-radius: 50%;

@@ -108,7 +108,16 @@ export function terminalSearch(root) {
   }
   function dismiss() {
     close();
-    if (term && !small.matches && !term.options.disableStdin) term.focus();
+    if (active?.root !== root || page !== "panes") return;
+    if (term && !small.matches && !term.options.disableStdin) {
+      term.focus();
+      return;
+    }
+    // A locked terminal cannot accept focus. A narrow pane exposes Find
+    // through its menu instead of the dedicated toolbar button.
+    const back = [openButton, locked, root.querySelector('[data-part="paneMenu"]')]
+      .find(button => button?.getClientRects().length);
+    back?.focus({ preventScroll: true });
   }
   locked.onclick = openButton.onclick = open;
   input.oncompositionend = input.oninput = (event) => {

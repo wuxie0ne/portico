@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from contextlib import asynccontextmanager
 
 from aiohttp import WSMsgType
 from playwright.async_api import expect
@@ -20,7 +21,7 @@ from tests.ui import (
 )
 
 
-async def activity(pg, path, base):
+async def activity(pg, path, base, first):
     await pg.evaluate("""() => {
       window.reports=[];
       window.Notification=class {
@@ -39,6 +40,10 @@ read duplicate
 printf '\033]7501;state=blocked:kind=question:app=fixture:id=sub:progress=48\007'
 read another
 printf '\033]7501;state=blocked:kind=question:app=fixture:id=sub:progress=49\007'
+read switching
+printf '\033]7501;state=blocked:kind=question:app=fixture:id=sub:progress=50\007'
+read command
+printf '\033]7501;state=blocked:kind=question:app=fixture:id=sub:progress=51\007'
 read done
 printf '\033]7501;state=done:app=fixture:id=sub\007'
 read end"""
@@ -64,6 +69,16 @@ read end"""
 
         async def advance():
             await writer.send_json({"type": "input", "data": "go\n"})
+
+        @asynccontextmanager
+        async def press_across_update(locator):
+            await locator.hover()
+            await pg.mouse.down()
+            try:
+                await advance()
+                yield
+            finally:
+                await pg.mouse.up()
 
         await advance()
         await expect(badge).to_have_text("47%")
@@ -93,39 +108,50 @@ read end"""
         await pg.click('#activityGroup [data-group="priority"]')
         await expect(pg.locator("#overviewGrid")).to_contain_text("By priority")
         # A progress frame arrives while the user is opening the preview.
-        await pg.locator("#overviewGrid .overviewPreview").hover()
-        await pg.mouse.down()
-        try:
-            await advance()
+        async with press_across_update(pg.locator("#overviewGrid .overviewPreview")):
             await expect(pg.locator("#overviewGrid")).to_contain_text("48%")
-        finally:
-            await pg.mouse.up()
         await expect(pg.locator("#overviewDetail")).to_be_visible()
         await expect(pg.locator(".overviewDetailRecords")).to_contain_text("48%")
         await pg.click('#activityGroup [data-group="host"]')
         await expect(pg.locator("#overviewGrid")).to_contain_text("48%")
         assert await pg.evaluate("reports.length===1")
         # The host view must keep the main button usable during updates too.
-        await pg.locator("#overviewGrid .overviewName b").hover()
-        await pg.mouse.down()
-        try:
-            await advance()
+        async with press_across_update(pg.locator("#overviewGrid .overviewName b")):
             await expect(pg.locator("#overviewGrid")).to_contain_text("49%")
-        finally:
-            await pg.mouse.up()
         await ready(pg, sid, False)
         await pg.click("#overviewOpen")
         await pg.click("#nextWaiting")
         await ready(pg, sid, False)
         await expect(pg.locator("#triageWaiting")).to_be_visible()
+        await select_session(pg, first)
         await pg.keyboard.press("Control+Shift+Period")
         await pg.fill("#quickQuery", "!")
-        await expect(pg.locator("#quickResults [role=option]")).to_have_count(1)
-        await pg.keyboard.press("Escape")
+        option = pg.locator("#quickResults [role=option]")
+        await expect(option).to_have_count(1)
+        # Background progress must not eat the click between press and release.
+        async with press_across_update(option.locator("b")):
+            await until(pg, "allActivity().some(t => t.records[0]?.progress === 50)")
+        await expect(pg.locator("#quick")).to_be_hidden()
+        await ready(pg, sid, False)
+        await pg.keyboard.press("Control+Shift+Period")
+        await pg.fill("#quickQuery", ">activity overview")
+        async with press_across_update(option):
+            await until(pg, "workInfo(current)?.records[0]?.progress === 51")
+        await expect(pg.locator("#overview")).to_be_visible()
+        await pg.click("#nextWaiting")
+        await ready(pg, sid, False)
         await pg.keyboard.press("Alt+n")
         await ready(pg, sid, False)
-        await advance()
-        await expect(badge).to_have_text("Done")
+        # A completed result must leave the blocked filter immediately, without
+        # accepting the pending click or selecting a substitute for Enter.
+        await pg.keyboard.press("Control+Shift+Period")
+        await pg.fill("#quickQuery", "!")
+        async with press_across_update(option):
+            await expect(badge).to_have_text("Done")
+            await expect(pg.locator("#quickLost")).to_be_visible()
+        await pg.keyboard.press("Enter")
+        await expect(pg.locator("#quickQuery")).to_be_focused()
+        await pg.keyboard.press("Escape")
         await until(pg, "reports.length===2")
         assert await pg.evaluate(
             "!JSON.stringify(reports).includes('private') && !JSON.stringify(reports).includes('event-source')"
@@ -198,7 +224,7 @@ async def run(case, browser, root, path):
         elif case == "links":
             await draft_checks.links(pg, base)
         elif case == "notifications":
-            await activity(pg, path, base)
+            await activity(pg, path, base, first)
         elif case == "sessions":
             await tab_checks.sessions(pg, path, first, base)
         else:

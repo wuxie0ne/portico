@@ -22,6 +22,7 @@ import { cycleTab, locatePane, openPaneLabels, selectedTab, terminalTabs, worksp
 import { taskForm } from "./task-form.ts";
 import { taskReferences } from "./task-references.ts";
 import { ade } from "./tasks.ts";
+import { terminalHint, terminalHost } from "./terminal-identity.ts";
 import { captureTerminal, showTerminalDetails } from "./terminal-tools.ts";
 import { hint, initShortcuts, mac as appleClipboard, shortcut } from "./shortcuts.ts";
 import { nextWaitingPane } from "./triage.ts";
@@ -164,17 +165,19 @@ export function initCommands() {
               ].filter(Boolean),
             ),
           ];
-          const title = info?.work || t.label;
+          const identity = terminalHint(t);
+          const local = terminalHint(t, true);
+          const title = identity ? [t.label, local].filter(Boolean).join(" · ") : info?.work || t.label;
           const tab = opened.get(paneKey(t));
           const context = [
+            terminalHost(t, host.label),
             ade.find(t)?.title,
             workspaceOf(t).name,
             tab !== title && tab !== t.label && tab,
-            host.label,
-            title !== t.label && t.label,
-            info?.cwd,
+            !identity && title !== t.label && t.label,
+            !local && info?.cwd,
           ].filter(Boolean);
-          const detail = [info?.conversation && info.program, ...context]
+          const detail = [...context, identity && info?.program]
             .filter(Boolean)
             .join("  /  ");
           const programDetail = [
@@ -204,7 +207,8 @@ export function initCommands() {
             programs,
             state: info?.state,
             hint: info?.status,
-            text: [title, detail, host.id, ...programs, btn.dataset.detail],
+            pathDetail: local && info?.cwd,
+            text: [title, detail, host.id, info?.cwd, info?.work, ...programs, btn.dataset.detail],
             recentIndex: isCurrent ? -1 : index,
             rank,
             run: () => openPane(t),
@@ -327,9 +331,12 @@ export function initCommands() {
       const canSplit = !small.matches && panels.size < 4;
       const cwd = target && workInfo(target)?.cwd;
       const items = [];
-      function add(key, glyph, run, detail = "", hint = "", aliases = "") {
+      function add(key, glyph, run, detail = "", hint = "", aliases = "", owner = target) {
         if (!run) return;
         items.push({
+          command: key,
+          owner,
+          generation: pane.generation,
           title: tr(key),
           glyph,
           run,
@@ -455,7 +462,7 @@ export function initCommands() {
         }
       }
       for (const h of activeHosts())
-        add("新建会话", "plus", () => createSession(h.id), h.label);
+        add("新建会话", "plus", () => createSession(h.id), h.label, "", "", h);
       if (!small.matches)
         add("工作区布局预设", "split", () => openPresetDialog?.());
       add("活动总览", "activity", () => $("#overviewOpen").click());
@@ -507,10 +514,11 @@ export function initCommands() {
     }
     let lostSelection = false;
     function select(index, scroll = true) {
-      results.children[selection]?.setAttribute("aria-selected", "false");
+      const prior = results.children[selection];
       lostSelection = index === null;
       $("#quickLost").hidden = !lostSelection;
       if (!rows.length || lostSelection) {
+        prior?.setAttribute("aria-selected", "false");
         selection = -1;
         openInPane.hidden = true;
         input.removeAttribute("aria-activedescendant");
@@ -519,8 +527,11 @@ export function initCommands() {
       selection = (index + rows.length) % rows.length;
       openInPane.hidden = !rows[selection].path;
       const option = results.children[selection];
-      option.setAttribute("aria-selected", "true");
-      input.setAttribute("aria-activedescendant", option.id);
+      if (prior !== option) prior?.setAttribute("aria-selected", "false");
+      if (option.getAttribute("aria-selected") !== "true")
+        option.setAttribute("aria-selected", "true");
+      if (input.getAttribute("aria-activedescendant") !== option.id)
+        input.setAttribute("aria-activedescendant", option.id);
       if (scroll) option.scrollIntoView({ block: "nearest" });
     }
     function accept(inPane = false) {
@@ -528,6 +539,31 @@ export function initCommands() {
       if (!row) return;
       dialog.close();
       row.run(inPane);
+    }
+    function sameCommand(a, b) {
+      return a.command === b.command && a.owner === b.owner && a.generation === b.generation &&
+        a.title === b.title && a.detail === b.detail;
+    }
+    // Rank on entry and query changes. A background frame may update or remove
+    // a match, but must not move a different session under the pointer. Keep
+    // the surviving nodes in order and bind them to the freshly computed rows.
+    function retainSessions(before) {
+      const live = new Map(rows.map(row => [paneKey(row.target), row]));
+      const kept = new Map();
+      const options = [...results.children];
+      before.forEach(({ target }, i) => {
+        const key = paneKey(target);
+        const row = live.get(key);
+        // A pinned resource can change revision without changing its pane key.
+        if (!row || !samePane(target, row.target)) {
+          options[i].remove();
+          return;
+        }
+        kept.set(row, options[i]);
+        live.delete(key);
+      });
+      rows = [...kept.keys(), ...live.values()];
+      return kept;
     }
     function render(retain = false) {
       const prefix = mode();
@@ -541,7 +577,8 @@ export function initCommands() {
       modes.querySelector('[data-mode="%"]').hidden = !history && !canSearchPrompts();
       if (!files) fileFinder.close();
       modes.querySelector('[data-mode="#"]').hidden = !files && !fileFinder.available();
-      const selected = retain && rows[selection];
+      const before = rows;
+      const selected = retain && before[selection];
       const query = input.value.slice(prefix.length);
       input.placeholder = tr({
         "%": "搜索提示符行，回车定位",
@@ -570,58 +607,77 @@ export function initCommands() {
           rows.unshift({ ...last, hint: tr("上一个窗格"), run: () => visitPrevious(last) });
         }
       }
+      $("#quickEmpty").hidden = !!rows.length || !!matches?.waiting;
+      modes.querySelector("small").textContent = matches?.count > rows.length
+        ? rows.length + " / " + matches.count : countLabel(rows.length, " 条结果");
+      $("#quickVerb").textContent = tr(files ? "预览" : actions ? "执行" : "查看");
+      // File and prompt rows are snapshots. Commands refresh their callbacks
+      // in rows even when the presentation and recipient have not changed.
+      const sessionsMode = !files && !history && !actions;
+      if (retain && !sessionsMode && rows.length && rows.length === before.length &&
+          rows.every((row, i) => row === before[i] || (actions && sameCommand(row, before[i]) &&
+            row.glyph === before[i].glyph && row.hint === before[i].hint))) return;
+      const kept = retain && sessionsMode && before.every(r => r.target) ? retainSessions(before) : null;
       const fragment = document.createDocumentFragment();
       rows.forEach((row, i) => {
-        const option = element("div", "", fragment);
-        option.id = "quickResult" + i;
-        option.setAttribute("role", "option");
-        option.setAttribute("aria-selected", "false");
-        const glyph = element("i", "", option);
+        const existing = kept?.get(row);
+        const option = existing || element("div", "", fragment);
+        if (!existing) {
+          option.setAttribute("role", "option");
+          option.setAttribute("aria-selected", "false");
+        }
+        if (option.id !== "quickResult" + i) option.id = "quickResult" + i;
+        const glyph = option.firstElementChild || element("i", "", option);
         if (row.target) hostBadge(glyph, machine(row.target.host));
         else icon(glyph, row.glyph);
-        const label = element("div", "", option);
+        const label = glyph.nextElementSibling || element("div", "", option);
         const title = row.title;
-        element("b", title, label);
+        const name = label.firstElementChild || element("b", "", label);
+        if (name.textContent !== title) name.textContent = title;
         const detail = apps ? row.programDetail : row.detail;
-        if (detail) element("small", detail, label);
-        option.title = [title, detail].filter(Boolean).join("\n");
-        if (row.hint)
-          element(actions ? "kbd" : "span", row.hint, option).className =
-            row.state || "";
+        if (detail) {
+          const sub = name.nextElementSibling || element("small", "", label);
+          if (sub.textContent !== detail) sub.textContent = detail;
+        } else name.nextElementSibling?.remove();
+        option.title = [title, detail, row.pathDetail].filter(Boolean).join("\n");
+        const check = option.lastElementChild.tagName === "I" ? option.lastElementChild : null;
+        const status = label.nextElementSibling !== check && label.nextElementSibling;
+        if (row.hint) {
+          const note = status || element(actions ? "kbd" : "span", "", option);
+          if (!status) check?.before(note);
+          if (note.textContent !== row.hint) note.textContent = row.hint;
+          note.className = row.state || "";
+        } else if (status) status.remove();
         if (samePane(row.target, currentTarget())) {
-          const check = element("i", "", option);
-          icon(check, "check");
-          check.title = tr("当前窗格");
-        }
+          const mark = check || element("i", "", option);
+          if (!check) icon(mark, "check");
+          mark.title = tr("当前窗格");
+        } else check?.remove();
         option.onpointermove = (e) => {
           if (e.pointerType === "mouse" && (e.movementX || e.movementY))
             select(i, false);
         };
         option.onmousedown = (e) => e.preventDefault();
         option.onclick = (e) => {
+          if (!dialog.open || results.children[i] !== option) return;
           select(i, false);
           accept(e.shiftKey);
         };
       });
-      $("#quickEmpty").hidden = !!rows.length || !!matches?.waiting;
-      modes.querySelector("small").textContent = matches?.count > rows.length
-        ? rows.length + " / " + matches.count : countLabel(rows.length, " 条结果");
-      $("#quickVerb").textContent = tr(files ? "预览" : actions ? "执行" : "查看");
       const index = selected
         ? rows.findIndex(
             (r) =>
               (history && r === selected) ||
               (files && r.path === selected.path) ||
               samePane(r.target, selected.target) ||
-              (actions &&
-                r.title === selected.title &&
-                r.detail === selected.detail),
+              (actions && sameCommand(r, selected)),
           )
         : -1;
       // Reset the old list before inserting new options. Scrolling the first
       // option into view used to force layout of every result on each input.
-      if (index < 0) results.scrollTop = 0;
-      results.replaceChildren(fragment);
+      if (!retain) results.scrollTop = 0;
+      if (kept) results.append(fragment);
+      else results.replaceChildren(fragment);
       // An asynchronous refresh must never redirect Enter to a different row.
       const missing = retain && (lostSelection || (selected && index < 0));
       select(missing ? null : Math.max(0, index), false);

@@ -100,7 +100,7 @@ export function initTerminalTools() {
     function bind(pane) {
       if (current(shown)) return;
       clear();
-      shown = { pane, target: pane.target, generation: pane.generation };
+      shown = { pane, target: pane.target, generation: pane.generation, fields: new Map() };
     }
     function isDetailsOpen() {
       return (
@@ -223,50 +223,58 @@ export function initTerminalTools() {
     function drawFacts(pane) {
       const view = shown;
       const item = workInfo(pane.target);
-      const restoreFocus = facts.contains(document.activeElement);
-      facts.replaceChildren();
+      // Activity frames can arrive between pressing and releasing a control.
+      // Keep each field attached for the lifetime of this details target.
+      function update(el, text) {
+        if (el.textContent !== text) el.textContent = text;
+      }
       function field(key, value) {
-        const row = element("div", "", facts);
-        element("span", tr(key), row);
-        element("bdi", value, row);
+        let row = view.fields.get(key);
+        if (!row) {
+          row = element("div", "", facts);
+          element("span", "", row);
+          element("bdi", "", row);
+          view.fields.set(key, row);
+        }
+        update(row.children[0], tr(key));
+        update(row.children[1], value || "");
+        row.hidden = !value;
         return row;
       }
-      if (!small.matches) field("主机", displayHost(pane.target.host));
+      field("主机", !small.matches && displayHost(pane.target.host));
       field("会话名称", pane.target.label);
-      if (item?.cwd) field("工作目录", item.cwd);
+      field("工作目录", item?.cwd);
       const git = gitStatus.summary([{ host: pane.target.host, cwd: item?.cwd }]);
-      if (git)
-        field(
-          "Git 分支",
-          git.branch + (git.count ? " · " + git.count : ""),
-        );
-      if (item?.program) field("前台程序", item.program);
+      field("Git 分支", git && git.branch + (git.count ? " · " + git.count : ""));
+      field("前台程序", item?.program);
       field("终端引擎", "Ghostty");
       const size = field("终端尺寸", pane.term.cols + " × " + pane.term.rows);
-      if (pane.owner) {
-        const description = tr(
-          { self: "本窗格控制", other: "其他客户端控制", free: "无人控制" }[
-            pane.owner
-          ],
-        );
-        element("span", description, size);
+      const owner = size.children[2] || element("span", "", size);
+      update(owner, pane.owner ?
+        tr({ self: "本窗格控制", other: "其他客户端控制", free: "无人控制" }[pane.owner]) : "");
+      owner.hidden = !pane.owner;
+      const role = pane.owner === "self" ? "release"
+        : pane.term.options.disableStdin ? null
+        : pane.owner === "other" ? "take" : "fit";
+      let btn = size.querySelector("button");
+      if (btn && btn.dataset.action !== role) {
+        // A different action must require a fresh choice.
+        if (btn === document.activeElement) {
+          size.tabIndex = -1;
+          size.focus({ preventScroll: true });
+        }
+        btn.remove();
+        btn = null;
       }
-      if (!pane.term.options.disableStdin || pane.owner === "self") {
-        const role =
-          pane.owner === "self"
-            ? "release"
-            : pane.owner === "other"
-              ? "take"
-              : "fit";
-        const label = tr(
-          { release: "交还尺寸", take: "接管尺寸", fit: "适应窗口" }[role],
-        );
-        const btn = element("button", label, size);
+      if (!role) return;
+      if (!btn) {
+        btn = element("button", "", size);
+        btn.dataset.action = role;
         btn.onclick = () => {
           if (current(view) && btn.isConnected) pane.setSizeControl(role);
         };
-        if (restoreFocus) btn.focus({ preventScroll: true });
       }
+      update(btn, tr({ release: "交还尺寸", take: "接管尺寸", fit: "适应窗口" }[role]));
     }
     refreshTerminalSize = (pane) => {
       if (isDetailsOpen() && current(shown) && pane === shown.pane)

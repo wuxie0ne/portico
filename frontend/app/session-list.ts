@@ -18,6 +18,7 @@ import { paneStart } from "./pane-start.ts";
 import { createSession, sessionMenu, updateNewSession } from "./sessions.ts";
 import { tabForTarget, workspaceOf } from "./tabs.ts";
 import { ade } from "./tasks.ts";
+import { terminalHint } from "./terminal-identity.ts";
 import { active, contextActions, currentTarget, openPane, panels, small, visitPane } from "./workspace.ts";
 
 function createSessionRow(box, host, session, block) {
@@ -199,7 +200,7 @@ export function routeName(t) {
   const label = paneLabel(t, info);
   return [
     label,
-    heading !== label && heading !== t.label && heading,
+    terminalHint(t, true) || (heading !== label && heading !== t.label && heading),
     displayHost(t.host),
   ]
     .filter(Boolean)

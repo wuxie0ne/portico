@@ -28,6 +28,8 @@ Use `mise run setup` and `mise run ade-setup` for the clients, server and dispos
 | Workflow | Example |
 | --- | --- |
 | Shared layout, tab switching and dragging | `mise run check sync tabs drag` |
+| Same-name terminals, live result updates and returning from Overview | `mise run check terminal-names notifications tab-preview` |
+| Reader position, editor focus and navigating a changing Git list | `mise run check files review-passage inspector` |
 | Discover Settings and return to the original task on desktop and phone | `mise run check settings ports overview` |
 | Host controls, pairing, passwords and idle lock | `mise run check appearance pairing password idle` |
 | Host round trip, missing samples and terminal details | `mise run check stall details-target` |
