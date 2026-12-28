@@ -1,8 +1,6 @@
 import type { Terminal } from "../../static/ghostty-web.js";
-import { captureRows, scrollRegion } from "./scroll-region.ts";
 
-type Region = { top: number; end: number; delta: number; fixedRight?: number };
-type Slide = Region & { animation: Animation; distance: number };
+type Slide = { delta: number; animation: Animation; distance: number };
 
 // Ghostty owns wheel routing, the integer viewport and the only interactive
 // canvas. Join the outgoing edge to the new pixels and slide this strip over
@@ -22,7 +20,7 @@ export function scrollMotion(term: Terminal, grid: HTMLElement) {
   let last = offset();
   let enabled = true;
   let slide: Slide | undefined;
-  let pending: { direction: number; before?: string[]; alternate: boolean; pace: number } | undefined;
+  let pending: { direction: number; pace: number } | undefined;
   let timeout: number;
   let lastWheel = 0, lastDirection = 0, stepStart = 0;
 
@@ -51,29 +49,28 @@ export function scrollMotion(term: Terminal, grid: HTMLElement) {
     if (!event.deltaY || event.ctrlKey || event.metaKey || event.buttons || !ctx ||
         !eligible() || !source.height || source.width * source.height > 8_000_000)
       return reset();
-    const alternate = term.wasmTerm.isAlternateScreen();
-    const tracking = term.hasMouseTracking();
-    if (alternate && (term.options.disableStdin || (event.shiftKey && tracking))) return reset();
-    const remote = alternate || (tracking && !event.shiftKey && !term.options.disableStdin);
+    // A remote redraw already costs a round trip. Never cover its confirmed
+    // position with a delayed copy, even when it looks like a local scroll.
+    if (term.wasmTerm.isAlternateScreen() ||
+        (term.hasMouseTracking() && !event.shiftKey && !term.options.disableStdin))
+      return reset();
     const direction = Math.sign(event.deltaY);
     // A trackpad can spend several events accumulating one integer VT row.
     // Spread the next row over that measured interval instead of stopping
     // between steps. Never delay the first paint to collect more events.
     const now = performance.now();
-    const fine = !remote && event.deltaMode === WheelEvent.DOM_DELTA_PIXEL &&
+    const fine = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL &&
       Math.abs(event.deltaY) < term.renderer.getMetrics().height;
     if (!fine || !lastWheel || now - lastWheel > 100 || direction !== lastDirection)
       stepStart = now;
     lastDirection = direction;
     lastWheel = fine ? now : 0;
-    if (!remote && last === offset()) {
+    if (last === offset()) {
       if (slide && direction !== Math.sign(slide.delta)) reset();
       return;
     }
-    if (pending && pending.direction === direction && pending.alternate === alternate) return;
-    const before = remote ? captureRows(term) : undefined;
-    if (remote && !before) return reset();
-    pending = { direction, before, alternate, pace: Math.min(100, now - stepStart) };
+    if (pending?.direction === direction) return;
+    pending = { direction, pace: Math.min(100, now - stepStart) };
     stepStart = now;
     clearTimeout(timeout);
     timeout = window.setTimeout(reset, 320);
@@ -85,40 +82,34 @@ export function scrollMotion(term: Terminal, grid: HTMLElement) {
   }, { capture: true, passive: true });
 
   // Leave room on either side for a quick reversal. The backing store lives
-  // only during the gesture, even if a TUI never responds to the wheel.
+  // only during the gesture.
   function margin() {
     return Math.ceil(source.height / 3);
   }
-  function move({ top, end, delta, fixedRight = 0 }: Region, pace: number) {
+  function move(delta: number, pace: number) {
     if (!ctx || strip.width !== source.width || strip.height !== source.height + 2 * margin())
       return reset();
     const row = source.height / term.rows;
-    const y = Math.round(top * row);
-    const bottom = Math.round(end * row);
     const shift = Math.round(delta * row);
     let distance = shift;
     if (slide) {
-      if (top !== slide.top || end !== slide.end || fixedRight !== slide.fixedRight) return reset();
       const progress = slide.animation.effect?.getComputedTiming().progress ?? 1;
       distance += Math.round(slide.distance * (1 - progress));
       // Follow a fast trackpad without queuing animations or accumulating lag.
       distance = Math.min(margin(), Math.max(-margin(), distance));
     }
-    if (!distance || Math.abs(shift) > margin() ||
-        Math.abs(distance) >= bottom - y) return reset();
-    const origin = margin() + y;
-    const edge = distance > 0 ? origin - distance : margin() + bottom;
+    if (!distance || Math.abs(shift) > margin()) return reset();
+    const origin = margin();
+    const edge = distance > 0 ? origin - distance : origin + source.height;
     const size = Math.abs(distance);
     const w = source.width;
     ctx.drawImage(strip, 0, edge + shift, w, size, 0, edge, w, size);
-    ctx.drawImage(source, 0, y, w, bottom - y, 0, origin, w, bottom - y);
+    ctx.drawImage(source, 0, origin);
     slide?.animation.cancel();
     const scale = parseFloat(source.style.height) / source.height;
-    layer.style.top = y * scale + "px";
-    layer.style.height = (bottom - y) * scale + "px";
-    // Keep an application's right-hand rail on the authoritative canvas.
-    strip.style.width = source.style.width;
-    layer.style.width = (parseFloat(source.style.width) - fixedRight * term.renderer.getMetrics().width) + "px";
+    layer.style.top = "0";
+    layer.style.height = source.style.height;
+    layer.style.width = strip.style.width = source.style.width;
     strip.style.height = strip.height * scale + "px";
     if (!layer.isConnected) grid.append(layer);
     const at = (d: number) => ({ transform: `translateY(${(d - origin) * scale}px)` });
@@ -128,7 +119,7 @@ export function scrollMotion(term: Terminal, grid: HTMLElement) {
       duration: single ? Math.max(48, pace) : 76,
       easing: single && pace > 48 ? "linear" : "ease-out", fill: "both",
     });
-    slide = { top, end, delta, fixedRight, animation, distance };
+    slide = { delta, animation, distance };
     animation.onfinish = () => {
       if (slide?.animation !== animation) return;
       stop();
@@ -136,22 +127,19 @@ export function scrollMotion(term: Terminal, grid: HTMLElement) {
     };
   }
 
-  term.onRender(({ start, end }) => {
-    const previous = last;
-    last = offset();
+  term.onRender(() => {
+    const delta = offset() - last;
+    last += delta;
     if (!pending) {
-      if (slide && (last !== previous || !eligible() ||
-          (start < slide.end && end >= slide.top))) reset();
+      if (slide) reset();
       return;
     }
-    const { alternate, direction, before, pace } = pending;
-    if (!eligible() || alternate !== term.wasmTerm.isAlternateScreen()) return reset();
-    const region = before ? scrollRegion(before, captureRows(term), direction)
-      : { top: 0, end: term.rows, delta: last - previous };
-    if (!region || !region.delta) return;
+    if (!eligible() || term.wasmTerm.isAlternateScreen()) return reset();
+    if (!delta) return;
+    const { direction, pace } = pending;
     pending = undefined;
-    if (Math.sign(region.delta) !== direction) return reset();
-    move(region, pace);
+    if (Math.sign(delta) !== direction) return reset();
+    move(delta, pace);
   });
   term.onResize(reset);
   grid.addEventListener("pointerdown", reset, true);

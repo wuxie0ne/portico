@@ -78,6 +78,10 @@ async def exercise(pg, root, mode, hold, slow_probes):
         "type => term.buffer.active.type === type && active.owner === 'self'",
         arg="normal" if logs else "alternate",
     )
+    if hold:
+        original = await pg.locator(".ghostty > canvas").first.evaluate(
+            "c => [c.width, c.height, c.style.width, c.style.height]"
+        )
     if mode == "history":
         await until(pg, "term.buffer.active.baseY > 0")
         await pg.mouse.move(720, 320)
@@ -148,10 +152,15 @@ async def exercise(pg, root, mode, hold, slow_probes):
     start = time.perf_counter()
     await tab_buttons(pg).first.click()
     if hold:
+        preview = await pg.locator(".parkedFrame canvas").evaluate("""c => {
+            const rect = c.getBoundingClientRect();
+            return [c.width, c.height, rect.width + 'px', rect.height + 'px'];
+        }""")
+        assert preview == original
         assert await pg.evaluate("""() => {
-            const c = active.root.querySelector('.parkedFrame');
+            const c = active.root.querySelector('.parkedFrame canvas');
             const badge = active.root.querySelector('.paneRecovery');
-            if (term || !c?.clientWidth || c.width * c.height > 1e6 ||
+            if (term || !c?.clientWidth || c.width * c.height > 4e6 ||
                 badge.hidden || badge.dataset.state !== 'syncing') return false;
             const pixels = c.getContext('2d').getImageData(0, 0, c.width, c.height);
             const colors = new Uint32Array(pixels.data.buffer);
@@ -183,7 +192,9 @@ async def main(mode, hold, slow_probes):
         web_ade({}) as (root, _),
         async_playwright() as p,
         await p.chromium.launch(env=browser_env()) as browser,
-        await browser.new_page(viewport={"width": 1440, "height": 900}) as pg,
+        await browser.new_page(
+            viewport={"width": 1440, "height": 900}, device_scale_factor=2 if hold else 1
+        ) as pg,
     ):
         await exercise(pg, root, mode, hold, slow_probes)
 

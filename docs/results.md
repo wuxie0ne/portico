@@ -39,6 +39,10 @@ On 2026-12-27, use the same 125 × 44 Chromium grid and settled logs as the scro
 
 Both runs returned to the original row. The 18 px row threshold still took six events. The first intermediate position appeared two sampled frames later than the first unanimated step. The strip adds compositing work and about 5.7 MiB of uncompressed RGBA pixels at this size. These are instrumented headless measurements. Sampling computed styles adds work and does not measure physical display latency. [Pixel checks](../tests/scroll_motion.py) separately verify intermediate frames, stationary headers and prompts, and a single mouse report to a TUI.
 
+On 2026-12-28, the same 80 × 24 Chromium input fixture at DPR 2 delivered one mouse report and received a one-row list redraw after a simulated 160 ms wait. On `dab1730` that redraw started a 48 ms animation over the list. With motion restricted to local history, the first painted update showed the final row without allocating a scrolling strip. This measures browser behavior after a controlled delay, not network round-trip time.
+
+In `mise exec -- python -m tests.ade_parked --hold` at 1440 × 900 and DPR 2, the original 2250 × 1584 canvas occupied 1125 × 792 CSS pixels. On `dab1730` the returning preview stored 1191 × 839 pixels and stretched to fit the pane. The native copy preserved both original dimensions while the connection was held. Its RGBA storage rose from 3.8 to 13.6 MiB within the shared 4-million-pixel budget.
+
 In isolated Pi 1.11.0, a local transcript of 180 numbered lines exercised three upward and three downward wheel events. All six moved the transcript while leaving the input area stationary. The [input probe](../tests/terminal_input_e2e.py) checks cursor handoff between edits, long Returns, application-hidden cursors, reduced motion and native drawing after the animation. Codex CLI 0.180.0 displayed motion in both default and inline modes. Pi displayed it with hardware cursor enabled and kept its own cursor by default. These checks used fresh home directories and no model account.
 
 ### Cursor movement

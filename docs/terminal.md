@@ -62,7 +62,7 @@ Each pane caches up to 24 images and 32 million pixels total. An additional inde
 
 In **Settings → Preferences**, **Smooth scrolling** and **Smooth cursor motion** are independent. Both default to on. Each change applies immediately to terminals on this page without reconnecting. The browser remembers your choices. A system preference for reduced motion takes priority.
 
-- **Scrolling** animates confirmed row changes from wheel and trackpad input. Small trackpad movements still have to add up to a row. In a full-screen app, Portico waits for the app to redraw and animates only a recognizable scrolling section. A selection, an image overlay or an ambiguous change can skip the effect.
+- **Scrolling** animates wheel and trackpad movement through local terminal history. Small trackpad movements still have to add up to a row. Full-screen apps and programs that handle the wheel themselves show their updates as soon as they arrive. A selection or an image overlay can skip the effect.
 - **Cursor motion** follows typing, Backspace, arrows and line changes after the terminal reports a move. The cursor slides briefly without changing shape. Long returns stay near the new prompt. Alternate screens, mouse-tracking applications and application-drawn cursors keep their native behavior. Inline tools on the normal screen can look like a shell. You can turn off cursor motion independently of scrolling.
 
 ## Scrollback and full-screen apps
@@ -103,7 +103,7 @@ If a pane shows **Cannot start terminal** or **Cannot decode terminal**, choose 
 
 The browser loads other tabs on demand. It keeps up to three hidden panes on desktop, or four when leaving a four-pane tab. Narrow screens keep one. They stream read-only for up to 90 seconds. To save bandwidth, a hidden terminal may disconnect sooner after 128 KiB of full-screen redraws or 512 KiB of ordinary output. The program keeps running. Returning requests the latest screen and up to 1,000 recent rows, so older local history may disappear. Scrolling up, selecting text or leaving terminal search open exempts that pane from the traffic limit. The time and pane limits still apply. All visible splits share the page input switch.
 
-If you return soon after a traffic or capacity eviction, **Syncing** may show the last known screen while the terminal reconnects. This preview is a still image of the text grid kept in this page for up to 90 seconds. It can omit image overlays. Wait for input access before typing. Keys pressed while reconnecting are never replayed.
+If you return soon after a traffic or capacity eviction, **Syncing** may show the last known screen while the terminal reconnects. This preview is a still image of the text grid kept in this page for up to 90 seconds. It keeps the original text size and can omit image overlays. A smaller pane may show only part of it. Large grids may skip the preview. Wait for input access before typing. Keys pressed while reconnecting are never replayed.
 
 ## Track activity across hosts
 

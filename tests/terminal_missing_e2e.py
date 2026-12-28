@@ -72,6 +72,15 @@ async def exercise(pg, endpoints, studio, build):
     async with isolated_hc() as core:
         async with host_at(studio, core, {}):
             first, second = await open_split(pg, endpoints, studio, build)
+            canvas = pane.locator(".ghostty > canvas").first
+            # Compare the first glyphs, away from the blinking cursor.
+            sample = """c => {
+                const rect = c.getBoundingClientRect();
+                const pixels = c.getContext("2d").getImageData(0, 0, 32, 20).data;
+                return [c.width, c.height, rect.width, rect.height, ...new Uint32Array(pixels.buffer)];
+            }"""
+            connected = await canvas.evaluate(sample)
+            assert len(set(connected[4:])) > 1
 
         # Let a real automatic redial fail. The original frame must survive
         # the failed attempt, not just the delay before the first retry.
@@ -80,14 +89,8 @@ async def exercise(pg, endpoints, studio, build):
         )
         await expect(recovery).to_have_attribute("data-state", "reconnecting")
         await expect(recovery).to_be_visible()
-        canvas = pane.locator("[data-part=screen] canvas").first
         await expect(canvas).to_be_visible()
-        # The TUI prints "Waiting" at the origin. A newly cleared canvas
-        # would have just one color here, to the left of the cursor.
-        assert await canvas.evaluate("""canvas => {
-            const pixels = canvas.getContext("2d").getImageData(0, 0, 32, 20).data;
-            return new Set(new Uint32Array(pixels.buffer)).size > 1;
-        }""")
+        assert await canvas.evaluate(sample) == connected
         assert await pg.evaluate(
             "!editor.reusable() && adeModel.samePane(editor.target, editorTarget)"
         )
@@ -194,7 +197,9 @@ async def main():
             workspace(root, config, probe=True),
             async_playwright() as p,
             await p.chromium.launch(env=browser_env()) as browser,
-            await browser.new_page(viewport={"width": 1440, "height": 864}) as pg,
+            await browser.new_page(
+                viewport={"width": 1440, "height": 864}, device_scale_factor=2
+            ) as pg,
         ):
             pg.on("pageerror", errors.append)
             pg.set_default_timeout(7500)

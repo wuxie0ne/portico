@@ -11,6 +11,8 @@ export function initTerminalCache() {
   const lifetime = 90_000;
   const live = new Map();
   const frames = new Map();
+  const pixelLimit = 4_000_000;
+  let cachedPixels = 0;
 
   // A cache eviction can make even a quick return wait for a new paint.
   // Cache only pixels against the exact in-memory target, never VT state.
@@ -19,32 +21,40 @@ export function initTerminalCache() {
     if (!frame) return;
     clearTimeout(frame.timer);
     frames.delete(target);
-    if (Date.now() < frame.expires) return frame.canvas;
+    cachedPixels -= frame.pixels;
+    if (Date.now() < frame.expires && frame.dpr === devicePixelRatio) return frame.preview;
   }
   function rememberFrame(p) {
     const source = p.term.grid?.querySelector("canvas");
     if (!source?.width || !source.height) return;
+    // Share the pixel budget across previews. Scaling a bitmap twice makes
+    // text hard to read while waiting for a fresh snapshot on a slow link.
+    const target = p.target;
+    takeFrame(target);
+    const pixels = source.width * source.height;
+    if (pixels > pixelLimit) return;
+    while (frames.size >= (small.matches ? 1 : 4) || cachedPixels + pixels > pixelLimit)
+      takeFrame(frames.keys().next().value);
     const canvas = document.createElement("canvas");
-    // At most four megapixels across the desktop cache, one on mobile.
-    const scale = Math.min(1, Math.sqrt(1e6 / (source.width * source.height)));
-    canvas.width = Math.floor(source.width * scale);
-    canvas.height = Math.floor(source.height * scale);
+    canvas.width = source.width;
+    canvas.height = source.height;
+    canvas.style.width = source.style.width;
+    canvas.style.height = source.style.height;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     try {
-      ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+      ctx.drawImage(source, 0, 0);
     } catch {
       // A discarded canvas must not interrupt WebSocket processing.
       return;
     }
-    canvas.className = "parkedFrame";
-    canvas.setAttribute("aria-hidden", "true");
-    const target = p.target;
-    takeFrame(target);
-    while (frames.size >= (small.matches ? 1 : 4))
-      takeFrame(frames.keys().next().value);
+    const preview = document.createElement("div");
+    preview.className = "parkedFrame";
+    preview.setAttribute("aria-hidden", "true");
+    preview.append(canvas);
+    cachedPixels += pixels;
     frames.set(target, {
-      canvas,
+      preview, pixels, dpr: devicePixelRatio,
       expires: Date.now() + lifetime,
       timer: setTimeout(() => takeFrame(target), lifetime),
     });
