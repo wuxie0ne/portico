@@ -27,16 +27,6 @@ Terminals and multi-machine continuity take priority over breadth of tooling. A 
 
 AI tools are optional participants. Keep existing [terminal and managed agent workflows](agents.md) reliable, preserve permission boundaries and protect drafts. Expanding agent orchestration is **deferred**. The product must remain useful without an agent service, model subscription or credentials. ADE means *Agentic Development Environment* and remains in host names and commands.
 
-## Planned extension for web previews
-
-Web service preview is optional and requires a domain. The operator configures a fixed set of HTTPS hostnames, each routed to a distinct loopback port on the gateway. In Portico the user chooses which connected execution host and local service port each entry reaches. Ordinary terminal and file workflows keep their existing setup.
-
-For example, two projects can both listen on port 3001. The operator routes `tmp1.example.com` to gateway port 9001 and `tmp2.example.com` to port 9002. The user assigns the first to host A and the second to host B. Only the gateway needs an incoming route. Neither execution host needs its own tunnel.
-
-Each simultaneous preview needs a configured entry. This keeps DNS and certificate management with the operator and avoids a wildcard requirement. Revisit automatic provisioning if users routinely exhaust their entries.
-
-Before enabling reassignment, verify that an old page cannot send requests to the next target. Revoking a connection alone leaves browser state associated with the same origin. How to isolate successive uses of a hostname remains open.
-
 ## Questions worth testing
 
 - **Time to resume.** When a link stalls during a transfer, how long until the focused terminal displays correct output again? Measure recovery, queued input and resource use alongside throughput.
