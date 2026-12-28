@@ -50,13 +50,14 @@ export function initPorts() {
   const body = document.getElementById("portsBody");
   const add = document.querySelector<HTMLButtonElement>("#portAdd");
   const refresh = document.querySelector<HTMLButtonElement>("#portRefresh");
+  const hints = node(body, "div", "", "portHints");
+  const list = node(body, "div", "", "portList");
   const notice = node(body, "p");
   notice.id = "portNotice";
   notice.setAttribute("role", "status");
-  const hints = node(body, "div", "", "portHints");
-  const list = node(body, "div", "", "portList");
   const addresses = node(body, "datalist");
   addresses.id = "portAddresses";
+  const rows = new Map<string, ReturnType<typeof createRow>>();
   let snapshot: Snapshot;
   let pending: AbortController;
   let poll: number;
@@ -71,7 +72,12 @@ export function initPorts() {
   function controls() {
     add.setAttribute("aria-disabled", String(!snapshot || editing || writing));
     refresh.disabled = editing || writing;
-    list.inert = writing;
+    list.inert = editing && writing;
+    if (list.getAttribute("aria-busy") === String(writing)) return;
+    for (const b of list.querySelectorAll("button[data-action]")) {
+      if (writing) b.setAttribute("aria-disabled", "true");
+      else b.removeAttribute("aria-disabled");
+    }
     list.setAttribute("aria-busy", String(writing));
   }
   function setNotice(text: string, error = false) {
@@ -102,6 +108,7 @@ export function initPorts() {
     pending?.abort();
     window.clearTimeout(poll);
     editing = true;
+    rows.clear();
     controls();
     for (const b of list.querySelectorAll("button")) b.disabled = true;
     setNotice("");
@@ -168,54 +175,85 @@ export function initPorts() {
     addresses.replaceChildren();
     for (const entry of snapshot.addresses ?? [])
       addresses.append(new Option(entry.name, entry.address));
-    list.replaceChildren();
-    if (!snapshot.forwards.length) node(list, "p", tr("暂无端口转发"), "portEmpty");
-    for (const item of snapshot.forwards) {
-      const row = node(list, "div", "", "portRow");
-      row.dataset.id = item.id;
+    // Keep the native switch, focus and scroll anchor across writes and polls.
+    if (!rows.size) list.replaceChildren();
+    const ids = new Set(snapshot.forwards.map(item => item.id));
+    for (const [id, view] of rows) {
+      if (ids.has(id)) continue;
+      view.row.remove();
+      rows.delete(id);
+    }
+    if (!ids.size) node(list, "p", tr("暂无端口转发"), "portEmpty");
+    snapshot.forwards.forEach((item, index) => {
+      let view = rows.get(item.id);
+      if (!view) {
+        view = createRow(item);
+        rows.set(item.id, view);
+      }
+      if (list.children[index] !== view.row) list.insertBefore(view.row, list.children[index] ?? null);
+      view.update(item);
+    });
+  }
+
+  function createRow(item: Forward) {
+    const row = node(list, "div", "", "portRow");
+    row.dataset.id = item.id;
+    const route = node(row, "div", "", "portRoute");
+    const from = node(route, "code");
+    node(route, "span", "→");
+    const to = node(route, "bdi");
+    const state = node(row, "span", "", "portStatus");
+    state.setAttribute("role", "status");
+    state.id = "portState-" + item.id;
+    const actions = node(row, "div", "", "portActions");
+    const toggle = button(actions, "toggle", "");
+    toggle.setAttribute("role", "switch");
+    toggle.onclick = () => request({ action: item.enabled ? "disable" : "enable", id: item.id });
+    const modify = button(actions, "edit", "编辑", "pencil");
+    const remove = button(actions, "delete", "删除", "trash");
+    modify.onclick = () => { if (!writing) edit(row, item); };
+    remove.onclick = () => {
+      if (writing) return;
+      begin();
+      actions.replaceChildren();
+      const confirm = button(actions, "confirm", "确认删除");
+      confirm.className = "danger";
+      confirm.onclick = () => request({ action: "delete", id: item.id });
+      const dismiss = () => cancel(item.id, "delete");
+      const back = button(actions, "cancel", "取消");
+      back.onclick = dismiss;
+      actions.onkeydown = event => {
+        if (event.key === "Escape" && localKey(event)) {
+          event.preventDefault();
+          dismiss();
+        }
+      };
+      back.focus();
+    };
+    const hint = node(row, "p", "", "portWarning");
+    hint.id = "portWarning-" + item.id;
+    toggle.setAttribute("aria-describedby", state.id + " " + hint.id);
+
+    function showStatus(status: Forward["status"] | "pending" = item.status) {
+      state.dataset.status = status;
+      const label = tr(status === "pending" ? (item.enabled ? "正在停用…" : "正在启用…") : states[status]);
+      if (state.textContent !== label) state.textContent = label;
+    }
+
+    function update(next: Forward) {
+      item = next;
       const ip = item.address.includes(":") ? "[" + item.address + "]" : item.address;
       const source = ip + ":" + item.port;
       const target = hostName(item.host) + ":" + item.targetPort;
-      const route = node(row, "div", "", "portRoute");
-      node(route, "code", source);
-      node(route, "span", "→");
-      node(route, "bdi", target);
-      const state = node(row, "span", tr(states[item.status]), "portStatus");
-      state.dataset.status = item.status;
-      const actions = node(row, "div", "", "portActions");
-      const toggle = button(actions, "toggle", "");
-      toggle.setAttribute("role", "switch");
+      from.textContent = source;
+      to.textContent = target;
+      hint.textContent = warning(item.address);
+      showStatus();
       toggle.setAttribute("aria-checked", String(item.enabled));
       toggle.setAttribute("aria-label", source + " → " + target);
-      toggle.onclick = () => request({ action: item.enabled ? "disable" : "enable", id: item.id });
-      const modify = button(actions, "edit", "编辑", "pencil");
-      const remove = button(actions, "delete", "删除", "trash");
       modify.disabled = remove.disabled = item.enabled;
-      modify.onclick = () => edit(row, item);
-      remove.onclick = () => {
-        begin();
-        actions.replaceChildren();
-        const confirm = button(actions, "confirm", "确认删除");
-        confirm.className = "danger";
-        confirm.onclick = () => request({ action: "delete", id: item.id });
-        const dismiss = () => cancel(item.id, "delete");
-        const back = button(actions, "cancel", "取消");
-        back.onclick = dismiss;
-        actions.onkeydown = event => {
-          if (event.key === "Escape" && localKey(event)) {
-            event.preventDefault();
-            dismiss();
-          }
-        };
-        back.focus();
-      };
-      const warn = warning(item.address);
-      if (warn) {
-        const hint = node(row, "p", warn, "portWarning");
-        hint.id = "portWarning-" + item.id;
-        toggle.setAttribute("aria-describedby", hint.id);
-      }
     }
+    return { row, showStatus, update };
   }
 
   async function request(change?: Change, force = false) {
@@ -227,7 +265,13 @@ export function initPorts() {
     const source = document.activeElement as HTMLElement;
     writing = !!change;
     controls();
-    if (change) setNotice(tr("保存中…"));
+    const switching = change?.action === "enable" || change?.action === "disable";
+    const view = switching ? rows.get(change.id) : undefined;
+    let delay: number;
+    if (view) {
+      setNotice("");
+      delay = window.setTimeout(() => view.showStatus("pending"), 200);
+    } else if (change) setNotice(tr("保存中…"));
     let reload = false;
     try {
       const res = await requestPorts(signal, previous, change);
@@ -250,10 +294,10 @@ export function initPorts() {
       editing = writing = false;
       if (change || force || !previous || JSON.stringify(data) !== JSON.stringify(previous)) {
         render();
-        if (change && (focus === document.body || focus === source)) {
+        if (change && !switching && (focus === document.body || focus === source)) {
           const id = change.id ?? data.forwards.find(f => !previous.forwards.some(p => p.id === f.id))?.id;
           focusRow(id ?? "");
-        } else if (focusedRow) focusRow(focusedRow.dataset.id, focus.dataset.action);
+        } else if (focusedRow && !focus.isConnected) focusRow(focusedRow.dataset.id, focus.dataset.action);
       }
       if (change || force || !previous || readFailed) setNotice("");
     } catch {
@@ -264,10 +308,12 @@ export function initPorts() {
         reload = true;
       } else readFailed = true;
     } finally {
+      window.clearTimeout(delay);
       if (!signal.aborted) {
         writing = false;
         controls();
-        if (change && source.isConnected && document.activeElement === document.body) source.focus();
+        view?.showStatus();
+        if (change && !switching && source.isConnected && document.activeElement === document.body) source.focus();
         if (reload) {
           render();
           void request();
@@ -286,6 +332,7 @@ export function initPorts() {
     opened = visible();
     pending?.abort();
     window.clearTimeout(poll);
+    rows.clear();
     snapshot = undefined;
     editing = writing = false;
     list.replaceChildren();

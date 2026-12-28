@@ -31,6 +31,8 @@ export const messages = Object.freeze({
   "目标主机": "Target host",
   "选择主机": "Select host",
   "目标端口": "Target port",
+  "正在启用…": "Enabling…",
+  "正在停用…": "Disabling…",
   "监听中": "Listening",
   "主机不可用": "Host unavailable",
   "端口已占用，解决后请重新启用": "Port in use. Free it, then switch off and on.",

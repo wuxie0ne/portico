@@ -150,7 +150,7 @@ Clearing site data resets browser preferences and signs you out. The shared layo
 
 ## Forward a TCP port
 
-Suppose two execution hosts each run a web app on `127.0.0.1:3001`. On a desktop or phone, open **Settings → Ports** or search for `>ports` in Quick switch.
+Suppose two execution hosts each run a web app on `127.0.0.1:3001`. On a desktop or phone, open **Settings → Ports** or type `>po`, `>tcp` or `>端` in Quick switch and choose **Port forwarding**.
 
 1. Choose **+**. Keep the gateway IP at `127.0.0.1`, enter gateway port `9001`, select the first host, enter target port `3001` and save. The new row starts off.
 2. Check the address and target, then switch the row on. Repeat with gateway port `9002` and the second host.

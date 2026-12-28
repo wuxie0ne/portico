@@ -304,7 +304,21 @@ export function initCommands() {
         settings: entry("settings", click("#machineOpen")),
       } satisfies Record<Action, ReturnType<typeof entry>>;
     }
-    function commands() {
+    function commands(terms: string[]) {
+      // A session name or path in the detail should not bury a command title.
+      function rank(key: string, aliases: string) {
+        if (!terms[0]) return 0;
+        const names = [searchable(key), searchable(messages[key]), ...searchable(aliases).split(/\s+/)];
+        if (names.includes(terms.join(" "))) return 0;
+        const words = names.flatMap(name => name.split(/\s+/));
+        return terms.reduce((score, term) => {
+          if (names.some(name => name.startsWith(term))) return score + 1;
+          if (words.some(word => word.startsWith(term))) return score + 2;
+          if (names.some(name => name.includes(term))) return score + 3;
+          return score + 4;
+        }, 0);
+      }
+
       const keyHint = hint("switcher");
       const pane = active, target = pane.target;
       const connected = target && pane.socket?.readyState === 1 && pane.term;
@@ -322,6 +336,7 @@ export function initCommands() {
           detail,
           hint,
           text: [key, messages[key], detail, aliases],
+          rank: rank(key, aliases),
         });
       }
       const bindings = workspaceCommands();
@@ -444,7 +459,7 @@ export function initCommands() {
       if (!small.matches)
         add("工作区布局预设", "split", () => openPresetDialog?.());
       add("活动总览", "activity", () => $("#overviewOpen").click());
-      add("端口转发", "network", () => $("#portsOpen").click(), tr("设置"), "", "ports TCP");
+      add("端口转发", "network", () => $("#portsOpen").click(), tr("设置"), "", "ports TCP forward 映射");
       add("刷新会话", "refresh", () => refresh());
       add("切换明暗主题", "theme", () => {
         const select = $("#theme");
@@ -472,7 +487,7 @@ export function initCommands() {
           $("#machineOpen").click();
           $("#pairOpen").click();
         }, tr("设置"), "", "pair tailscale 配对");
-      return items;
+      return items.sort((a, b) => a.rank - b.rank);
     }
     let prompts;
     function mode() {
@@ -542,7 +557,7 @@ export function initCommands() {
         el.setAttribute("aria-pressed", String(el.dataset.mode === prefix));
       const matches = files ? fileFinder.search(query) : null;
       const terms = !files && searchable(query).trim().split(/\s+/);
-      rows = matches?.rows ?? (history ? prompts() : actions ? commands() : sessions()).filter((row) => {
+      rows = matches?.rows ?? (history ? prompts() : actions ? commands(terms) : sessions()).filter((row) => {
         if (apps && !row.programs.length) return false;
         if (attention && !["blocked", "error"].includes(row.state)) return false;
         const value = searchable((apps ? row.programs : row.text).join(" "));
