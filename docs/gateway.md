@@ -62,7 +62,7 @@ The installer leaves custom units, drop-ins and unrelated command symlinks untou
 
 Save edits and drafts and finish transfers. [Verify the new executable](#get-the-executable). Run **update from that new executable** on the gateway machine.
 
-When building locally in a Git worktree, each checkout has its own ignored `dist/` directory. Fast-forwarding a branch leaves the previous executable there. In the checkout containing the desired commit, run `mise run web-build && ./dist/portico update` instead of using an existing binary from another checkout. Development builds can all report `Portico dev`. To verify the active binary on Linux, compare `sha256sum ./dist/portico ~/.local/bin/portico` after the update.
+When building locally in a Git worktree, each checkout has its own `node_modules/` and `dist/`. Fast-forwarding a branch leaves both in place. The build runs `npm ci` when the dependency manifests are newer than the local npm installation or the installation is missing. Use `mise run setup-ui` to repair a partial installation. In the checkout containing the desired commit, run `mise run web-build && ./dist/portico update` instead of using an existing binary from another checkout. Development builds can all report `Portico dev`. To verify the active binary on Linux, compare `sha256sum ./dist/portico ~/.local/bin/portico` after the update.
 
 ```sh
 ./portico-linux-amd64 update

@@ -26,7 +26,14 @@ uv venv --allow-existing --python "$(mise which python)" .venv
 uv pip sync --python .venv/bin/python tests/requirements.txt
 """
 
+[tasks.ui-deps]
+description = "Sync this checkout's browser dependencies when the lockfile changes"
+sources = ["package.json", "package-lock.json"]
+outputs = ["node_modules/.package-lock.json"]
+run = "npm ci --ignore-scripts --prefer-offline --no-audit --no-fund"
+
 [tasks.build]
+depends = ["ui-deps"]
 description = "Check production types and build browser assets"
 sources = ["scripts/*.ts", "frontend/**/*.ts", "tsconfig.json", "editor.ts", "markdown.ts", "static/ghostty-engine.ts", "static/ghostty-web.d.ts", "tsconfig.ui.json", "scripts/tsconfig.json", "package.json", "package-lock.json"]
 outputs = ["static/ghostty-engine.js", "static/editor.bundle.js", "static/app.bundle.js"]
@@ -123,6 +130,7 @@ description = "Check documentation links and commands"
 run = "node scripts/check-docs.ts"
 
 [tasks.check-ui]
+depends = ["ui-deps"]
 description = "Check frontend contracts, translations and models without a gateway or browser"
 run = """
 npm run lint
