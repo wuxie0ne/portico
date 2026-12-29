@@ -1,12 +1,16 @@
-import { $, element } from "./dom.ts";
+import { $, element, icon } from "./dom.ts";
 import { setMessage, tr } from "./i18n.ts";
+import { openReview } from "./inbox-review.ts";
+import {
+  comments, createDraft, hasDraft, replyWords, reviewFeedback, reviewFor, unfinished, type InboxDraft, type Review,
+} from "../workspace/inbox-review.ts";
 import { reply, snapshot, thread, threads, type Row, type Thread } from "../transport/inbox.ts";
 
 let enabled = false;
 let active: AbortController | undefined;
 let selected = "";
-const drafts = new Map<string, { words: string; revision: string; uncertain: boolean }>();
-export const hasInboxWork = () => drafts.size > 0;
+const drafts = new Map<string, InboxDraft>();
+export const hasInboxWork = () => [...drafts.values()].some(hasDraft);
 
 export function stopInbox(clear: boolean) {
   active?.abort();
@@ -79,7 +83,8 @@ function open(id: string) {
       item.className = "inboxRow";
       element("small", [row.project.name, new Date(row.last_at).toLocaleString()].join(" · "), item);
       element("bdi", title(row), item);
-      if (drafts.has(row.thread_id)) setMessage(element("small", "", item), "有未发送的回复");
+      const draft = drafts.get(row.thread_id);
+      if (draft && hasDraft(draft)) setMessage(element("small", "", item), "有未发送的回复");
       item.onclick = () => { open(row.thread_id); back.focus(); };
     }
   }
@@ -88,15 +93,59 @@ function open(id: string) {
     $("#plannotatorIdentity").textContent = title(t);
     $("#plannotatorOrigin").textContent = t.project.name;
     const renders: Promise<void>[] = [];
+    const draft = drafts.get(id) || createDraft(t.revision);
+    if (!hasDraft(draft)) draft.revision = t.revision;
+    const versions = new Map<string, Review[]>();
+    const badges: (() => void)[] = [];
+    let preview = () => {};
+    let sync = () => {};
+    function bindReview(attachment: HTMLButtonElement, review: Review, group: Review[]) {
+      const badge = element("span", "", attachment);
+      const count = () => {
+        const n = review.draft.annotations.length;
+        badge.textContent = review.draft.pending ? tr("待完成") : n ? String(n) : "";
+        badge.hidden = !badge.textContent;
+      };
+      badges.push(count);
+      count();
+      attachment.onclick = () => openReview(review, group, signal, () => {
+        drafts.set(id, draft);
+        for (const refreshBadge of badges) refreshBadge();
+        sync();
+      }, preview);
+    }
     for (const m of t.messages) {
       const card = element("div", "", body);
       card.className = "inboxCard";
       const author = m.author.name || m.author.host || m.author.kind;
-      element("small", author + " · " + new Date(m.created_at).toLocaleString(), card);
+      const heading = element("div", "", card);
+      heading.className = "inboxHeading";
+      element("small", author + " · " + new Date(m.created_at).toLocaleString(), heading);
+      const text = m.own_words || m.body;
+      if (m.author.kind === "agent" && !m.attachments?.length && text?.trim()) {
+        const read = element("button", "", heading);
+        read.className = "inboxRead";
+        setMessage(read, "审阅正文");
+        const review = reviewFor(draft, m.id, { name: title(t), body: text });
+        bindReview(read, review, [review]);
+      }
       const source = element("div", "", card);
       source.dataset.quote = author;
-      renders.push(markdown(source, m.own_words || m.body, signal));
+      renders.push(markdown(source, text, signal));
       for (const file of m.attachments || []) {
+        if (file.kind === "markdown") {
+          const attachment = element("button", "", card);
+          attachment.className = "inboxAttachment";
+          icon(attachment, "paperclip");
+          element("bdi", file.name, attachment);
+          element("code", file.sent_sha256.slice(0, 10), attachment);
+          const review = reviewFor(draft, m.id, file);
+          const group = versions.get(file.name) || [];
+          group.push(review);
+          versions.set(file.name, group);
+          bindReview(attachment, review, group);
+          continue;
+        }
         const details = element("details", "", card);
         element("summary", file.name, details);
         const content = element("div", "", details);
@@ -108,15 +157,14 @@ function open(id: string) {
           try {
             const text = await snapshot(file, signal);
             note.remove();
-            if (file.kind === "markdown") await markdown(content, text, signal);
-            else element("pre", text, content);
+            element("pre", text, content);
           } catch {
             setMessage(note, "无法读取发送时的附件");
           }
         };
       }
     }
-    if (t.target) compose(t, root, body, status, signal);
+    if (t.target) ({ sync, preview } = compose(t, root, body, status, signal, draft));
     await Promise.all(renders);
     if (!signal.aborted && t.messages.length > 1) body.lastElementChild?.scrollIntoView({ block: "start" });
   }
@@ -161,11 +209,18 @@ function open(id: string) {
   void refresh();
 }
 
-function compose(t: Thread, root: HTMLElement, body: HTMLElement, status: HTMLElement, signal: AbortSignal) {
+function compose(t: Thread, root: HTMLElement, body: HTMLElement, status: HTMLElement, signal: AbortSignal, draft: InboxDraft) {
   const id = t.thread_id;
   const target = t.messages.find(m => m.id === t.target)!.author;
   const form = element("div", "", root);
   form.className = "inboxReply";
+  const details = element("details", "", form);
+  details.className = "inboxFeedback";
+  const summary = element("summary", "", details);
+  const content = element("pre", "", details);
+  const pending = element("small", "", form);
+  pending.className = "inboxPending";
+  setMessage(pending, "还有未完成的批注，请打开文档继续或取消");
   const input = element("textarea", "", form);
   input.rows = 3;
   input.dataset.msgPlaceholder = input.dataset.msgAriaLabel = "回复或选中原文后引用";
@@ -176,22 +231,44 @@ function compose(t: Thread, root: HTMLElement, body: HTMLElement, status: HTMLEl
   const quote = element("button", "", form);
   setMessage(quote, "引用选段");
   quote.hidden = true;
+  const discard = element("button", "", form);
+  setMessage(discard, "清除本地草稿");
+  discard.onclick = () => {
+    if (blocked || signal.aborted || !window.confirm(tr("清除本页这条讨论的回复草稿和批注？已发送的消息会保留。"))) return;
+    drafts.delete(id);
+    open(id);
+  };
   const send = element("button", "", form);
   send.className = "primary";
   setMessage(send, "发送回复");
   let blocked = false;
-  const draft = drafts.get(id) || { words: "", revision: t.revision, uncertain: false };
+
   input.value = draft.words;
-  send.disabled = !draft.words.trim();
+  function sync() {
+    const reviews = comments(draft);
+    const count = reviews.reduce((n, r) => n + r.draft.annotations.length, 0);
+    details.hidden = !count;
+    summary.textContent = tr("批注反馈") + " · " + count;
+    const text = reviewFeedback(draft);
+    if (content.textContent !== text) content.textContent = text;
+    pending.hidden = !unfinished(draft);
+    discard.hidden = blocked || !hasDraft(draft) || (!draft.uncertain && draft.revision === t.revision);
+    send.disabled = blocked || !pending.hidden || (!count && !draft.words.trim()) ||
+      reviews.some(r => !r.draft.feedback.trim());
+  }
+  sync();
   if (draft.uncertain || draft.revision !== t.revision) {
     setMessage(status, "请核对最新讨论和收件人，避免重复发送");
     status.hidden = false;
   }
   input.oninput = () => {
     draft.words = input.value;
-    if (draft.words) drafts.set(id, draft);
-    else drafts.delete(id);
-    send.disabled = blocked || !draft.words.trim();
+    if (hasDraft(draft)) drafts.set(id, draft);
+    else {
+      draft.uncertain = false;
+      draft.revision = t.revision;
+    }
+    sync();
   };
   let excerpt = "";
   document.addEventListener("selectionchange", () => {
@@ -216,11 +293,19 @@ function compose(t: Thread, root: HTMLElement, body: HTMLElement, status: HTMLEl
   send.onclick = async () => {
     if ((draft.uncertain || draft.revision !== t.revision) &&
         !window.confirm(tr("已核对最新讨论，仍要发送这份草稿吗？"))) return;
+    const words = replyWords(draft);
+    if (new Blob([JSON.stringify(words)]).size > 127 * 1024) {
+      setMessage(status, "回复过长，请精简后发送");
+      status.hidden = false;
+      return;
+    }
     blocked = draft.uncertain = true;
+    discard.hidden = true;
+    for (const item of body.querySelectorAll<HTMLButtonElement>(".inboxAttachment, .inboxRead")) item.disabled = true;
     input.disabled = quote.disabled = send.disabled = true;
     $("#plannotatorBack").disabled = $("#plannotatorReload").disabled = true;
     try {
-      const result = await reply(t, draft.words, signal);
+      const result = await reply(t, words, signal);
       if (signal.aborted) return;
       if (result === "sent") {
         drafts.delete(id);
@@ -234,6 +319,14 @@ function compose(t: Thread, root: HTMLElement, body: HTMLElement, status: HTMLEl
     }
     status.hidden = false;
     input.disabled = quote.disabled = false;
+    for (const item of body.querySelectorAll<HTMLButtonElement>(".inboxAttachment, .inboxRead")) item.disabled = false;
     $("#plannotatorBack").disabled = $("#plannotatorReload").disabled = false;
+  };
+  return {
+    sync,
+    preview() {
+      details.open = true;
+      summary.focus();
+    },
   };
 }

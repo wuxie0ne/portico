@@ -74,7 +74,7 @@ const browserGlobals: Rule.RuleModule = {
 
 function check(filename: string, probe = false) {
   const results = linter.verify(read(filename), {
-    files: ["**/*.ts"],
+    files: ["**/*.ts", "**/*.tsx"],
     plugins: { portico: { rules: { translated, browserGlobals } } },
     languageOptions: { parser, sourceType: "module", globals: globals.browser },
     rules: {
@@ -105,6 +105,9 @@ for (const name of readdirSync("frontend/app")) {
 }
 for (const file of ["editor.ts", "markdown.ts", "static/ghostty-engine.ts"])
   check(file);
+
+for (const name of readdirSync("reader"))
+  if (/\.tsx?$/.test(name)) check("reader/" + name);
 
 // The HTML supplies original text for the runtime template bindings.
 const html = read("static/index.html");

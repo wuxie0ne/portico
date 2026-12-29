@@ -86,3 +86,63 @@ func TestPrecompressedRuntime(t *testing.T) {
 		t.Fatal("sidecar exposed")
 	}
 }
+
+func TestSandboxedReaderAssets(t *testing.T) {
+	js, _ := asset([]byte("export {}")).compressed()
+	css, _ := asset([]byte("body{}")).compressed()
+	h, err := New(fstest.MapFS{
+		"index.html":                  {Data: []byte("index")},
+		"app.bundle.js":               {Data: []byte("application")},
+		"reader.bundle.js.gz":         {Data: js},
+		"reader.bundle.css.gz":        {Data: css},
+		"reader-chunk-AB2C3456.js.gz": {Data: js},
+		"reader-asset-12345678.woff2": {Data: []byte("font")},
+		"reader-secret.js":            {Data: []byte("other")},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	get := func(url, encoding, key, value string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest("GET", url, nil)
+		r.Header.Set("Origin", "null")
+		r.Header.Set("Accept-Encoding", encoding)
+		if key != "" {
+			r.Header.Set(key, value)
+		}
+		h.ServeHTTP(w, r)
+		return w
+	}
+	for _, tc := range []struct {
+		url, mime, body string
+		immutable       bool
+	}{
+		{"/reader.bundle.js", "text/javascript", "export {}", false},
+		{"/reader.bundle.css", "text/css; charset=utf-8", "body{}", false},
+		{"/reader-chunk-AB2C3456.js", "text/javascript", "export {}", true},
+		{"/reader-asset-12345678.woff2", "font/woff2", "font", true},
+	} {
+		w := get(tc.url, "gzip;q=0", "", "")
+		headers := w.Header()
+		if w.Code != 200 || w.Body.String() != tc.body || headers.Get("Content-Type") != tc.mime ||
+			headers.Get("Access-Control-Allow-Origin") != "*" || headers.Get("Access-Control-Allow-Credentials") != "" ||
+			strings.Contains(headers.Get("Cache-Control"), "immutable") != tc.immutable {
+			t.Errorf("reader response %s %d %v", tc.url, w.Code, headers)
+		}
+		if next := get(tc.url, "gzip", "If-None-Match", headers.Get("ETag")); next.Code != 304 || next.Header().Get("Access-Control-Allow-Origin") != "*" {
+			t.Errorf("cannot revalidate %s", tc.url)
+		}
+	}
+	if compressed := get("/reader.bundle.js", "gzip", "", ""); compressed.Header().Get("Content-Encoding") != "gzip" || compressed.Body.String() != string(js) {
+		t.Fatal("did not serve the embedded gzip representation")
+	}
+	if part := get("/reader.bundle.js", "gzip", "Range", "bytes=1-2"); part.Code != 206 || part.Body.String() != "xp" {
+		t.Fatal("did not serve identity range")
+	}
+	for _, url := range []string{"/", "/app.bundle.js", "/reader-secret.js", "/reader.bundle.js.gz"} {
+		w := get(url, "", "", "")
+		if w.Header().Get("Access-Control-Allow-Origin") != "" || (strings.HasSuffix(url, ".gz") && w.Code != 404) {
+			t.Errorf("exposed %s", url)
+		}
+	}
+}

@@ -66,3 +66,30 @@ func TestWorkspaceInbox(t *testing.T) {
 		f.call(t, "POST", url+"/reply", remoteTestOrigin, cookie, body, status)
 	}
 }
+
+func TestReaderLoginAndIsolation(t *testing.T) {
+	f := testAuth(t)
+	path := remoteTestOrigin + "/api/plannotator/reader"
+	cookie := f.signIn(t, remoteTestOrigin, f.code())
+	f.call(t, "GET", path, "", cookie, "", 404)
+	registerInbox(f.mux, filepath.Join(t.TempDir(), "private"))
+	f.call(t, "GET", path, "", "", "", 401)
+	r := httptest.NewRequest("GET", path, nil)
+	r.Header.Set("Cookie", cookie)
+	res := httptest.NewRecorder()
+	f.guard(f.mux).ServeHTTP(res, r)
+	if res.Code != 200 {
+		t.Fatalf("reader status %d", res.Code)
+	}
+	h := res.Header()
+	if h.Get("Cache-Control") != "no-store" || h.Get("Referrer-Policy") != "no-referrer" || h.Get("Access-Control-Allow-Origin") != "" {
+		t.Fatal("private reader page must remain local")
+	}
+	policy := h.Get("Content-Security-Policy")
+	if !strings.Contains(policy, "default-src 'none'") || !strings.Contains(policy, "sandbox allow-scripts;") || strings.Contains(policy, "allow-same-origin") || !strings.Contains(policy, "frame-ancestors 'self'") || strings.Contains(policy, "connect-src") {
+		t.Fatalf("unexpected reader policy %s", policy)
+	}
+	if !strings.Contains(res.Body.String(), "/reader.bundle.js") || strings.Contains(res.Body.String(), "private") {
+		t.Fatal("expected empty reader shell")
+	}
+}

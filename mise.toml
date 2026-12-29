@@ -36,8 +36,8 @@ run = "pnpm install --frozen-lockfile --ignore-scripts"
 [tasks.build]
 depends = ["ui-deps"]
 description = "Check production types and build browser assets"
-sources = ["scripts/*.ts", "frontend/**/*.ts", "tsconfig.json", "editor.ts", "markdown.ts", "static/ghostty-engine.ts", "static/ghostty-web.d.ts", "tsconfig.ui.json", "scripts/tsconfig.json", "package.json", "pnpm-lock.yaml"]
-outputs = ["static/ghostty-engine.js", "static/editor.bundle.js", "static/app.bundle.js"]
+sources = ["scripts/*.ts", "frontend/**/*.ts", "reader/**/*.tsx", "reader/**/*.ts", "reader/**/*.css", "tsconfig.reader.json", "scripts/reader.NOTICE", "tsconfig.json", "editor.ts", "markdown.ts", "static/ghostty-engine.ts", "static/ghostty-web.d.ts", "tsconfig.ui.json", "scripts/tsconfig.json", "package.json", "pnpm-lock.yaml"]
+outputs = ["static/ghostty-engine.js", "static/editor.bundle.js", "static/app.bundle.js", "static/reader.bundle.js", "static/reader.bundle.css", "static/reader.LICENSE"]
 run = "pnpm run build"
 
 [tasks.web-build]

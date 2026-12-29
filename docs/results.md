@@ -10,9 +10,23 @@ These comparisons document decisions on particular builds. Rerun the same worklo
 | Can I select a terminal while its status changes? | [Quick switch during progress updates](#choosing-a-terminal-during-progress-updates) |
 | Why does text repaint after I stop scrolling? | [Scrollback redraws](#scrollback-redraws) and [terminal motion](#terminal-motion) |
 | Can I type while output or uploads compete for the link? | [Limited links](#limited-network-links) and [uplink pressure](#terminal-uplink-pressure-and-diagnostics--2026-12-26) |
+| What loads when a reader opens a Markdown attachment? | [Workspace document review](#workspace-document-review) |
 | What delays the first usable screen? | [Startup](#application-module-startup--2026-12-26) and [first edit](#cold-text-editor--2026-12-26) |
 | What survives a switch or reconnect? | [Input switching](#local-input-switching--2026-12-26) and [copy after reconnect](#copy-after-reconnect) |
 | Why did the runtime and renderer change? | [Gateway migration](#gateway-migration--2026-12-26) and [terminal engine comparison](#terminal-engine-comparison) |
+
+## Workspace document review
+
+On 2026-12-29, headless Chromium at 1370 × 860 opened the Markdown attachment from the [isolated Inbox scenario](../tests/plannotator_live.py) on a loopback gateway. Each run used a fresh browser and private Plannotator 0.29.60. The previous inline preview (`4530067`) and the initial component build ran in A–B–B–A order. The compressed application script grew from 230,342 to 232,288 bytes. Neither requested any reviewer resource before selecting the attachment. The executable grew from about 17.3 to 23.7 MB, including lazy diagram and language modules and licenses. Opening the first heading in the inline preview took 48–54 ms. The full reader with local annotations took 295–298 ms.
+
+In a second A–B–B–A comparison, start Chrome network emulation immediately before clicking the attachment, with 120 ms latency, 1,250,000 B/s down and 500,000 B/s up. Measure from the click to a visible first heading, wait 900 ms and count reader response bodies and requests. Reopen the same attachment without clearing browser caches. Both builds use the same viewer, stylesheet, local API and document. Only the entry module differs.
+
+| Initial module loading | Cold first heading | Repeat first heading | Cold reader bytes | Requests |
+| --- | --- | --- | ---: | ---: |
+| Viewer imports static chunks after its download | 1518, 1519 ms | 420, 417 ms | 607,636 | 22 |
+| Small entry imports viewer and static chunks together | 1017, 1023 ms | 417, 410 ms | 607,857 | 23 |
+
+Keep the parallel imports while they improve delayed cold opens. The extra request can cost more on a different link. These small samples exclude real phones, the production proxy and document-specific diagram or comparison loads. Remeasure before extrapolating to a different dependency graph.
 
 ## Choosing a terminal during progress updates
 

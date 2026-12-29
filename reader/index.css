@@ -1,0 +1,155 @@
+@import "@plannotator/ui/styles.css";
+@import "@plannotator/ui/comment-card.css";
+
+/* This sheet and Plannotator's global theme live only in the reader frame. */
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+body {
+  font-family: Inter, system-ui, sans-serif;
+  background: var(--card);
+  color: var(--foreground);
+}
+#root {
+  display: flex;
+  flex-direction: column;
+  --reader-rule: color-mix(in srgb, var(--foreground) 11%, transparent);
+}
+#readerTools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--reader-rule);
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+#readerTools > span {
+  margin-inline: auto;
+  font-size: 12px;
+}
+#readerTools button {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 7px;
+  padding: 6px 10px;
+  min-height: 32px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+#readerTools button:hover,
+#readerTools [aria-expanded="true"] {
+  background: var(--surface-1, var(--muted));
+  color: var(--foreground);
+}
+#readerTools button:focus-visible,
+#readerOutline button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+#readerBody {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+#readerScroll {
+  flex: 1;
+  min-width: 0;
+  isolation: isolate;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-inline: clamp(18px, 4vw, 56px);
+}
+#readerScroll > div { margin-inline: auto; }
+#readerScroll [data-doc-text-root] { overflow-wrap: anywhere; }
+#readerScroll [data-doc-text-root] > :last-child { margin-bottom: 12vh; }
+#readerOutline, #readerList {
+  min-height: 0;
+  flex-shrink: 0;
+  background: var(--card);
+}
+#readerOutline {
+  width: clamp(190px, 20vw, 268px);
+  overflow: auto;
+  padding: 10px 4px;
+  border-right: 1px solid var(--reader-rule);
+}
+#readerList {
+  width: clamp(264px, 27vw, 356px);
+  border-left: 1px solid var(--reader-rule);
+}
+/* AnnotationPanel can open several editors but only restores one. Remove
+   this guard when it can keep all pending edits across a remount. */
+#readerList:is(:has([data-annotation-id] textarea), [data-resume-edit]) button[title="Edit annotation"] {
+  display: none;
+}
+@media (max-width: 819px) {
+  #readerTools { padding: 2px 4px; }
+  #readerTools button { min-height: 44px; min-width: 44px; padding-inline: 8px; }
+  #readerTools > span { font-size: 0; }
+  #readerOutline, #readerList {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    width: min(100%, 400px);
+    box-shadow: 0 8px 24px #0002;
+  }
+  #readerList { left: auto; }
+  #readerOutline button { min-height: 44px; }
+  #readerScroll { scrollbar-gutter: auto; }
+}
+@media (max-width: 380px) {
+  #readerTools button { gap: 4px; font-size: 12px; padding-inline: 6px; }
+}
+#readerPending {
+  margin-inline: auto;
+  color: var(--primary);
+}
+body:has([data-comment-popover]) #readerPending,
+#root:has(#readerList:not([hidden]) textarea) #readerPending { visibility: hidden; }
+#readerRecovery {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: var(--surface-1);
+  padding: 8px;
+  font-size: 13px;
+}
+#readerRecovery textarea { flex: 1; min-width: 0; }
+#readerRecovery button { min-height: 44px; cursor: pointer; }
+@media (max-width: 550px) {
+  #readerTools:has(#readerPending) button span { display: none; }
+}
+@media (max-width: 400px) {
+  #readerGlobal svg { display: none; }
+  #readerTools:has(#readerPending) #readerGlobal svg { display: block; }
+}
+@media (max-width: 350px) {
+  #readerTools button span { display: none; }
+  #readerGlobal svg { display: block; }
+}
+#readerVersions {
+  background: var(--card);
+  border-bottom: 1px solid var(--reader-rule);
+  padding: 10px 16px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+#readerDiff { flex: 1; min-height: 0; }
+#readerDiff > p { padding: 16px; }
+
+/* Upstream hides discard on phones. A pending comment blocks sending,
+   so keep the same explicit exit available in both layouts. */
+.pn-cbox[data-phone] [data-comment-card-discard] {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+}

@@ -7,6 +7,7 @@ import (
 	"compress/gzip"
 	"crypto/sha256"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/http"
 	"path"
@@ -23,23 +24,28 @@ var dependencies = map[string][]string{
 	"style.css":           {"mono.woff2", "bold.woff2", "symbols.woff2", "nerd.woff2"},
 }
 var (
-	groups     = regexp.MustCompile(`(?s)<!-- bundle -->(.*?)<!-- /bundle -->`)
-	references = regexp.MustCompile(`(?:src|href)="/([a-z0-9.-]+\.(?:js|css|woff2|svg|png|webmanifest))"`)
+	readerChunk = regexp.MustCompile(`^reader-(chunk-[A-Z0-9]{8}\.js|asset-[A-Z0-9]{8}\.(woff2|png|webp))$`)
+	groups      = regexp.MustCompile(`(?s)<!-- bundle -->(.*?)<!-- /bundle -->`)
+	references  = regexp.MustCompile(`(?:src|href)="/([a-z0-9.-]+\.(?:js|css|woff2|svg|png|webmanifest))"`)
 )
 
 type file struct {
 	data, brotli []byte
 	version      string
-	compressed   func() []byte
+	compressed   func() ([]byte, error)
+}
+
+func readerResource(name string) bool {
+	return name == "reader.bundle.js" || name == "reader.bundle.css" || readerChunk.MatchString(name)
 }
 
 func asset(data []byte) *file {
-	return &file{data: data, version: fmt.Sprintf("%x", sha256.Sum256(data))[:24], compressed: sync.OnceValue(func() []byte {
+	return &file{data: data, version: fmt.Sprintf("%x", sha256.Sum256(data))[:24], compressed: sync.OnceValues(func() ([]byte, error) {
 		var out bytes.Buffer
 		w := gzip.NewWriter(&out)
 		_, _ = w.Write(data)
 		_ = w.Close()
-		return out.Bytes()
+		return out.Bytes(), nil
 	})}
 }
 
@@ -57,9 +63,27 @@ func New(root fs.FS, dev fs.FS) (http.Handler, error) {
 	}
 	for _, entry := range entries {
 		name := entry.Name()
+		// The optional reviewer has hundreds of language and diagram modules.
+		// Their filenames are content hashes. Read from the immutable embedded
+		// filesystem on demand without retaining another copy on the heap.
+		if original, ok := strings.CutSuffix(name, ".gz"); ok && readerChunk.MatchString(original) {
+			base[original] = &file{
+				version:    original,
+				compressed: func() ([]byte, error) { return fs.ReadFile(root, name) },
+			}
+			continue
+		}
 		data, err := fs.ReadFile(root, name)
 		if err != nil {
 			return nil, err
+		}
+		if original, ok := strings.CutSuffix(name, ".gz"); ok && readerResource(original) {
+			// Browser requests normally use this representation directly.
+			base[original] = &file{
+				version:    fmt.Sprintf("%x", sha256.Sum256(data))[:24],
+				compressed: func() ([]byte, error) { return data, nil },
+			}
+			continue
 		}
 		if original, ok := strings.CutSuffix(name, ".br"); ok {
 			// fs.ReadDir is sorted. A sidecar follows its uncompressed file.
@@ -84,6 +108,9 @@ func New(root fs.FS, dev fs.FS) (http.Handler, error) {
 		if r.URL.Path == "/" || r.URL.Path == "/index.html" {
 			changed := false
 			for name, f := range base {
+				if readerChunk.MatchString(name) {
+					continue
+				}
 				if data, err := fs.ReadFile(dev, name); err == nil && !bytes.Equal(data, f.data) {
 					base[name] = asset(data)
 					changed = true
@@ -170,7 +197,12 @@ func (a *assets) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	h := w.Header()
 	h.Set("Cache-Control", "no-cache")
-	if name != "index.html" && expected == f.version {
+	// The sandboxed reader has an opaque origin. Only public viewer assets
+	// can be imported there, without credentials or authenticated API access.
+	if r.Method == http.MethodGet && readerResource(name) {
+		h.Set("Access-Control-Allow-Origin", "*")
+	}
+	if readerChunk.MatchString(name) || (name != "index.html" && expected == f.version) {
 		h.Set("Cache-Control", "public, max-age=31536000, immutable")
 	}
 	data := f.data
@@ -188,6 +220,8 @@ func (a *assets) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.Set("Content-Type", "application/manifest+json")
 	case ".png":
 		h.Set("Content-Type", "image/png")
+	case ".webp":
+		h.Set("Content-Type", "image/webp")
 	case ".svg":
 		h.Set("Content-Type", "image/svg+xml")
 	case ".woff2":
@@ -197,20 +231,39 @@ func (a *assets) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if ext == ".html" || ext == ".js" || ext == ".css" || ext == ".wasm" {
 		h.Add("Vary", "Accept-Encoding")
-		if r.Header.Get("Range") == "" {
-			header := r.Header.Get("Accept-Encoding")
-			switch {
-			case f.brotli != nil && accepts(header, "br"):
-				h.Set("Content-Encoding", "br")
-				data = f.brotli
-			case accepts(header, "gzip"):
+		header := r.Header.Get("Accept-Encoding")
+		noRange := r.Header.Get("Range") == ""
+		useGzip := noRange && accepts(header, "gzip")
+		switch {
+		case noRange && f.brotli != nil && accepts(header, "br"):
+			h.Set("Content-Encoding", "br")
+			data = f.brotli
+		case useGzip || data == nil:
+			var err error
+			data, err = f.compressed()
+			if err == nil && !useGzip {
+				data, err = uncompress(data)
+			}
+			if err != nil {
+				http.Error(w, "asset unavailable", http.StatusInternalServerError)
+				return
+			}
+			if useGzip {
 				h.Set("Content-Encoding", "gzip")
-				data = f.compressed()
 			}
 		}
 	}
 	h.Set("ETag", `W/"`+f.version+`"`)
 	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(data))
+}
+
+func uncompress(encoded []byte) ([]byte, error) {
+	z, err := gzip.NewReader(bytes.NewReader(encoded))
+	if err != nil {
+		return nil, err
+	}
+	defer z.Close()
+	return io.ReadAll(z)
 }
 
 func accepts(header, encoding string) bool {

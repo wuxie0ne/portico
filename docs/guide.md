@@ -153,6 +153,10 @@ Templates stay in this browser. The workspace they create syncs like other works
 
 Clearing site data resets browser preferences and signs you out. The shared layout returns after sign-in.
 
+## Review a document
+
+With [Plannotator](plannotator.md) configured, enter `>plannotator` in Quick switch and select a discussion. Open a Markdown attachment to read, annotate or compare versions. Return to the discussion to check all feedback before sending one reply. Unsent notes remain in this browser page only.
+
 ## Settings and return paths
 
 Choose **Settings** beside the Portico logo. With the sidebar hidden, use the settings button in the tab bar. On a phone, open the session list first.

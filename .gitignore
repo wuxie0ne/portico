@@ -7,6 +7,11 @@ static/app.bundle.js
 static/ghostty-engine.js
 static/editor.bundle.js
 static/editor-chunk-*.js
+static/reader.bundle.*
+static/reader-chunk-*.js
+static/reader-chunk-*.css
+static/reader-asset-*
+static/reader.LICENSE
 
 # Local credentials, machine registry and environment overrides
 .env

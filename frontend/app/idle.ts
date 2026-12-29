@@ -125,6 +125,13 @@ export function initIdle() {
       (e.type === "pointermove" && !e.movementX && !e.movementY)
     )
       return;
+    recordActivity(e);
+  }
+
+  // The isolated reader forwards trusted interaction pulses only. No
+  // keyboard content or synthetic DOM event crosses the frame boundary.
+  function recordActivity(e?: Event) {
+    if (!tag || (!limits.input && !limits.screen)) return;
     const now = Date.now();
     // Timers can be suspended while a laptop sleeps. Check both deadlines
     // before the first returning keystroke can reach a terminal.
@@ -132,9 +139,9 @@ export function initIdle() {
     if (returning) {
       check();
       if (!tag) {
-        if (e.cancelable && e.type !== "wheel" && e.type !== "touchmove")
+        if (e?.cancelable && e.type !== "wheel" && e.type !== "touchmove")
           e.preventDefault();
-        e.stopImmediatePropagation();
+        e?.stopImmediatePropagation();
         return;
       }
     }
@@ -203,7 +210,7 @@ export function initIdle() {
   document.addEventListener("visibilitychange", check);
   for (const type of ["pageshow", "focus"])
     window.addEventListener(type, check);
-  idleLock = { start, stop, minutes: () => preferences().screen };
+  idleLock = { start, stop, readerActivity: () => recordActivity(), minutes: () => preferences().screen };
 }
 
 export { idleLock };

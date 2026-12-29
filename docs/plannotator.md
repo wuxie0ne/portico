@@ -6,11 +6,18 @@ Read a document and return feedback without launching a terminal or agent. Plann
 
 ## Use the workspace Inbox
 
-Open **Settings → Hosts and gateway → Plannotator**, choose the inspector tab or enter `>plannotator` in Quick switch. Choose a discussion and expand a file to read the snapshot sent with that message. Select text, choose **Quote selection**, add your comment and choose **Send reply**. Quotes are editable text in a person reply. File quotes include the name and abbreviated snapshot hash. Sending can wake a connected agent.
+Open **Settings → Hosts and gateway → Plannotator**, choose the inspector tab or enter `>plannotator` in Quick switch. Choose a discussion to see the latest request and earlier replies. Select a Markdown attachment to open the sent snapshot in a full-window reader. For an agent message without attachments, choose **Review message** to open its text in the same reader. The terminal stays connected behind it.
 
-The panel checks for updates while visible. Refresh to read new messages. Drafts stay in memory across panel changes and a temporary lock. Reloading the page or signing out discards them. After an interrupted send, check the thread before trying again. A new message or Inbox restart requires reviewing the recipient again. Portico targets the latest agent message and never types into a terminal.
+1. Use **Contents** to navigate. On a phone the side panels fold away. Select a passage to write a comment, or use **General comment** for the whole document. Add the comment to the local review. Select a comment to return to its passage.
+2. Return to the discussion to check the context or switch tasks. Reopening the attachment restores the reading position and comments. Use **Resume** to finish a draft. Complete or discard unfinished comments before sending.
+3. Use **Review feedback** to inspect the combined text. Feedback from multiple attachments in the thread goes into one reply. Check the filenames, abbreviated hashes, comments and recipient. Optionally add a message and choose **Send reply**. A connected agent may start another turn. Selecting a passage or closing the reader never sends a message.
+4. When a new version arrives, refresh the discussion. Same-name Markdown attachments in this thread appear in send order in the version selector. **Compare previous** opens the preceding pair in a read-only view. **Back to review** returns to the selected snapshot. Old comments stay with their original version.
 
-This view supports Markdown, text snapshots and ordinary replies. Use the original Inbox for structured question cards, anchored annotations, approvals and other upstream controls. A plain reply does not settle a question card. For this workflow, ask the agent to use ordinary Markdown questions.
+Discussion text and plain text attachments also support **Quote selection**. The panel checks for new messages while visible. After an interrupted send, refresh the discussion and check for the reply. If it arrived, choose **Discard local draft** to clear the local copy and its annotations. A new message or Inbox restart requires reviewing the recipient again. Portico targets the latest agent message and never types into a terminal.
+
+**What survives.** The reader keeps unfinished comments and unsent feedback in this page's memory across panel changes and a temporary screen lock. Reloading the page, signing out or closing the tab discards them. Other devices can read the sent snapshots and replies. Sent feedback is a text reply with context. It does not create permanent markers in the upstream Inbox.
+
+The local reader uses Plannotator's own Markdown viewer, syntax highlighting, diagrams and annotation controls. Some upstream controls use English. External resources, HTML execution, image uploads and public sharing are unavailable here. Use the original Inbox for interactive HTML and Inbox question cards. Answering a question inside a Markdown document contributes text to the reply. It cannot approve execution or settle an Inbox card.
 
 ### Configure the gateway
 
@@ -71,13 +78,20 @@ The gateway accepts up to 16 unique names and origins. Use a bare HTTPS DNS orig
 
 ## Work with an agent
 
-Use the [Codex MCP](https://plannotator.ai/inbox/agents/codex/) or [Pi extension](https://plannotator.ai/inbox/agents/pi/) integration separately if you want live replies. Keep one thread per task and attach revised files in that thread. When a terminal conversation changes the plan, reconcile previous annotations and retire outdated questions. A reply can start another turn. Keep execution approvals in the harness and distinguish discussion from authorization to change files.
+For a low-intrusion workflow, point the agent at the [project review skill](../.agents/skills/portico-review/SKILL.md) on the gateway machine. In a harness that discovers project skills, ask “Use $portico-review to send the design for review, wait for my comments and return a revision to this discussion.” The skill uses the local Inbox CLI and jq. Use the profile that owns the configured registry. No global plugin, model credentials or changes to the user's TUI are required.
+
+- **Codex.** From the project root, ask for `$portico-review`. If the current session started before the skill was added, start a fresh one or point it directly at the skill file.
+- **Pi.** From the project root, use `pi --skill .agents/skills/portico-review/SKILL.md` and invoke `/skill:portico-review`. This loads just the skill for the session without granting trust to the whole project.
+
+The project skill is optional. Portico does not install it on remote execution hosts. Isolated discovery checks used Codex CLI 0.180.0 and Pi 1.12.0 without model accounts.
+
+A CLI-only session must read the feedback while it runs or retrieve it on a later turn. After its wait ends, tell it to continue the same review. For a running harness with automatic pickup, use the [Codex MCP](https://plannotator.ai/inbox/agents/codex/) or [Pi extension](https://plannotator.ai/inbox/agents/pi/) integration separately if you want live replies. Keep one thread per task and attach revised files in that thread. When a terminal conversation changes the plan, reconcile previous annotations and retire outdated questions. A reply can start another turn. Keep execution approvals in the harness and distinguish discussion from authorization to change files.
 
 ## Verification
 
-Run `mise run check plannotator` for an isolated browser test with a real terminal and a simulated Inbox origin. It checks explicit opening, keyboard isolation at the PTY, selection, draft continuity, phone controls and logout.
+Run `mise run check plannotator` for an isolated browser test with a real terminal and a simulated Inbox origin. It checks explicit opening, keyboard isolation at the PTY, selection, draft continuity, phone controls, logout and the local reader across a screen lock.
 
-For the optional real round trip after [test setup](testing.md#browser-and-protocol-scenarios), use a downloaded Plannotator binary. The test creates temporary gateway, host, core and Inbox state. It selects text, sends a Chinese comment, reads it through the CLI and posts a follow-up in the same thread.
+For the optional real round trip after [test setup](testing.md#browser-and-protocol-scenarios), use a downloaded Plannotator binary. The test creates temporary gateway, host, core and Inbox state. It selects the second of two identical passages, resumes a comment draft, checks its location, sends feedback, reads the Chinese text through the CLI, compares revisions and checks uncertain delivery and phone controls.
 
 ```sh
 mise run browser-build

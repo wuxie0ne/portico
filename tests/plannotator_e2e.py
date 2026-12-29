@@ -7,9 +7,10 @@ from tempfile import TemporaryDirectory
 from playwright.async_api import async_playwright, expect
 
 from tests.ade_fixture import host_at, studio_config
-from tests.gateway import workspace
+from tests.gateway import login_code, workspace
 from tests.hc_fixture import isolated_hc
 from tests.host_client import HostClient
+from tests.idle_checks import advance
 from tests.terminal_journey_e2e import launch, received
 from tests.ui import browser_env, palette, phone_back, select_session, sign_in
 
@@ -108,6 +109,95 @@ async def exercise(browser, url, root):
     await phone.close()
 
 
+async def reader_session(browser, root):
+    """Exercise the embedded reader even on systems without Plannotator."""
+    pg = await browser.new_page(viewport={"width": 1420, "height": 880})
+    pg.set_default_timeout(8000)
+    keys = root / "reader-pty"
+    sid = await launch(HostClient(root / "host.sock"), keys)
+    (keys / "go").touch()
+    row = {
+        "subject": "Workspace review",
+        "thread_id": "msg_review",
+        "project": {"name": "Fixture"},
+        "last_at": "2026-12-01T00:00:00Z",
+        "message_count": 2,
+    }
+    source = "# First draft\n\n## Design\n\nKeep the tab open.\n\n## Next steps\n\nCheck the terminal."
+    file = {
+        "id": "att_one",
+        "name": "plan.md",
+        "kind": "markdown",
+        "sent_sha256": "a" * 64,
+    }
+    message = {
+        "id": row["thread_id"],
+        "author": {"kind": "agent"},
+        "created_at": row["last_at"],
+        "body": "Please review.",
+        "attachments": [file],
+    }
+    note = {
+        **message,
+        "id": "msg_followup",
+        "body": "# Follow-up\n\nDetails in the message.",
+        "attachments": [],
+    }
+    thread = {
+        **row,
+        "revision": "one",
+        "messages": [message, note],
+        "target": note["id"],
+    }
+    await pg.route(
+        "**/api/plannotator/threads", lambda route: route.fulfill(json=[row])
+    )
+    await pg.route("**/threads/msg_review", lambda route: route.fulfill(json=thread))
+    await pg.route(
+        "**/attachments/att_one",
+        lambda route: route.fulfill(json={"text": source, "hash": file["sent_sha256"]}),
+    )
+    posts = []
+    pg.on(
+        "request",
+        lambda r: posts.append(r.method) if r.url.endswith("/reply") else None,
+    )
+    await sign_in(pg, "en")
+    await select_session(pg, sid)
+    await palette(pg, ">plannotator")
+    await pg.locator(".inboxRow").click()
+    reader = pg.frame_locator("#reviewFrame")
+    await pg.get_by_role("button", name="Review message").click()
+    await expect(reader.locator("#readerScroll")).to_contain_text(
+        "Details in the message."
+    )
+    await expect(pg.locator("#reviewVersion")).to_have_count(0)
+    await pg.click("#reviewClose")
+    attachment = pg.locator(".inboxAttachment")
+    await attachment.click()
+    await expect(reader.locator("#readerOutline")).to_be_visible()
+    await reader.locator("#readerGlobal").click()
+    comment = reader.locator("[data-comment-popover] textarea")
+    await comment.click()
+    await pg.keyboard.type("No automatic save")
+    await reader.locator("[data-comment-card-submit]").click()
+    await expect(pg.locator("#reviewFeedback")).to_be_enabled()
+    await advance(pg, 61)
+    await expect(pg.locator("#login")).to_be_visible()
+    await expect(pg.locator("#reviewFrame")).to_have_count(0)
+    await pg.fill("#login input", await login_code())
+    await pg.click("#login button")
+    await expect(pg.locator("main")).to_be_visible()
+    await palette(pg, ">plannotator")
+    await attachment.click()
+    await expect(reader.locator("#readerList")).to_contain_text("No automatic save")
+    await pg.click("#reviewFeedback")
+    await expect(pg.locator(".inboxFeedback")).to_contain_text("No automatic save")
+    assert not posts
+    assert not (keys / "keys").exists(), "Review input leaked to the PTY"
+    await pg.close()
+
+
 async def main():
     with TemporaryDirectory(prefix="inbox-") as tmp:
         root = Path(tmp)
@@ -123,6 +213,14 @@ async def main():
                 await p.chromium.launch(env=browser_env()) as browser,
             ):
                 await exercise(browser, url, root)
+            del config["ade_plannotator"]
+            config["ade_plannotator_inbox"] = str(root / "unused.json")
+            async with (
+                workspace(root, config, probe=True),
+                async_playwright() as p,
+                await p.chromium.launch(env=browser_env()) as browser,
+            ):
+                await reader_session(browser, root)
 
 
 if __name__ == "__main__":

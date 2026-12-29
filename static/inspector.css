@@ -320,3 +320,99 @@
 }
 .inboxReply textarea { width: 100%; resize: vertical; padding: 8px; max-height: 30vh; }
 #plannotatorPane .inboxReply small { width: auto; flex: 1; }
+
+.inboxCard .inboxAttachment {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  height: auto;
+  background: var(--tint);
+  color: var(--accent);
+  text-align: start;
+  white-space: normal;
+  margin-top: 8px;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.inboxCard .inboxAttachment:hover { background: var(--hover); }
+.inboxAttachment bdi { flex: 1; min-width: 0; }
+.inboxAttachment svg { flex: none; }
+.inboxAttachment span { border-radius: 12px; padding: 0 8px; background: var(--card); }
+.inboxAttachment code, .reviewTop code {
+  color: var(--sub);
+  font: 12px "JetBrains Mono", monospace;
+}
+.inboxFeedback {
+  width: 100%;
+  color: var(--accent);
+}
+.inboxFeedback summary { cursor: pointer; line-height: 32px; }
+.inboxFeedback pre {
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font: inherit;
+  max-height: min(22vh, 220px);
+  margin: 0;
+  padding: 10px;
+  border-radius: var(--radius);
+  background: var(--tint);
+}
+#inboxReview {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  color: var(--fg);
+  background: var(--card);
+  border: 0;
+  overflow: hidden;
+}
+#inboxReview[open] { display: flex; flex-direction: column; }
+#inboxReview::backdrop { background: var(--card); }
+.reviewTop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: max(6px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--rule);
+}
+#reviewName {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+#reviewFeedback { margin-inline-start: auto; }
+.reviewLoading { position: absolute; inset: 48% 0 auto; text-align: center; color: var(--sub); }
+#reviewFrame { flex: 1; min-height: 0; width: 100%; border: none; }
+@media (max-width: 660px) {
+  .reviewTop { gap: 6px; }
+  .reviewTop code { display: none; }
+  .reviewTop button, .inboxFeedback summary { min-width: 44px; min-height: 44px; }
+  .inboxFeedback summary { line-height: 44px; }
+}
+#plannotatorPane .inboxReply .inboxPending { flex-basis: 100%; color: var(--amber); }
+#reviewVersion {
+  width: auto;
+  max-width: 38vw;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 660px) {
+  #reviewVersion { max-width: 80px; height: 44px; }
+}
+#reviewCompare[aria-pressed="true"] { color: var(--accent); background: var(--tint); }
+@media (max-width: 660px) {
+  .reviewTop button { padding-inline: 7px; }
+  .reviewTop:has(#reviewCompare) #reviewVersion { max-width: 64px; }
+}
+.inboxHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.inboxHeading .inboxRead { color: var(--accent); font-size: 13px; }
+.inboxRead span { margin-inline-start: 5px; }

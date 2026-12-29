@@ -88,6 +88,12 @@ A reader can return to a design after its authoring session ends. Prefer [Planno
 
 Use a small gateway adapter for a private local Inbox. Serving the entire upstream application on the gateway origin would give its scripts access to the terminal workspace. The adapter trades full feature parity for a limited API, one login and no second browser connection. It ties us to a tested upstream version. Revisit when upstream offers a stable client protocol. Keep approvals and execution separate from ordinary replies.
 
+## Load the document reviewer on demand
+
+Reviewers wanted the reading and commenting experience of [the share page](https://share.plannotator.ai/). Its [example](https://github.com/backnotprop/plannotator/blob/v0.29.60/packages/editor/demoPlan.ts) is ordinary Markdown. The [official UI package](https://github.com/backnotprop/plannotator/blob/v0.29.60/packages/ui/README.md) supports a host supplying its own data, drafts and delivery. Use those components in an isolated [local reader](internals/browser.md#plannotator-reader) to keep the document on the gateway, retain the original thread and avoid coupling terminal startup to React. Directory and comment controls can collapse on small screens. A single return action leads to the original discussion.
+
+The cost is a larger executable and a separate first document load. Local annotation positions last only in this browser page. Sent feedback travels as inspectable text, so another device can read it without that page's draft data. Revisit if the official API offers durable cross-device comment anchors or if [measured load time](results.md#workspace-document-review) makes short reviews difficult.
+
 ## Recording the next decision
 
 When a real workflow changes, update the relevant section in the same change. State the user constraint, what was chosen, the cost someone pays and the evidence that would justify reconsideration. Link the implementation and a test or measurement. Put a decision affecting only one subsystem in its own design note. Keep proposed work in [direction](direction.md) and superseded implementation details in Git.

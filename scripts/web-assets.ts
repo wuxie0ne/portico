@@ -1,6 +1,6 @@
 // Stage only browser dependencies, never a checkout or configuration file.
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
-import { brotliCompressSync, constants } from "node:zlib";
+import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 
 const out = "server/cmd/portico/public/ui";
 rmSync(out, { recursive: true, force: true });
@@ -39,6 +39,21 @@ for (const name of modules) {
   for (const [chunk] of readFileSync("static/" + name, "utf8").matchAll(/editor-chunk-[A-Z0-9]{8}\.js/g))
     modules.add(chunk);
 }
+// Keep the optional viewer's large grammar and diagram graph compressed
+// inside the executable. Stage only chunks reachable from the current build.
+const reader = new Set(["reader.bundle.js", "reader.bundle.css"]);
+for (const name of reader) {
+  const source = readFileSync("static/" + name);
+  if (!/\.(js|css)$/.test(name)) {
+    copy(name);
+    continue;
+  }
+  writeFileSync(out + "/" + name + ".gz", gzipSync(source));
+  for (const [dependency] of source.toString().matchAll(/reader-(?:chunk-[A-Z0-9]{8}\.js|asset-[A-Z0-9]{8}\.(?:woff2|png|webp))/g))
+    reader.add(dependency);
+}
+copy("reader.LICENSE");
+
 const fonts = "node_modules/@fontsource/jetbrains-mono/";
 copy("font-license.txt", fonts + "LICENSE");
 for (const [name, weight] of [["mono", 400], ["bold", 700]])
