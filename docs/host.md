@@ -51,7 +51,11 @@ The optional service configuration is `~/.config/ade-server/host.json`. Create i
 | `hc_socket` | Connect to a dedicated, independently managed core. This takes precedence over `hc_bin` and skips starting a core. |
 | `token_file` | Require a bearer token on the local control listener for [operator-managed connections](#operator-managed-connections). |
 
-The service reads settings at startup. For another supervisor, use `serve --config /path/to/host.json` and pass the same `--config` to administration commands such as `pair` and `doctor`. Relative state, core and token paths resolve from the configuration file's directory. The checkout task `mise run ade-host` explicitly selects the checkout's `ade-host.json` if present. Managed install, update, rollback and uninstall always use the standard configuration location.
+To [enable Codex or Pi](agents.md#configure-the-execution-host) after installation, run `~/.local/bin/ade-server enable-agent codex` or `~/.local/bin/ade-server enable-agent pi` from a trusted shell on the host. The command resolves the installed adapter and records an absolute path. If necessary it supplies runtime directories for Node and Pi ahead of the service PATH. Moving those programs may require a manual configuration change. Rolling back to an earlier release requires Node and Pi on the older service PATH.
+
+The helper creates a private configuration if missing. An existing file must belong to the service account. Use a regular file with mode 0600 and unique JSON keys. A conflicting program with the same name must be resolved manually. The local socket activates just the new entry and keeps existing sessions alive.
+
+The service reads other settings at startup. For another supervisor, use `serve --config /path/to/host.json` and pass the same `--config` to administration commands such as `pair` and `doctor`. Relative state, core and token paths resolve from the configuration file's directory. The checkout task `mise run ade-host` explicitly selects the checkout's `ade-host.json` if present. Managed install, update, rollback and uninstall always use the standard configuration location.
 
 ### Start a local or SSH host
 

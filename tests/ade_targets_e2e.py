@@ -21,7 +21,7 @@ async def reviewer(pg, host, root):
     await pg.click(".agentAdd")
     form = pg.locator(".agentDialog")
     await form.get_by_label("Host").select_option(host)
-    await expect(form.get_by_label("Profile")).to_have_value("Echo")
+    await expect(form.get_by_label("Agent program")).to_have_value("Echo")
     await form.get_by_label("Working directory").fill(str(root))
     await form.get_by_label("Name (optional)").fill("Reviewer")
     await form.get_by_role("button", name="Start agent").click()

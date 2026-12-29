@@ -47,28 +47,75 @@ func TestConcurrentListSnapshots(t *testing.T) {
 			s.mu.Unlock()
 		}
 	})
-	for _, path := range []string{"/v1/agents", "/v1/agents?id=a"} {
+	for _, path := range []string{"/v1/agents", "/v1/agents?id=a", "/v1/agents?id=missing&second_id=a"} {
 		group.Go(func() {
 			for range 100 {
 				rr := httptest.NewRecorder()
 				s.list(rr, httptest.NewRequest("GET", path, nil))
+				type transcript struct{ Messages []struct{ Text string } }
 				var snap struct {
 					Revision uint64
 					Agents   []struct{ Revision uint64 }
-					Detail   *struct{ Messages []struct{ Text string } }
+					Detail   *transcript
+					Second   *transcript `json:"second_detail"`
 				}
 				if err := json.Unmarshal(rr.Body.Bytes(), &snap); err != nil || len(snap.Agents) != 1 || snap.Revision != snap.Agents[0].Revision {
 					t.Error("inconsistent snapshot")
 					return
 				}
-				if snap.Detail != nil && snap.Revision > 0 && (len(snap.Detail.Messages) != 1 || uint64(len(snap.Detail.Messages[0].Text)) != snap.Revision) {
-					t.Error("detail out of sync")
-					return
+				for _, detail := range []*transcript{snap.Detail, snap.Second} {
+					if detail != nil && snap.Revision > 0 && (len(detail.Messages) != 1 || uint64(len(detail.Messages[0].Text)) != snap.Revision) {
+						t.Error("detail out of sync")
+						return
+					}
 				}
 			}
 		})
 	}
 	group.Wait()
+}
+
+func TestPairedDetailsAdvanceIndependently(t *testing.T) {
+	s := &Service{changed: make(chan struct{}), order: []string{"a", "b"}}
+	a, b := &conversation{s: s, id: "a"}, &conversation{s: s, id: "b"}
+	s.agents = map[string]*conversation{"a": a, "b": b}
+	get := func(query string) object {
+		t.Helper()
+		rr := httptest.NewRecorder()
+		s.list(rr, httptest.NewRequest("GET", "/v1/agents?id=a&"+query, nil))
+		var result object
+		if err := json.Unmarshal(rr.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	a.changed(a.history.chunk("agent", "first", child{}))
+	b.changed(b.history.chunk("agent", "second", child{}))
+	first := get("second_id=b")
+	if obj(first["capabilities"])["paired_detail"] != true || obj(first["detail"])["id"] != "a" ||
+		obj(first["second_detail"])["id"] != "b" {
+		t.Fatal("expected both requested transcripts")
+	}
+	tails := "second_id=b&tail=1&second_tail=1&detail_since=1&second_detail_since=2"
+	if idle := get(tails); idle["detail"] != nil || idle["second_detail"] != nil {
+		t.Fatal("unchanged transcripts were retransmitted")
+	}
+	b.changed(b.history.chunk("agent", "🧭", child{}))
+	if next := get(tails); next["detail"] != nil || obj(next["second_detail"])["append"] != "🧭" {
+		t.Fatal("missing change on second pane only")
+	}
+	a.changed(a.history.chunk("agent", "A", child{}))
+	b.changed(b.history.chunk("agent", "B", child{}))
+	both := get(tails)
+	if obj(both["detail"])["append"] != "A" || obj(both["second_detail"])["append"] != "🧭B" {
+		t.Fatal("transcript offsets were mixed")
+	}
+	if next := get("second_id=b&second_tail=1&second_detail_since=1"); obj(next["second_detail"])["messages"] == nil {
+		t.Fatal("wrong base revision must return a complete transcript")
+	}
+	if next := get("second_id=a"); next["second_detail"] != nil {
+		t.Fatal("same conversation returned twice")
+	}
 }
 
 // One active conversation advances while others retain their histories.

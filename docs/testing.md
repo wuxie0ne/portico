@@ -29,6 +29,7 @@ Use `mise run setup` and `mise run ade-setup` for the clients, server and dispos
 | --- | --- |
 | Shared layout, tab switching and dragging | `mise run check sync tabs drag` |
 | Same-name terminals, live result updates and returning from Overview | `mise run check terminal-names notifications tab-preview` |
+| First-time Agent setup, delayed receipts and online wheel traffic | `mise run check agent-setup agent-latency agent-wheel` |
 | Desktop ACP conversations, streaming Markdown and permission prompts | `mise run check agents` |
 | Markdown files, pasted text and draft isolation | `mise run check reply-reader` |
 | Independent Inbox, terminal input isolation and phone controls | `mise run check plannotator` and the [optional real Inbox exercise](plannotator.md#verification) |
@@ -105,4 +106,5 @@ Run `mise run browser-build` first. Run probes one at a time on an idle machine.
 | `mise exec -- python -m tests.ade_panes` | Fit a four-pane terminal tab, switch keyboard focus with a populated tab strip and return from another tab. |
 | `mise exec -- python -m tests.ade_weak_link` | Compare compression on a rate-limited terminal. Add `--browser` for Chromium echo and reconnect or `--slowdown` for a 500 ms slowdown at each burst. They can be combined. |
 | `mise exec -- python -m tests.ade_parked` | A hidden full-screen program repaints while a foreground PTY records keys. Counts decoded bytes on loopback. Use `--logs` for regular output or `--history` to leave a scrolled viewer attached. Add `--hold` to the default or `--logs` run to pause reattachment and verify the inert preview. Add `--slow-probes` to delay only foreground pings and observe the background budget. |
-| `mise exec -- python -m tests.ade_agent_stream` | A disposable ACP adapter streams a long reply over a throttled Chromium connection. Add `--split` to verify two concurrent tail readers on one host. |
+| `mise exec -- python -m tests.ade_agent_stream` | A disposable ACP adapter streams a long reply over a throttled Chromium connection. Add `--split` for two conversations on one host, `--reader` for Plannotator or `--many-hosts` for two additional idle hosts. |
+| `mise exec -- python -m tests.agent_scroll` | Scroll up while long Markdown grows. Add `--follow` to stay at the bottom. Both check offline reading, the final list and the original heading. |

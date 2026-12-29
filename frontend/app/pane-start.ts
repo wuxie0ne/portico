@@ -49,7 +49,7 @@ export function initPaneStart() {
       host = source?.target.host || lastHost;
       const name = host ? displayHost(host) : "";
       const profile = agents && agentStore.hosts.get(host);
-      const canLaunch = profile?.online && profile.profiles.length && !deniedHosts.has(host);
+      const canLaunch = profile?.online && !deniedHosts.has(host);
       agent.hidden = !!source || !canLaunch;
       localAgent.hidden = !canLaunch;
       agent.title = tr("新建 Agent") + " · " + name;

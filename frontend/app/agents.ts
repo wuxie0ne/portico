@@ -205,13 +205,20 @@ export function initAgents() {
     });
     const following = () =>
       scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 28;
-    scroller.onscroll = () => (latest.hidden = following());
+    const unread = node(latest, "span");
+    let lastMessage;
+    function updateLatest() {
+      const atEnd = following();
+      if (atEnd !== latest.hidden) latest.hidden = atEnd;
+      if (atEnd && unread.textContent) unread.textContent = "";
+    }
+    scroller.onscroll = updateLatest;
     latest.hidden = true;
     // A permission card, soft keyboard or growing composer changes how much
     // history fits. Follow the end only if the reader was already there.
     const scroll = () => {
       if (latest.hidden) scroller.scrollTop = scroller.scrollHeight;
-      latest.hidden = following();
+      updateLatest();
     };
     const resize = new ResizeObserver(scroll);
     resize.observe(scroller);
@@ -273,13 +280,17 @@ export function initAgents() {
       if (!row) return;
       row.focus({ preventScroll: true });
       row.scrollIntoView({ block: "start" });
-      latest.hidden = following();
+      updateLatest();
     }
     function render(detail, canReview, canSummarize) {
       const language = document.documentElement.lang;
       feed.setAttribute("aria-label", tr("对话记录"));
       title(latest, "最新消息");
       const messages = detail?.messages || [];
+      const last = messages.at(-1);
+      if (!latest.hidden && last?.kind === "agent" && lastMessage && lastMessage.text !== last.text &&
+          !unread.textContent) unread.textContent = tr("有新回复");
+      lastMessage = last;
       feed.dataset.earlier = detail?.truncated ? tr("早期内容已省略") : "";
       for (const [i, m] of messages.entries()) {
         let row = feed.children[i];
@@ -345,7 +356,7 @@ export function initAgents() {
           const body = node(row, "div", m.kind === "report" ? "agentReportBody" : "", m.text);
           if (m.kind === "report") reportActions(row, m, body);
         } else if (m.kind === "agent") {
-          Object.assign(row.message, agentAnswer(row, m.text, scroll));
+          Object.assign(row.message, agentAnswer(row, m.text, scroller, scroll));
         } else row.append(document.createTextNode(m.text));
       }
       while (feed.childElementCount > messages.length) {
@@ -476,7 +487,8 @@ export function initAgents() {
     const detach = agentStore.subscribe(host, view);
     function unsubscribe() {
       detach();
-      if (!unplacedNotes(draft.reading) && !draft.text && !draft.error && !draft.pending && !draft.deliveries?.length &&
+      if (!unplacedNotes(draft.reading) && !draft.text && !draft.error && !draft.pending &&
+          !awaitingUpdate() && !draft.deliveries?.length &&
           ![...host.views].some((other) => other.id === id) && drafts.get(key) === draft)
         drafts.delete(key);
     }
@@ -486,10 +498,26 @@ export function initAgents() {
           if (other.id === id) other.render();
     }
 
+    // A POST receipt can beat the next conversation snapshot. Let the user
+    // draft the next message without acting on an old turn or permission.
+    function awaitingUpdate() {
+      const sent = draft.accepted;
+      if (!sent) return;
+      const row = host.rows.get(id);
+      if (sent.signal === host.lifetime.signal && row && row.turn === sent.turn) {
+        if (sent.action === "prompt" && row.state === "idle") return sent.action;
+        if (sent.action === "cancel" && ["running", "waiting"].includes(row.state)) return sent.action;
+        if (sent.action === "reply" && row.state === "waiting" &&
+            (!view.detail || view.detail.permissions?.some(p => p.id === sent.permission))) return sent.action;
+      }
+      delete draft.accepted;
+    }
+
     async function submit(action, extra, decision?) {
-      if (!valid() || draft.pending || !host.online) return;
+      if (!valid() || draft.pending || !host.online || awaitingUpdate()) return;
       const attempt = agentDelivery.record(host, id, action, extra, decision);
       if (attempt && agentDelivery.blocked(draft, extra.permission)) return;
+      const turn = host.rows.get(id)?.turn;
       const mode = draft.mode, recipient = draft.peer;
       const delivery = action === "summarize_checked" ? reviewNotes.sending(target, extra) : null;
       draft.pending = action;
@@ -497,6 +525,8 @@ export function initAgents() {
       refresh();
       try {
         await agentStore.post(host, { action, id, ...extra });
+        if (["prompt", "reply", "cancel"].includes(action))
+          draft.accepted = { action, turn, permission: extra.permission, signal: host.lifetime.signal };
         delivery?.();
         if (["prompt", "delegate", "request_report"].includes(action) &&
             draft.text === extra.text && draft.mode === mode && draft.peer === recipient)
@@ -522,7 +552,7 @@ export function initAgents() {
 
     const reply = ({ id: permission, title }, option, child, label) =>
       submit("reply", { permission, option, ...(child && { child }) }, { title, label });
-    return { draft, valid, submit, reply, unsubscribe };
+    return { draft, valid, submit, reply, unsubscribe, awaitingUpdate };
   }
 
   function permissionButton(parent, target, compact = false) {
@@ -554,7 +584,7 @@ export function initAgents() {
         conversation.scroller.focus({ preventScroll: true });
       },
     };
-    const { draft, valid, submit, reply, unsubscribe } = subscribe(host, target, view);
+    const { draft, valid, submit, reply, unsubscribe, awaitingUpdate } = subscribe(host, target, view);
     panel.root.classList.add("agentPane");
     const root = node(panel.root, "div", "agentChat");
     const top = node(root, "div", "agentMeta");
@@ -636,7 +666,7 @@ export function initAgents() {
     window.addEventListener("ade-tasks-changed", taskChanged);
 
     function canSummarize(lead) {
-      return host.online && host.capabilities.report_review && !draft.pending &&
+      return host.online && host.capabilities.report_review && !draft.pending && !awaitingUpdate() &&
         lead?.state === "idle" && !lead.from && !lead.delegated_to && !lead.grant_to;
     }
 
@@ -735,6 +765,22 @@ export function initAgents() {
       if (draft.peer) choose.value = draft.peer;
     }
 
+    function progressLabel(agent, accepted, postingPrompt) {
+      if (deniedHosts.has(host.id)) return tr("ADE 主机拒绝了连接凭证");
+      if (host.online === false) return tr("主机连接中断，正在重试");
+      if (!host.online || (!agent && view.detail === undefined)) return tr("加载中…");
+      if (!agent) return tr("上次对话已被移除");
+      if (postingPrompt) return tr("发送中");
+      if (accepted === "prompt") return tr("主机已接收");
+      if (accepted === "reply") return tr("已提交决定");
+      if (accepted === "cancel") return tr("停止中");
+      if (draft.pending === "cancel" && ["waiting", "running"].includes(agent.state))
+        return tr("正在请求停止");
+      if (agent.state === "waiting") return tr(draft.pending === "reply" ? "正在提交决定" : "等待授权");
+      if (agent.state === "running" && view.detail?.messages.at(-1)?.kind === "user") return tr("等待回复");
+      return stateLabel(agent);
+    }
+
     function render() {
       const agent = host.rows.get(id);
       const online = host.online;
@@ -746,20 +792,18 @@ export function initAgents() {
         mode.stamp = options;
         loadChoices();
       }
-      const label = deniedHosts.has(host.id) ? tr("ADE 主机拒绝了连接凭证")
-        : !online || (!agent && view.detail === undefined)
-        ? tr(host.online === false ? "主机连接中断，正在重试" : "加载中…")
-        : agent?.state === "waiting" ? tr("等待授权")
-          : agent ? stateLabel(agent) : tr("上次对话已被移除");
+      const accepted = awaitingUpdate();
+      const postingPrompt = agent?.state === "idle" && draft.pending === "prompt";
+      const label = progressLabel(agent, accepted, postingPrompt);
       if (state.textContent !== label) state.textContent = label;
-      top.dataset.state = online ? agent?.state || "" : "offline";
+      top.dataset.state = !online ? "offline" : postingPrompt || accepted ? "syncing" : agent?.state || "";
       const path = agent ? displayName(host, id, agent.profile) + " · " + agent.cwd : "";
-      location.title = location.textContent = path;
+      if (location.textContent !== path) location.title = location.textContent = path;
       end.hidden = !agent;
-      end.disabled = !online || !!draft.pending;
+      end.disabled = !online || !!draft.pending || !!accepted;
       end.textContent = tr(done ? "删除对话" : "结束 Agent");
       plan(view.detail, agent);
-      welcome.hidden = !live || !view.detail || !!view.detail.messages.length;
+      welcome.hidden = !live || !view.detail || !!view.detail.messages.length || postingPrompt || !!accepted;
       if (!welcome.hidden) {
         greeting.textContent = displayName(host, id);
         hint.textContent = tr("发送消息，或把任务交给同一主机上的其他 Agent。");
@@ -802,7 +846,7 @@ export function initAgents() {
       renderDelivery();
       for (const card of permissions.children)
         for (const button of card.querySelectorAll("button"))
-          button.disabled = !live || !!draft.pending || !!agentDelivery.blocked(draft, card.permission);
+          button.disabled = !live || !!draft.pending || !!accepted || !!agentDelivery.blocked(draft, card.permission);
       // A different device can end the agent while a draft is still being
       // written. Leave that text available to copy.
       const editable = !composer.hidden && !input.readOnly;
@@ -812,7 +856,7 @@ export function initAgents() {
       renderControls();
       if (active === panel && editable !== (!composer.hidden && !input.readOnly))
         updateReviewPermission?.();
-      const canReview = online && !!agent && !!host.capabilities.report_review && !draft.pending;
+      const canReview = online && !!agent && !!host.capabilities.report_review && !draft.pending && !accepted;
       conversation.render(view.detail, canReview, canSummarize(agent));
       reader.render(view.detail?.messages || [], agent?.turn,
         !!agent && ((!finished(agent) && agent.state !== "idle") ||
@@ -829,6 +873,8 @@ export function initAgents() {
     function renderControls() {
       const agent = host.rows.get(id);
       const live = host.online && !!agent && !finished(agent);
+      const accepted = awaitingUpdate();
+      const locked = !live || !!draft.pending || !!accepted;
       const working = agent?.state === "running" || agent?.state === "waiting";
       const available = agent?.state === "idle";
       const modeFree = !agent?.grant_to && !agent?.delegated_to && !agent?.from;
@@ -847,7 +893,8 @@ export function initAgents() {
       if (mode.value !== draft.mode) mode.value = draft.mode;
       quotedDraft.render(origin, draft, host, target);
       input.readOnly = !!draft.pending || (host.online && !live) || (!agent && view.detail === null);
-      input.placeholder = tr(direct ? "描述要委派的工作" : "输入消息");
+      input.placeholder = tr(direct ? "描述要委派的工作"
+        : accepted === "prompt" || working ? "可先写下一条消息" : "输入消息");
       if (!small.matches) input.title = tr(fixed ? "选择评审者" : "按 Enter 发送，Shift+Enter 换行");
       effect.hidden = !sharing;
       choose.hidden = addPeer.hidden = !sharing || fixed;
@@ -872,7 +919,7 @@ export function initAgents() {
         effect.textContent = other?.error ? failure(other.error) :
           tr(draft.starting ? "启动中" : "协作对象已变化，请重新选择");
       }
-      mode.disabled = choose.disabled = addPeer.disabled = !live || !!draft.pending;
+      mode.disabled = choose.disabled = addPeer.disabled = locked;
       for (const option of mode.options) {
         const report = option.value === "request_report" || option.value === "fixed_review";
         option.disabled = report ? !canRequest || (option.value === "fixed_review" && !host.capabilities.fixed_review)
@@ -880,7 +927,7 @@ export function initAgents() {
         option.title = report && limited ? tr(limited) : "";
       }
       stop.hidden = !working;
-      stop.disabled = !live || !!draft.pending;
+      stop.disabled = locked;
       stop.textContent = tr("停止本轮");
       const blocked = agentDelivery.blocked(draft);
       // A transcript update can beat the receipt or come from another
@@ -891,7 +938,7 @@ export function initAgents() {
       if (posting) sending.textContent = tr("发送中");
       title(send, posting ? "发送中" : blocked ? "请先核对上一次发送" :
         fixed ? "选择评审者" : manual ? "仅收报告" : direct ? "委派" : "发送消息");
-      send.disabled = !live || !!draft.pending || !!blocked || !draft.text.trim()
+      send.disabled = locked || !!blocked || !draft.text.trim()
         || (sharing && (!(manual ? canRequest : modeFree) ||
             (fixed ? !base || !host.capabilities.fixed_review : !choose.value)))
         || (!available && !(direct && agent?.state === "running"));
@@ -968,11 +1015,15 @@ export function initAgents() {
       renderControls();
     };
     input.oninput = () => {
+      // Continuing a draft does not change its controls. A pasted quote
+      // or a cleared error can change them even if the field stays nonempty.
+      const text = input.value;
+      const changed = draft.quote || draft.error || !!text.trim() !== !!draft.text.trim();
       agentDelivery.edit(draft);
-      draft.text = input.value;
+      draft.text = text;
       if (!draft.text) delete draft.quote;
       draft.error = "";
-      renderControls();
+      if (changed) renderControls();
     };
     input.onkeydown = (e) => {
       if (e.key !== "Enter" || e.isComposing || e.keyCode === 229 || e.shiftKey || e.altKey)

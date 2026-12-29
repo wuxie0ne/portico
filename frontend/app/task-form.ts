@@ -78,7 +78,7 @@ export function initTaskForm() {
     if (key === programKey) return;
     programKey = key;
     const chosen = program.value;
-    program.options[0].text = tr(reviewer ? "选择 ACP 配置" : "请选择启动程序");
+    program.options[0].text = tr(reviewer ? "请选择 Agent 程序" : "请选择启动程序");
     terminals.label = tr("终端程序");
     agents.label = tr("ACP 对话");
     agents.hidden = !available.length;
@@ -128,7 +128,7 @@ export function initTaskForm() {
         !machine(host.value)?.files || cwd.value !== reviewer.cwd ||
         !isolate.checked || mode.value !== "launch")
       return tr("工作树或会话已变化，请关闭后重新选择。");
-    if (!profiles().length) return tr("尚未配置 ACP 程序");
+    if (!profiles().length) return tr("请先在「新建 Agent」中设置程序");
   }
 
   function checkoutProblem(data) {
@@ -225,7 +225,11 @@ export function initTaskForm() {
       lines.push(tr(reviewer
         ? "启动 Agent 后返回评审者选择。不会发送评审问题，也不会向新对话填入任务草稿。"
         : "任务目标会填入草稿，不会自动发送。"));
-    } else if (program.value) lines.push(tr("程序使用目标主机上的默认权限和配置。"));
+    } else if (program.value) {
+      lines.push(tr(["codex", "pi"].includes(program.value) && !profiles().length
+        ? "这里启动的是终端程序。要直接对话，请先在「新建 Agent」中设置程序。"
+        : "程序使用目标主机上的默认权限和配置。"));
+    }
     effect.textContent = lines.join("\n");
   }
 

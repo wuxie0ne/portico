@@ -8,7 +8,7 @@ An execution host owns each managed conversation and its process. You can hide a
 
 | Goal | Instructions |
 | --- | --- |
-| Make a program available on a host | [Configure profiles](#configure-the-execution-host) |
+| Make a program available on a host | [Enable Codex or Pi](#configure-the-execution-host) |
 | Try approvals with a simulated program | [Use the Echo fixture](#try-without-a-model) |
 | Continue a previous conversation | [Restore program history](#reopen-history-saved-by-a-program) |
 | Get another review | [Delegate a review](#delegate-a-review) or [compare independent reviews](#compare-independent-reviews) |
@@ -16,7 +16,22 @@ An execution host owns each managed conversation and its process. You can hide a
 
 ## Configure the execution host
 
-A fresh host has no profiles. Install and sign in to a trusted [ACP v1](https://agentclientprotocol.com/protocol/v1/initialization) program under the account that runs the execution host. Add an `agent_profiles` section to `~/.config/ade-server/host.json` for a managed install or `ade-host.json` for a development checkout. Keep any other host settings. The examples below assume [Codex ACP](https://github.com/agentclientprotocol/codex-acp), [Pi ACP](https://github.com/svkozak/pi-acp) with the Pi CLI, and [OpenCode](https://opencode.ai/docs/acp/) are on the host's PATH. Include only the programs you use.
+Open **Agents → New agent** and choose the machine that will run the conversation. The **Agent program** field lists the programs enabled on that machine. On a fresh host, choose **Codex** or **Pi** to see setup steps. If you already have programs, choose **Set up programs**. Detection checks executable names in the service's search path. It cannot verify credentials, and an interactive shell can see a different set of programs.
+
+Run the steps for your choice in a trusted terminal on that host as the service account. Review each command before running it. The copy buttons only copy text. A regular terminal running the CLI remains independent of the conversation.
+
+| Choice | Preparation | Enable on a managed host |
+| --- | --- | --- |
+| Codex | Sign in with [Codex](https://developers.openai.com/codex/auth/) if needed. Install [Codex ACP](https://github.com/agentclientprotocol/codex-acp) with `npm install -g @agentclientprotocol/codex-acp@2.18.0`. | `~/.local/bin/ade-server enable-agent codex` |
+| Pi | Install [Pi](https://github.com/earendil-works/pi/tree/main/packages/coding-agent) and sign in from `pi` with `/login` if needed. Install [Pi ACP](https://github.com/svkozak/pi-acp) with `npm install -g pi-acp@0.0.36`. Both `pi` and `pi-acp` must be on the shell's PATH. | `~/.local/bin/ade-server enable-agent pi` |
+
+The helper adds one program to the host configuration and makes it available without restarting the host. It leaves existing commands alone and never launches a model. The open dialog updates automatically. Select the program, check the directory and choose **Start agent**. Use **Check again** after installing an adapter. A program can be detected before you enable it.
+
+If activation is unconfirmed, check that the running server supports the command and uses the same file. Run the same command again to retry. For a custom configuration use `ade-server enable-agent --config /path/to/host.json codex` with the path used by the service. Older hosts can use the manual steps below. Consult the [host guide](host.md#install-an-execution-host) before a restart or upgrade.
+
+### Configure a custom program
+
+A profile is a name for a trusted command on one host. Install and sign in to a trusted [ACP v1](https://agentclientprotocol.com/protocol/v1/initialization) program under the account that runs the execution host. Add an `agent_profiles` section to `~/.config/ade-server/host.json` for a managed install or `ade-host.json` for a development checkout. Keep any other host settings. The examples below assume [Codex ACP](https://github.com/agentclientprotocol/codex-acp), [Pi ACP](https://github.com/svkozak/pi-acp) with the Pi CLI, and [OpenCode](https://opencode.ai/docs/acp/) are on the host's PATH. Include only the programs you use.
 
 ```json
 {
@@ -30,19 +45,19 @@ A fresh host has no profiles. Install and sign in to a trusted [ACP v1](https://
 
 Each value is an executable followed by separate arguments. Use absolute paths for local scripts. The host starts the command directly, with the selected directory as its working directory. The browser receives only profile names and cannot supply command lines to this API. Keep secrets out of the arguments.
 
-For a checkout, start the host with `mise run ade-host`. For a managed installation, follow the [execution host guide](host.md) to restart the service after changing its configuration. Profiles are read at startup. Save any needed conversations before restarting the host.
+For a checkout, start the host with `mise run ade-host`. For a managed installation, follow the [execution host guide](host.md) to restart the service after changing its configuration. Manual changes are read at startup. Save any needed conversations before restarting the host.
 
 **Trust the account, program and working directory.** The process inherits the host's environment and file access. The program may read project configuration, contact a model provider, spend credits and change files. Use separate worktrees for concurrent edits. This integration provides no sandbox. Permission prompts depend on the agent's own policy. Inspect actual changes before accepting them.
 
 ## Run and review
 
-On desktop, split the workspace to keep a shell or another conversation beside the active agent. Assistant answers display Markdown as text arrives. Wide tables and code blocks scroll inside the answer. Select text to copy it, then release the selection to catch up with formatting. Scroll up to read earlier messages and use **Latest** to return to the end. Links in ordinary answers are shown as text. Tool details and permission requests remain separate.
+On desktop, split the workspace to keep a shell or another conversation beside the active agent. Assistant answers display Markdown as text arrives. Wide tables and code blocks scroll inside the answer. Select text to copy it, then release the selection to catch up with formatting. Scroll up to read earlier messages and use **Latest** to return to the end. A **New reply** label indicates text arriving below your reading position. The wheel moves through locally received history even while the network is stalled. A large changing block may show its newest text briefly before formatting catches up. Links in ordinary answers are shown as text. Tool details and permission requests remain separate.
 
 Use **Conversation view** in the pane header to switch from **Chat** to **Plannotator**. Both show the same live conversation while the agent writes. The [reader](plannotator.md#annotate-an-acp-answer) opens on the latest completed answer. You can switch back to inspect tools and earlier messages at any time.
 
 <img src="assets/ade-agent-phone.png" alt="A simulated phone displays the Echo agent's pending file edit, target and one-time decision buttons" width="260">
 
-1. In **Agents → New agent**, choose the host, profile and directory. An empty directory uses the host account's home. An optional name helps distinguish roles. To start from a [task](tasks.md#manage-development-tasks), choose an ACP profile and an absolute directory. You can create a separate Git worktree at the inspected commit. Check the prefilled goal and tailor it to the role before sending.
+1. In **Agents → New agent**, choose the host, agent program and directory. An empty directory uses the host account's home. An optional name helps distinguish roles. To start from a [task](tasks.md#manage-development-tasks), choose an ACP profile and an absolute directory. You can create a separate Git worktree at the inspected commit. Check the prefilled goal and tailor it to the role before sending.
 2. Send a message and open individual tool calls for details. **Stop turn** requests cancellation. If the agent ignores cancellation for ten seconds the host ends its process. Already completed actions can remain.
 3. A [permission request](https://agentclientprotocol.com/protocol/v1/tool-calls#requesting-permission) stays pending across disconnects. Check the host, full working directory and proposed action. Common file edits and commands have labeled fields. **View raw input** shows the underlying parameters. Unrecognized fields appear in full. Choose a one-time option or cancel. The first valid reply wins across devices. Permanent options are hidden. Approval requires a title or action details that fit in the preview. The transcript records the submitted decision separately from the tool outcome.
 4. Hide the pane to keep working in the background. **End agent** stops the process and retains the transcript under **Past conversations**. **Delete conversation** removes the host's copy for every browser. Files and histories written separately by the program can remain.
@@ -71,7 +86,7 @@ These events stay inside the parent conversation. Portico omits child messages f
 
 ## Reopen history saved by a program
 
-After a host restart, or to pick up a past conversation, open **Agents → New agent → From history**. Choose the original host, profile and directory. Enter an absolute path or `~` and choose **Find conversations**. This runs the configured program. It may show sessions created in other clients in that directory. Only programs advertising both ACP v1 [session listing](https://agentclientprotocol.com/protocol/v1/session-list) and [session loading](https://agentclientprotocol.com/protocol/v1/session-setup) are supported.
+After a host restart, or to pick up a past conversation, open **Agents → New agent → From history**. Choose the original host, program and directory. Enter an absolute path or `~` and choose **Find conversations**. This runs the configured program. It may show sessions created in other clients in that directory. Only programs advertising both ACP v1 [session listing](https://agentclientprotocol.com/protocol/v1/session-list) and [session loading](https://agentclientprotocol.com/protocol/v1/session-setup) are supported.
 
 Select a session and choose **Restore conversation**. A session already open through the same program on this host is disabled. Check other clients first. The program may take over work still active elsewhere. Choose a new name if useful. Portico leaves the program's history title out of the workspace. If a selection expires, search again.
 

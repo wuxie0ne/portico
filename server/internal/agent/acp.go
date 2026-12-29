@@ -279,7 +279,7 @@ func (p *adapter) initialize(ctx context.Context, recovery bool) *rejection {
 	}
 	return nil
 }
-func (a *conversation) run(ctx context.Context) {
+func (a *conversation) run(ctx context.Context, argv []string) {
 	s := a.s
 	defer func() {
 		s.mu.Lock()
@@ -290,7 +290,7 @@ func (a *conversation) run(ctx context.Context) {
 	if ctx.Err() != nil {
 		return
 	}
-	p, e := start(s.profiles[a.profile], a.dir, a.send)
+	p, e := start(argv, a.dir, a.send)
 	if e == nil {
 		e = a.loop(ctx, p)
 	}

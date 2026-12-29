@@ -57,7 +57,7 @@ func verifyRunning(c host.Config, path string, pid int, prior *host.Info) error 
 }
 
 func ManagedConfig() string {
-	file := filepath.Join(os.Getenv("HOME"), ".config/ade-server/host.json")
+	file := host.ManagedPath()
 	if _, err := os.Stat(file); errors.Is(err, os.ErrNotExist) {
 		return ""
 	}

@@ -213,12 +213,22 @@ def main():
                 say(mcp(servers[0], turn, text.removeprefix("delegate ")))
             elif text == "malformed":
                 say({"wrong": 1})
-            elif text == "Reader probe":
-                say("## First block\n\n")
-                for gate, chunk in [
+            elif text in ("Reader probe", "Fence probe"):
+                fence = text == "Fence probe"
+                if fence:
+                    say("[notes][doc]\n\n~~~go\n" + "fmt.Println(0)\n" * 740)
+                else:
+                    say("## First block\n\n")
+                chunks = [
                     ("more", "**Second block**"),
                     ("finish", "\n\nDone"),
-                ]:
+                ]
+                if fence:
+                    chunks = [
+                        ("more", "// incoming\n"),
+                        ("finish", "~~~\n\n**Done**\n\n[doc]: ./later.md"),
+                    ]
+                for gate, chunk in chunks:
                     for _ in range(400):
                         if (Path.cwd() / gate).exists():
                             break
@@ -231,12 +241,34 @@ def main():
                 say(
                     "<img src=x> [local](./plan.md) ![image](https://invalid.test/x)\n\n"
                 )
+                # Exercise resuming at a parsed top-level block after 4 KiB.
+                say("context " * 550 + "\n\n")
                 say("\n".join(f"- item {i}" for i in range(40)))
                 for _ in range(300):
                     if (Path.cwd() / "finish-answer").exists():
                         break
                     time.sleep(0.05)
-                say("\n\n**Done**")
+                say("\n- item 40\n\n**Done**")
+            elif text == "scroll probe":
+                report = "".join(
+                    f"## Section {i} · 分步验证\n\n"
+                    "检查 **工作目录** 和请求目标，保留原有草稿。"
+                    "Inspect the visible progress before retrying a request.\n\n"
+                    + "".join(
+                        f"- Verify file `example_{j}.ts` 本地检查\n" for j in range(6)
+                    )
+                    + f"\n```ts\nconst progress = {i} / 200;\n```\n\n"
+                    for i in range(200)
+                )
+                say(report + "".join(f"- Checklist item {i}\n" for i in range(500)))
+                for _ in range(600):
+                    if (Path.cwd() / "scroll-stream").exists():
+                        break
+                    time.sleep(0.05)
+                for i in range(40):
+                    say(f"- Incoming {i} · **已收到**\n")
+                    time.sleep(0.1)
+                say("\n**Review complete**")
             elif text == "stream probe":
                 say(random.Random(1).randbytes(12000).hex())
                 for _ in range(24):

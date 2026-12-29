@@ -16,6 +16,20 @@ interface Snapshot {
   detail?: Transcript | { id: string; base: number; append: string } | null;
 }
 
+// Share the list poll with newly opened or streaming conversations first.
+// Older hosts without conditional reads resend the full text on timeout.
+export function agentPollViews<T extends { id: string; detail?: unknown }>(
+  views: readonly T[], running: (id: string) => boolean,
+  capabilities: { conditional_detail?: boolean; paired_detail?: boolean },
+) {
+  const pick = (items: readonly T[]) => items.find(view => view.detail === undefined) ??
+    (capabilities.conditional_detail ? items.find(view => running(view.id)) ?? items[0] : undefined);
+  const primary = pick(views);
+  const second = primary && capabilities.paired_detail
+    ? pick(views.filter(view => view.id !== primary.id)) : undefined;
+  return [primary, second] as const;
+}
+
 // Pair the transcript with the revision of its own response. A second pane
 // can read newer text than the host poll and must not append it twice.
 export function agentSnapshot(snapshot: Snapshot, id?: string, previous?: Transcript | null) {

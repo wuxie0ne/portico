@@ -116,7 +116,8 @@ article.agentPane > :not(nav, .agentChat, [data-part="pasteStatus"]) {
 .agentMeta {
   flex: none;
   color: var(--sub);
-  padding: 2px 7px 2px 13px;
+  padding: 4px 7px 4px 13px;
+  border-bottom: 1px solid var(--rule);
   font-size: 12px;
 }
 .agentMeta strong {
@@ -206,12 +207,21 @@ article.agentPane > :not(nav, .agentChat, [data-part="pasteStatus"]) {
   white-space: normal;
   line-height: 1.65;
 }
+.agentAnswer .agentUnformatted { white-space: pre-wrap; }
 .agentAnswer.markdown h1 { font-size: 1.35em; }
 .agentAnswer.markdown h2 { font-size: 1.2em; }
 .agentAnswer.markdown > div > :last-child { margin-bottom: 0; }
 .agentAnswer.markdown pre {
+  font: 13px/1.6 "JetBrains Mono", monospace;
+  padding: 12px 14px;
   white-space: pre;
   tab-size: 4;
+}
+.agentAnswer.markdown pre code { font: inherit; }
+@container (min-width: 600px) {
+  .agentTranscript [data-kind="agent"]:not([data-child]) {
+    font-size: 15px;
+  }
 }
 .agentAnswer.markdown :is(pre, table) {
   overflow-wrap: normal;
@@ -615,8 +625,17 @@ article.agentPane > :not(nav, .agentChat, [data-part="pasteStatus"]) {
   left: 50%;
   transform: translateX(-50%);
   background: var(--card);
-  border-radius: 50%;
+  border-radius: 24px;
   box-shadow: var(--shade), 0 3px 9px #17245718;
+}
+.agentLatest span:empty {
+  display: none;
+}
+.agentLatest:has(span:not(:empty)) {
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  color: var(--accent);
+  padding-inline: 10px 14px;
+  font-weight: 550;
 }
 .agentLatest:hover {
   background: var(--bg);
@@ -1003,7 +1022,7 @@ article.agentPane > :not(nav, .agentChat, [data-part="pasteStatus"]) {
   background: var(--bg);
   color: var(--text);
   font: inherit;
-  border: 1px solid var(--line);
+  border: 1px solid var(--rule);
   border-radius: 6px;
   max-width: 32%;
   min-height: 30px;
@@ -1052,4 +1071,7 @@ article.agentPane > :not(nav, .agentChat, [data-part="pasteStatus"]) {
   .agentReadingBar button {
     min-height: 36px;
   }
+}
+.agentMeta[data-state="syncing"] {
+  --indicator: var(--accent);
 }

@@ -2,6 +2,7 @@ package agent
 
 import (
 	"net/http"
+	"os/exec"
 	"strconv"
 	"time"
 )
@@ -66,12 +67,30 @@ func (a *conversation) summary() *agentSummary {
 var capabilities = object{
 	"conditional_detail": true, "report_review": true, "review_issues": true, "parallel_reports": true, "fixed_review": true,
 	"review_followup": true, "review_checks": true, "review_receipts": true, "action_receipts": true, "recovery": true,
+	"agent_setup": true, "paired_detail": true,
+}
+
+// Only report visibility in the service's PATH. A lookup neither starts a
+// program nor establishes that its dependencies or credentials will work.
+func setupPrograms() map[string]bool {
+	found := func(name string) bool {
+		_, err := exec.LookPath(name)
+		return err == nil
+	}
+	return map[string]bool{
+		"codex_acp": found("codex-acp"), "pi_acp": found("pi-acp"),
+		"codex": found("codex"), "pi": found("pi"), "node": found("node"),
+	}
 }
 
 func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
+	var setup map[string]bool
+	if q.Get("setup") == "1" {
+		setup = setupPrograms()
+	}
 	s.mu.Lock()
-	if !s.closed && q.Get("since") == strconv.FormatUint(s.revision, 10) {
+	if setup == nil && !s.closed && q.Get("since") == strconv.FormatUint(s.revision, 10) {
 		ch := s.changed
 		s.mu.Unlock()
 		select {
@@ -86,23 +105,38 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 	for _, id := range s.order {
 		rows = append(rows, s.agents[id].summary())
 	}
-	var detail object
-	if a := s.agents[q.Get("id")]; a != nil && q.Get("detail_since") != strconv.FormatUint(a.revision, 10) {
-		var base uint64
-		if q.Get("tail") == "1" {
-			base, _ = strconv.ParseUint(q.Get("detail_since"), 10, 64)
+	// A side-by-side workspace can fetch both changed conversations with
+	// one round trip. Their revisions and tail offsets are independent.
+	read := func(prefix string) object {
+		a := s.agents[q.Get(prefix+"id")]
+		since := q.Get(prefix + "detail_since")
+		if a == nil || since == strconv.FormatUint(a.revision, 10) {
+			return nil
 		}
-		detail = a.detail(base)
+		var base uint64
+		if q.Get(prefix+"tail") == "1" {
+			base, _ = strconv.ParseUint(since, 10, 64)
+		}
+		return a.detail(base)
 	}
+	detail := read("")
 	profiles := s.profileNames
 	if profiles == nil {
 		profiles = []string{}
 	}
 	snapshot := object{"revision": s.revision, "capabilities": capabilities, "profiles": profiles, "agents": rows, "detail": detail}
+	if id := q.Get("second_id"); id != "" && id != q.Get("id") {
+		if second := read("second_"); second != nil {
+			snapshot["second_detail"] = second
+		}
+	}
+	if setup != nil {
+		snapshot["setup"] = setup
+	}
 	// Detail references mutable history. Freeze it in a single pass while
 	// locked. Summary-only polls can encode without delaying ACP updates.
 	var response []byte
-	if detail != nil {
+	if detail != nil || snapshot["second_detail"] != nil {
 		response = encoded(snapshot)
 		s.mu.Unlock()
 	} else {

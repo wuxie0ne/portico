@@ -335,3 +335,35 @@ For a separate Codex handoff check, start an interactive TUI in a disposable dir
 In the [desktop conversation check](../tests/agents_e2e.py), a 1440 × 900 browser showed a heading, table and code before the fixture released the end of the answer. A selection and the other pane's draft survived the update. In separate [two-pane plain text runs](../tests/ade_agent_stream.py) the original and updated views recorded 6 and 7 visible updates, 416 and 338 ms median update gaps, 65,567 and 68,966 GET bytes and 31 and 32 ms of Python CPU time. The machine was under variable load. These samples exercise the plain text path and establish no speedup or Markdown rendering benchmark.
 
 The same two-pane probe now measures time from the start of the scripted send to the first answer DOM change. Loading both readers before any text arrived gave one sample of 938 ms against 757 ms for Chat. Deferring the reader request until text arrives gave 856–906 ms with `--split --reader` and 828–831 ms with `--split` over two runs each. All four runs showed seven updates. Median gaps were 354–363 ms with readers and 311–314 ms in Chat. Agent GETs transferred 68,384–68,460 and 70,084–70,119 bytes respectively, excluding reader assets. Python CPU times were 78–79 and 33–36 ms. Variable machine load and the small sample limit comparisons. These numbers exclude browser CPU and paint. A [separate gated check](../tests/agents_e2e.py) blocks the reader response through the last chunk and checks the first heading, subsequent emphasis and final text in the visible transcript.
+
+## Desktop ACP interaction
+
+Tested on a Linux ARM64 host using disposable Go services, an offline ACP adapter and headless Chromium. The comparison build was `9ff808f`. Machine load varied considerably across runs. These are local measurements of the indicated stages, with no inference time or physical display measurement.
+
+### Reading while the agent writes
+
+The [long-answer probe](../tests/agent_scroll.py) starts with 79,970 characters of Markdown including 200 sections, code fences and a 500-item final list. During four seconds the adapter adds 40 more items at 100 ms intervals. In one mode the viewport follows the end. In the other it moves 6,000 pixels through earlier text. The table uses adjacent before and after runs at 1366 × 840. Each pair includes a final check of the 200 headings and 1,740 items, offline wheel scrolling and selection.
+
+| Mode | DOM batches | Animation frame intervals | p95 gap | Gaps over 50 ms | Renderer task time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Following, before | 26 | 148 | 83.3 ms | 26 | 2,457 ms |
+| Following, after | 38 | 224 | 33.3 ms | 0 | 1,643 ms |
+| Reading earlier text, before | 25 | 120 | 100.1 ms | 25 | 3,082 ms |
+| Reading earlier text, after | 37 | 201 | 33.4 ms | 1 | 2,342 ms |
+
+Frame gaps measure the browser's animation callbacks. Task time is the change in Chromium's Performance.TaskDuration, including other work on the renderer thread. Under heavier load the original view had p95 gaps above 300 ms. Deferring only offscreen work left the following case expensive. The updated renderer also batches large unsplittable Markdown blocks while exposing new text immediately.
+
+The [online wheel test](../tests/agent_wheel_e2e.py) held an ordinary long poll open. Fifteen wheel gestures per view and a jump to **Latest** produced zero additional Agent requests, reader requests, WebSocket connections or outbound frames. One independent idle-lock activity POST occurred. A separate disposable PTY check with the terminal input switch on observed zero input frames for a single wheel event in normal scrollback, three direction-key frames on an alternate screen without mouse tracking and one frame with mouse reporting enabled. Programs can select different terminal modes.
+
+### Waiting for new text
+
+The [transport probe](../tests/ade_agent_stream.py) used Chromium network emulation at 120 ms latency and 250,000 bytes/s in each direction. Two alternating runs per build compared the transport changes in isolation. First text measures scripted send to first assistant DOM change. The gap is the median interval between DOM updates in the observed conversation. GET transfer sizes exclude reader assets. CPU is Python test-driver time.
+
+| Layout | First text | Median gap | Updates | Agent GET bytes | Driver CPU |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| One pane | 443–474 → 287–334 ms | 165–173 → 158–178 ms | 15 → 15–16 | 41,072–41,107 → 40,635–42,672 | 25–28 → 25–29 ms |
+| Two chats | 803–828 → 389–407 ms | 324–328 → 190–224 ms | 7 → 12–13 | 68,333–70,156 → 63,090–64,653 | 32–34 → 30–33 ms |
+| Two Plannotator panes | 895–953 → 376–411 ms | 399–429 → 217–230 ms | 6 → 12 | 65,776–65,931 → 63,101–63,312 | 72–76 → 72–74 ms |
+| Two chats plus two idle hosts | 1,005 → 361–416 ms | 335–344 → 200–210 ms | 7 → 12–13 | 68,491–69,667 → 65,225–65,228 | 33–37 → 31–33 ms |
+
+The [delayed-receipt check](../tests/agent_latency_e2e.py) holds delivery, the receipt and conversation updates separately. Entering 150 characters into an existing draft at 1366 × 820 reduced form mutation records from 2,550 to zero and cumulative synchronous input handling from 49.8–64.5 to 8.0–9.9 ms in two runs with only the input handler changed. This excludes paint and network latency.

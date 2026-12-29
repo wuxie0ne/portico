@@ -1,5 +1,6 @@
 import { agentDisplayName } from "../agents/conversations.ts";
 import { agentTarget } from "../workspace/target.ts";
+import { agentSetup } from "./agent-setup.ts";
 import { agentStore } from "./agents-store.ts";
 import { $, element, icon } from "./dom.ts";
 import { tr } from "./i18n.ts";
@@ -61,7 +62,7 @@ export function initAgentDialog() {
     const group = currentWorkspace;
     const origin = active;
     const generation = origin?.generation;
-    const dialog = node($("main"), "dialog", "agentDialog");
+    const dialog = node($("main"), "dialog", "agentDialog agentStart");
     const heading = selectPeer ? "新建协作对象" : "新建 Agent";
     title(dialog, heading);
     const form = node(dialog, "form");
@@ -77,7 +78,8 @@ export function initAgentDialog() {
     if (hostId || hosts.get(preferred)?.online) server.value = preferred;
     else server.value = [...hosts.values()].find((h) => h.online)?.id || server.value;
     server.disabled = !!selectPeer;
-    const profile = field("配置", "select");
+    const profile = field("Agent 程序", "select");
+    const setup = agentSetup(fields);
     const name = field("名称（可选）");
     name.maxLength = 80;
     name.autocomplete = "off";
@@ -106,18 +108,38 @@ export function initAgentDialog() {
       reset();
       if (!small.matches) (recovering ? cwd : name).focus();
     });
+    const configure = action(footer, "agentConfigure", "设置程序", "", () => {
+      configuring = !configuring;
+      reset();
+      if (configuring) setup.focus();
+      else profile.focus();
+    });
     const submit = node(footer, "button", "primary", tr("启动 Agent"));
+    let configuring = false;
     let recovering = false, query, page, token;
 
     function controls() {
       const host = hosts.get(server.value);
-      const enabled = host?.online && !!profile.value;
+      const available = host?.online && !!host.profiles.length;
+      const setupOpen = host?.online && (configuring || !available);
+      const enabled = available && !setupOpen && !!profile.value;
+      if (setupOpen) setup.show(host);
+      else setup.hide();
+      dialog.classList.toggle("settingUp", !!setupOpen);
+      configure.hidden = !available || recovering;
+      configure.disabled = fields.disabled;
+      configure.textContent = tr(configuring ? "返回新建对话" : "设置程序");
+      profile.parentElement.hidden = !available || setupOpen;
+      cwd.parentElement.hidden = name.parentElement.hidden = !available || setupOpen;
+      effect.hidden = !!setupOpen;
+      footer.hidden = !available;
+      submit.hidden = !!setupOpen;
       const caption = recovering ? "找回对话" : heading;
       label.textContent = tr(caption);
       title(dialog, caption);
       dialog.classList.toggle("recovering", recovering);
       cwd.placeholder = tr(recovering ? "输入绝对路径或 ~" : "留空使用主目录");
-      changeMode.hidden = !recovering && (selectPeer || !enabled || !host.capabilities.recovery);
+      changeMode.hidden = !!setupOpen || (!recovering && (selectPeer || !enabled || !host.capabilities.recovery));
       changeMode.disabled = fields.disabled;
       changeMode.textContent = tr(query ? "取消查找" : recovering ? "新建对话" : "从程序找回");
       submit.textContent = tr(!recovering ? "启动 Agent" : query ? "正在查找…" :
@@ -125,8 +147,9 @@ export function initAgentDialog() {
       submit.disabled = fields.disabled || !enabled || !!query ||
         (recovering && (page ? !token : !cwd.value.trim() || !host.capabilities.recovery));
       effect.textContent = tr(
-        !host?.online ? "暂时不可用"
-          : !profile.value ? "请在这台主机的配置文件中添加 agent_profiles，启动时生效。"
+        !host || host.online === false ? "主机暂时不可用，请检查连接或切换主机。"
+          : !host.online ? "加载中…"
+          : !profile.value ? "请选择 Agent 程序"
             : recovering && !host.capabilities.recovery ? "此主机不支持找回对话。"
             : recovering ? "查找会启动所选程序。它可访问文件和付费服务，可能列出其他客户端在此目录保存的对话。"
             : "程序可使用主机账户的权限修改文件，也可能调用付费服务。",
@@ -201,23 +224,50 @@ export function initAgentDialog() {
       }
     }
 
-    const changed = () => {
+    let lastHost, connection, lastPrograms, selected = "";
+    function changed(switchHost: boolean) {
       const host = hosts.get(server.value);
+      const programs = JSON.stringify([host?.online, host?.profiles, host?.capabilities.recovery]);
+      if (!switchHost && lastHost === host && connection === host?.connection && programs === lastPrograms)
+        return;
+      const hadFocus = fields.contains(document.activeElement);
+      if (switchHost) {
+        selected = "";
+        configuring = false;
+        cwd.value = server.value === currentTarget()?.host
+          ? host?.rows.get(currentTarget().block_id)?.cwd || workInfo?.(currentTarget())?.cwd || ""
+          : "";
+      }
+      // Keep local fields on reconnect, but invalidate history handles. Losing
+      // an explicit program must never silently select a different executable.
+      lastHost = host;
+      connection = host?.connection;
+      lastPrograms = programs;
       profile.replaceChildren();
-      for (const entry of host?.profiles || []) profile.add(new Option(entry, entry));
-      if (!profile.options.length)
-        profile.add(new Option(tr(host?.online ? "尚未配置 ACP 程序" : "暂时不可用"), ""));
-      profile.disabled = !profile.value;
-      cwd.value = server.value === currentTarget()?.host
-        ? host?.rows.get(currentTarget().block_id)?.cwd || workInfo?.(currentTarget())?.cwd || ""
-        : "";
+      if (host?.online) {
+        for (const entry of host.profiles) profile.add(new Option(entry, entry));
+        if (!host.profiles.length) recovering = false;
+        if (selected && !host.profiles.includes(selected)) {
+          profile.add(new Option(tr("请选择 Agent 程序"), ""), 0);
+          profile.value = "";
+        } else if (selected) profile.value = selected;
+        else selected = profile.value;
+      }
       reset();
+      if (hadFocus && !dialog.contains(document.activeElement)) server.focus();
+    }
+    const update = () => {
+      if (dialog.open && !fields.disabled) changed(false);
     };
-    server.onchange = changed;
-    profile.onchange = cwd.oninput = () => reset();
-    changed();
+    window.addEventListener("ade-agents-changed", update);
+    server.onchange = () => changed(true);
+    profile.onchange = () => { selected = profile.value; reset(); };
+    cwd.oninput = () => reset();
+    changed(true);
     if (directory && hostId === server.value) cwd.value = directory;
     dialog.onclose = () => {
+      window.removeEventListener("ade-agents-changed", update);
+      setup.hide();
       query?.abort();
       dialog.remove();
     };
@@ -225,7 +275,8 @@ export function initAgentDialog() {
       e.preventDefault();
       if (submit.disabled) return;
       const host = hosts.get(server.value);
-      if (!host?.online) return (message.textContent = tr("暂时不可用"));
+      if (!host?.online || host !== lastHost || host.connection !== connection ||
+          !host.profiles.includes(profile.value)) return changed(false);
       if (recovering && !page) return discover();
       if (recovering && (!token || page.host !== host || page.profile !== profile.value ||
           page.cwd !== cwd.value)) return reset("stale");
@@ -241,6 +292,7 @@ export function initAgentDialog() {
         });
       } catch (error) {
         fields.disabled = false;
+        changed(false);
         reset(error.message);
         return;
       }
@@ -262,7 +314,7 @@ export function initAgentDialog() {
       else visitPane(target);
     };
     dialog.showModal();
-    if (!small.matches) name.focus();
+    if (!small.matches) (name.parentElement.hidden ? server : name).focus();
   }
 
   agentUI = { node, action, title, destination, displayName, failure, create };

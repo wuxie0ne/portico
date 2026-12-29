@@ -208,12 +208,23 @@ class HostIntegration(unittest.IsolatedAsyncioTestCase):
                     path, id=agent, since=snapshot["revision"]
                 )
         self.assertTrue(snapshot["capabilities"]["conditional_detail"])
+        self.assertTrue(snapshot["capabilities"]["paired_detail"])
         revision = snapshot["agents"][0]["revision"]
         other = (await self.request(path, create | {"key": key()}))["id"]
         unchanged = await self.request(
-            path, id=agent, since=snapshot["revision"], detail_since=revision
+            path,
+            id=agent,
+            since=snapshot["revision"],
+            detail_since=revision,
+            second_id=other,
         )
         self.assertIsNone(unchanged["detail"])
+        self.assertEqual(unchanged["second_detail"]["id"], other)
+        reverse = await self.request(
+            path, id=other, second_id=agent, second_detail_since=revision
+        )
+        self.assertEqual(reverse["detail"]["id"], other)
+        self.assertNotIn("second_detail", reverse)
         self.assertEqual({row["id"] for row in unchanged["agents"]}, {agent, other})
         self.assertEqual(
             (await self.request(path, id=other, detail_since=revision))["detail"]["id"],

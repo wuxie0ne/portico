@@ -37,7 +37,9 @@ def echo_profiles():
 
 
 @asynccontextmanager
-async def host_at(root, hc, profiles=None, token=None, *, remote=False, git_bin="git"):
+async def host_at(
+    root, hc, profiles=None, token=None, *, remote=False, git_bin="git", env=None
+):
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     config = {
         "state_dir": str(root),
@@ -55,6 +57,7 @@ async def host_at(root, hc, profiles=None, token=None, *, remote=False, git_bin=
             config["token_file"] = str(key)
         path = Path(tmp) / "host.json"
         path.write_text(json.dumps(config))
+        path.chmod(0o600)
         proc = await asyncio.create_subprocess_exec(
             os.getenv("ADE_TEST_SERVER", str(binary)),
             "serve",
@@ -62,6 +65,7 @@ async def host_at(root, hc, profiles=None, token=None, *, remote=False, git_bin=
             str(path),
             *(["--remote"] if remote else []),
             stdin=asyncio.subprocess.DEVNULL,
+            env=env,
         )
         try:
             socket = root / "host.sock"

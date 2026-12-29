@@ -91,6 +91,10 @@ Start with a JSON text message containing `action` and `path`. The [writer](../s
 
 [`GET /v1/agents`](../server/internal/agent/list.go) lists conversations. The optional `id` selects one detail. `since` tracks list revisions and `detail_since` tracks a conversation revision. Set `tail=1` with a known `detail_since` to permit an append-only response. Negotiate agent features using the list response. The [agent controller](internals/agents.md#conversation-updates) handles transcript deltas and full refreshes.
 
+With `capabilities.paired_detail`, a distinct `second_id` can request a second conversation in the same snapshot. Its `second_detail_since` and `second_tail` are independent. The optional `second_detail` follows the same delta rules. Fetch a changed detail separately if absent, including through an older gateway.
+
+With `capabilities.agent_setup`, an explicit `GET /v1/agents?setup=1` skips the wait and adds a `setup` object with boolean fields `codex_acp`, `pi_acp`, `pi`, `codex` and `node`. These are PATH lookups only. The [local activation endpoint](../server/internal/host/profiles.go) accepts a provider name and expected configuration identity on `POST /v1/agent-profiles/reload` through the authenticated local socket. Only the running service's configuration file supplies the command. Neither the browser gateway nor the remote listener offers this operation.
+
 For a lost mutation response, the [action service](../server/internal/agent/service.go) checks a lookup against the original key and payload. Change only the action name for a receipt query. A missing or mismatched receipt leaves delivery uncertain. Never silently repeat the original operation.
 
 | Route | Operation → receipt query |

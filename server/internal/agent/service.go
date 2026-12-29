@@ -121,6 +121,7 @@ type Service struct {
 	mu           sync.Mutex
 	wg           sync.WaitGroup
 	closed       bool
+	stateDir     string
 	profiles     map[string][]string
 	profileNames []string
 	gitBin       string
@@ -137,38 +138,92 @@ type Service struct {
 	socket       string
 }
 
+const maxProfiles = 64
+
+func validProfile(name string, args []string) bool {
+	return validName(name) && len(args) > 0 && len(args) <= 128 && strings.TrimSpace(args[0]) != "" &&
+		!slices.ContainsFunc(args, func(v string) bool { return strings.ContainsRune(v, 0) })
+}
+
 func New(stateDir string, profiles map[string][]string, gitBin string) (*Service, error) {
-	if len(profiles) > 64 {
+	if len(profiles) > maxProfiles {
 		return nil, errors.New("too many agent profiles")
 	}
+	programs := make(map[string][]string, len(profiles))
 	for name, args := range profiles {
-		if !validName(name) || len(args) == 0 || len(args) > 128 || strings.TrimSpace(args[0]) == "" || slices.ContainsFunc(args, func(v string) bool { return strings.ContainsRune(v, 0) }) {
+		if !validProfile(name, args) {
 			return nil, errors.New("invalid ACP profile")
 		}
+		programs[name] = slices.Clone(args)
 	}
 	var seed [8]byte
 	rand.Read(seed[:])
-	s := &Service{profiles: profiles, gitBin: gitBin, agents: map[string]*conversation{}, actions: map[string]receipt{}, pages: map[string]*page{}, clients: map[*conversation]bool{}, changed: make(chan struct{}), revision: binary.LittleEndian.Uint64(seed[:]) >> 24}
-	s.profileNames = slices.Sorted(maps.Keys(profiles))
-	if len(profiles) > 0 {
-		if len(stateDir) >= 80 {
-			stateDir = ""
-		}
-		dir, err := os.MkdirTemp(stateDir, "ade-")
-		if err != nil {
+	s := &Service{
+		stateDir: stateDir, profiles: programs, profileNames: slices.Sorted(maps.Keys(programs)), gitBin: gitBin,
+		agents: map[string]*conversation{}, actions: map[string]receipt{}, pages: map[string]*page{},
+		clients: map[*conversation]bool{}, changed: make(chan struct{}), revision: binary.LittleEndian.Uint64(seed[:]) >> 24,
+	}
+	if len(programs) > 0 {
+		if err := s.listenTools(); err != nil {
 			return nil, err
 		}
-		s.socket = filepath.Join(dir, "tools")
-		s.listener, err = net.Listen("unix", s.socket)
-		if err != nil {
-			os.RemoveAll(dir)
-			return nil, err
-		}
-		s.tools = map[net.Conn]bool{}
-		s.wg.Go(s.serveTools)
 	}
 	return s, nil
 }
+
+// AddProfile enables one operator-approved program. Commands are immutable
+// once published, including those selected by running sessions and history.
+func (s *Service) AddProfile(name string, argv []string) error {
+	if !validProfile(name, argv) {
+		return errors.New("invalid ACP profile")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return unavailable
+	}
+	if old, exists := s.profiles[name]; exists {
+		if slices.Equal(old, argv) {
+			return nil
+		}
+		return errors.New("agent profile already uses a different command")
+	}
+	if len(s.profiles) >= maxProfiles {
+		return errors.New("too many agent profiles")
+	}
+	if s.listener == nil {
+		if err := s.listenTools(); err != nil {
+			return err
+		}
+	}
+	s.profiles[name] = slices.Clone(argv)
+	s.profileNames = slices.Sorted(maps.Keys(s.profiles))
+	s.notify()
+	return nil
+}
+
+// Create the private delegation socket before publishing the first program.
+func (s *Service) listenTools() error {
+	base := s.stateDir
+	if len(base) >= 80 {
+		base = ""
+	}
+	dir, err := os.MkdirTemp(base, "ade-")
+	if err != nil {
+		return err
+	}
+	socket := filepath.Join(dir, "tools")
+	listener, err := net.Listen("unix", socket)
+	if err != nil {
+		os.RemoveAll(dir)
+		return err
+	}
+	s.socket, s.listener = socket, listener
+	s.tools = map[net.Conn]bool{}
+	s.wg.Go(s.serveTools)
+	return nil
+}
+
 func (s *Service) Register(m *http.ServeMux) {
 	m.HandleFunc("GET /v1/agents", s.list)
 	m.HandleFunc("POST /v1/agents", s.post)
@@ -371,6 +426,7 @@ func (s *Service) create(data object) (*conversation, *rejection) {
 	s.order = append(s.order, a.id)
 	s.clients[a] = true
 	a.changed(false)
-	s.wg.Go(func() { a.run(ctx) })
+	argv := s.profiles[sc.profile]
+	s.wg.Go(func() { a.run(ctx, argv) })
 	return a, nil
 }

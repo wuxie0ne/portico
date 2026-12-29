@@ -30,7 +30,7 @@ async def desktop(pg, root):
     await pg.locator(".agentAdd").click()
     dialog = pg.locator(".agentDialog")
     cwd = dialog.get_by_label("Working directory")
-    profile = dialog.get_by_label("Profile")
+    profile = dialog.get_by_label("Agent program")
     find = dialog.get_by_role("button", name="Find conversations")
     restore = dialog.get_by_role("button", name="Restore conversation")
     saved = dialog.get_by_role("radio", name="Saved review")
@@ -115,7 +115,7 @@ async def secondary(peer, root):
     await peer.locator(".agentAdd").click()
     dialog = peer.locator(".agentDialog")
     await dialog.get_by_role("button", name="从程序找回").click()
-    await dialog.get_by_label("配置").select_option("Saved")
+    await dialog.get_by_label("Agent 程序").select_option("Saved")
     await dialog.get_by_label("工作目录").fill(str(root))
     await dialog.get_by_role("button", name="查找对话").click()
     existing = dialog.get_by_role("radio", name="Saved review")
@@ -151,7 +151,7 @@ async def delayed_start(pg, root):
 
     await pg.locator(".agentAdd").click()
     dialog = pg.locator(".agentDialog")
-    await dialog.get_by_label("Profile").select_option("Empty")
+    await dialog.get_by_label("Agent program").select_option("Empty")
     await dialog.get_by_label("Working directory").fill(str(root))
     # The detail GET carries ?id=... and an existing list poll could deliver
     # the new row before the create response opens the conversation.

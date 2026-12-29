@@ -1,13 +1,29 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  agentDisplayName, agentReceiptLookup, agentSnapshot, agentSummariesChanged, remainingReviews,
+  agentDisplayName, agentPollViews, agentReceiptLookup, agentSnapshot, agentSummariesChanged, remainingReviews,
 } from "./conversations.ts";
 
 const row = { id: "abcdef123", name: "Reviewer", revision: 8, state: "running" };
 const previous = { id: row.id, revision: 6, messages: [{ kind: "agent", text: "a" }] };
 const tail = { id: row.id, base: 6, append: "bc" };
 const response = { agents: [row], detail: tail };
+
+test("two visible conversations share one poll without duplicating a permission view", () => {
+  const idle = { id: "idle", detail: {} };
+  const active = { id: "running", detail: {} };
+  const permission = { ...active };
+  const fresh = { id: "new" };
+  const running = (id: string) => id === active.id;
+  const both = { conditional_detail: true, paired_detail: true };
+  const views = [idle, active, permission];
+  assert.deepEqual(agentPollViews(views, running, both), [active, idle]);
+  assert.deepEqual(agentPollViews([...views, fresh], running, both), [fresh, active]);
+  assert.deepEqual(agentPollViews([active, permission], running, both), [active, undefined]);
+  assert.deepEqual(agentPollViews(views, running, { conditional_detail: true }), [active, undefined]);
+  assert.deepEqual(agentPollViews(views, running, {}), [undefined, undefined]);
+  assert.deepEqual(agentPollViews([...views, fresh], running, {}), [fresh, undefined]);
+});
 
 test("concurrent polls append once to their own immutable transcript base", () => {
   const first = agentSnapshot(response, row.id, previous);

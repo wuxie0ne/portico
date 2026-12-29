@@ -198,7 +198,7 @@ func (h *browserHost) agents(w http.ResponseWriter, r *http.Request) {
 	} else {
 		for k := range query {
 			switch k {
-			case "id", "since", "detail_since", "tail":
+			case "id", "since", "detail_since", "tail", "second_id", "second_detail_since", "second_tail", "setup":
 				query.Set(k, query.Get(k))
 			default:
 				delete(query, k)

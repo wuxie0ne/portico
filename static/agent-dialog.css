@@ -106,3 +106,207 @@
 .agentResultsList small {
   display: block;
 }
+
+/* Start and restore share one host choice. Keep setup in the same window
+   so switching machines never strands a stack of dialogs. */
+.agentDialog.agentStart {
+  width: min(500px, 94vw);
+  padding: 18px 22px 20px;
+  box-shadow: 0 18px 64px #1015312b, var(--shade);
+  scrollbar-width: thin;
+}
+.agentStart header h2 {
+  font-size: 18px;
+  letter-spacing: -0.3px;
+}
+.agentStart header button {
+  color: var(--sub);
+}
+.agentStart fieldset {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.agentStart fieldset > :nth-child(n + 3),
+.agentStart fieldset > label:first-child:has(+ [hidden]) {
+  grid-column: 1 / -1;
+}
+.agentStart label {
+  font-weight: 550;
+}
+.agentStart :is(input:not([type=radio]), select) {
+  font-weight: 400;
+  color: var(--fg);
+  background: color-mix(in srgb, var(--bg) 55%, var(--card));
+  width: 100%;
+  min-height: 38px;
+}
+.agentStart fieldset > small {
+  line-height: 1.55;
+}
+.agentStart footer {
+  flex-wrap: wrap;
+  gap: 6px;
+  border-top: 1px solid var(--rule);
+  padding-top: 14px;
+}
+.agentStart footer button {
+  min-height: 36px;
+}
+.agentStart .agentConfigure {
+  color: var(--sub);
+}
+.agentStart footer .primary {
+  padding-inline: 17px;
+}
+.agentSetup {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.agentSetup p {
+  color: var(--text);
+}
+.agentProviders {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.agentProviders button {
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 11px 14px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  color: var(--fg);
+}
+.agentProviders button[aria-pressed=true] {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: var(--accent);
+}
+.agentProviders strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.agentProviders span {
+  font-size: 12px;
+  color: var(--sub);
+}
+.agentSetupHost {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 550;
+  padding-bottom: 4px;
+}
+.agentSetupHost bdi {
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.agentSetupHost > span {
+  font-weight: 400;
+  color: var(--sub);
+  white-space: nowrap;
+}
+.agentSetupHost button {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--accent);
+}
+.agentSetupHost svg, .agentCommand svg {
+  width: 15px;
+  height: 15px;
+}
+.agentSteps[aria-busy="true"] {
+  min-height: 145px;
+  background: linear-gradient(var(--bg), var(--bg)) center / 100% 36px no-repeat;
+  border-radius: 8px;
+}
+.agentSteps ol {
+  display: grid;
+  gap: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: setup;
+}
+.agentSteps li {
+  position: relative;
+  padding-left: 31px;
+  min-width: 0;
+  counter-increment: setup;
+}
+.agentSteps li::before {
+  content: counter(setup);
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 21px;
+  height: 21px;
+  background: var(--tint);
+  color: var(--accent);
+  border-radius: 100%;
+  font-size: 12px;
+  line-height: 21px;
+  text-align: center;
+  font-weight: 600;
+}
+.agentSteps p, .agentSteps li > code {
+  display: block;
+  color: var(--sub);
+  font-size: 12px;
+  margin-top: 3px;
+}
+.agentSteps strong {
+  font-weight: 570;
+}
+.agentCommand {
+  display: flex;
+  align-items: center;
+  background: var(--bg);
+  color: var(--fg);
+  border-radius: 7px;
+  margin-top: 6px;
+  padding: 3px 4px 3px 11px;
+  gap: 7px;
+}
+.agentSteps code {
+  font: 12px/1.6 "JetBrains Mono", monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.agentCommand button {
+  margin-left: auto;
+  color: var(--sub);
+}
+.agentCommand button:hover {
+  color: var(--accent);
+}
+.agentSetup small:empty {
+  display: none;
+}
+@media (max-width: 520px) {
+  .agentDialog.agentStart {
+    padding: 12px 15px 16px;
+  }
+  .agentStart footer button {
+    padding-inline: 6px;
+  }
+  .agentProviders button {
+    padding: 8px 10px;
+    gap: 2px;
+  }
+  .agentSetup button {
+    min-height: 40px;
+  }
+  .agentProviders span {
+    width: 100%;
+    text-align: left;
+  }
+}

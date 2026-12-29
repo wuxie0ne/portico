@@ -26,7 +26,7 @@ async def start(pg, name, root):
     await pg.locator(".agentAdd").click()
     form = pg.locator(".agentDialog")
     await expect(form.get_by_label("Host")).to_have_value("studio")
-    await expect(form.get_by_label("Profile")).to_have_value("Echo")
+    await expect(form.get_by_label("Agent program")).to_have_value("Echo")
     await form.get_by_label("Name (optional)").fill(name)
     await form.get_by_label("Working directory").fill(str(root))
     await form.get_by_role("button", name="Start agent").click()
@@ -668,6 +668,7 @@ async def markdown_answers(browser, reader=False):
         answer = pane.locator("[data-kind=agent]")
         await expect(answer.locator("h2")).to_have_text("Review 中文")
         await expect(answer.locator("li").last).to_have_text("item 39")
+        first_item = await answer.locator("li").first.element_handle()
         assert await answer.locator("img, a").count() == 0
         await expect(answer).to_contain_text("./plan.md")
         for selector in ("pre", "table"):
@@ -691,6 +692,10 @@ async def markdown_answers(browser, reader=False):
         assert await pg.evaluate("getSelection().toString()") == "Keep"
         await pg.evaluate("getSelection().removeAllRanges()")
         await expect(answer.locator("strong").last).to_have_text("Done")
+        await expect(answer.locator("li")).to_have_count(41)
+        await expect(answer.locator("li").last).to_have_text("item 40")
+        assert await first_item.evaluate("el => el.isConnected")
+        await expect(answer.locator("h2")).to_have_text("Review 中文")
         assert await scroll.evaluate("el => el.scrollTop") == 0
         await pane.locator(".agentLatest").click()
         await expect(answer.locator("strong").last).to_be_in_viewport()
@@ -699,6 +704,28 @@ async def markdown_answers(browser, reader=False):
             await expect(pane.locator(".agentReading iframe")).to_be_visible()
         await palette(pg, ">Previous pane")
         await expect(chat(pg).locator("textarea")).to_have_value("Keep this draft")
+
+
+async def streaming_fence(browser):
+    # A long unclosed code fence has no safe internal split. Its suffix must
+    # be readable before the closing fence and a late link definition arrive.
+    async with (
+        web_ade(probe=False) as (root, _),
+        await browser.new_page(viewport={"width": 1366, "height": 820}) as pg,
+    ):
+        await sign_in(pg, "en")
+        await start(pg, "Reviewer", root)
+        await send(pg, "Fence probe")
+        answer = chat(pg).locator("[data-kind=agent]")
+        code = answer.locator("pre")
+        await expect(code).to_contain_text("fmt.Println")
+        (root / "more").touch()
+        await expect(answer).to_contain_text("// incoming")
+        (root / "finish").touch()
+        await expect(answer.locator("strong")).to_be_in_viewport()
+        await expect(answer).to_contain_text("notes (./later.md)")
+        await expect(answer.locator("a")).to_have_count(0)
+        assert await code.text_content() == "fmt.Println(0)\n" * 740 + "// incoming\n"
 
 
 async def streaming_reader(browser):
@@ -769,6 +796,7 @@ async def main():
         async_playwright() as p,
         await p.chromium.launch(env=browser_env()) as browser,
     ):
+        await streaming_fence(browser)
         await streaming_reader(browser)
         await markdown_answers(browser)
         await markdown_answers(browser, reader=True)

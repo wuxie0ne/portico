@@ -31,6 +31,7 @@ func register(m *http.ServeMux, c host.Config) (func(), error) {
 	}
 	t.Register(m)
 	a.Register(m)
+	host.RegisterAgentReload(m, c, a.AddProfile)
 	disk.Register(m, c.Git, t, a)
 	return func() { t.Close(); a.Close() }, nil
 }
@@ -46,13 +47,16 @@ func main() {
 }
 func run(args []string) error {
 	if len(args) == 0 || args[0] == "--help" {
-		fmt.Println("ade-server install | update | rollback | uninstall | serve | pair | devices | revoke | status | doctor | version")
+		fmt.Println("ade-server install | update | rollback | uninstall | serve | pair | devices | revoke | status | doctor | enable-agent | version")
 		return nil
 	}
 	name := args[0]
 	if name == "version" || name == "--version" {
 		fmt.Println(host.Version)
 		return nil
+	}
+	if name == "enable-agent" {
+		return enableAgent(args[1:])
 	}
 	flags := flag.NewFlagSet(name, flag.ContinueOnError)
 	var path, origin string
@@ -182,5 +186,38 @@ func run(args []string) error {
 	default:
 		return errors.New("unknown command")
 	}
+	return nil
+}
+
+func enableAgent(args []string) error {
+	flags := flag.NewFlagSet("enable-agent", flag.ContinueOnError)
+	path := flags.String("config", host.ManagedPath(), "host configuration file")
+	flags.Usage = func() {
+		fmt.Fprintln(flags.Output(), "Usage: ade-server enable-agent [--config FILE] codex|pi")
+		fmt.Fprintln(flags.Output(), "Run on the execution host as the service account. Add the installed adapter without restarting the service. No installation, login or model request.")
+		flags.PrintDefaults()
+	}
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
+		return err
+	}
+	if flags.NArg() != 1 || *path == "" {
+		return errors.New("use enable-agent [--config FILE] codex|pi")
+	}
+	provider := flags.Arg(0)
+	c, activation, err := host.SaveAgent(*path, provider)
+	if err != nil {
+		return err
+	}
+	var enabled string
+	if err := deploy.Request(c, false, host.ReloadAgentPath, activation, &enabled); err != nil {
+		return fmt.Errorf("saved %s, activation unconfirmed (%w). Check the running host and its configuration, update older hosts, then retry enable-agent", provider, err)
+	}
+	if enabled != provider {
+		return errors.New("saved profile, unexpected reply from the running host")
+	}
+	fmt.Printf("Enabled %s on this host. Choose it in Agents → New agent.\n", provider)
 	return nil
 }

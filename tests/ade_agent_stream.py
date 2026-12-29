@@ -4,18 +4,46 @@ import argparse
 import asyncio
 import itertools
 import statistics
+import tempfile
 import time
+from contextlib import asynccontextmanager
+from pathlib import Path
 
 from playwright.async_api import async_playwright, expect
 
-from tests.ade_fixture import web_ade
+from tests.ade_fixture import host_at, studio_config, web_ade
 from tests.agents_e2e import chat, send, start
+from tests.gateway import workspace
+from tests.hc_fixture import isolated_hc
 from tests.ui import browser_env, sign_in
 
 
-async def main(split, reader):
+@asynccontextmanager
+async def three_hosts():
+    # Visible panes run on Studio. Two idle execution hosts used to disable
+    # long-polling globally even though they had no visible conversations.
+    with tempfile.TemporaryDirectory(prefix="ade-stream-", dir="/tmp") as tmp:
+        root = Path(tmp)
+        async with (
+            isolated_hc() as a,
+            isolated_hc() as b,
+            isolated_hc() as c,
+            host_at(root / "a", a) as studio,
+            host_at(root / "b", b) as west,
+            host_at(root / "c", c) as zenith,
+        ):
+            config = studio_config(studio)
+            config["ade_hosts"].update(
+                west={"socket": str(west), "label": "West"},
+                zenith={"socket": str(zenith), "label": "Zenith"},
+            )
+            async with workspace(root, config, probe=True) as url:
+                yield root, url
+
+
+async def main(split, reader, many_hosts):
     async with (
-        web_ade() as (root, _),
+        three_hosts() if many_hosts else web_ade() as (root, _),
         async_playwright() as p,
         await p.chromium.launch(env=browser_env()) as browser,
         await browser.new_page(viewport={"width": 1366, "height": 840}) as pg,
@@ -71,8 +99,11 @@ async def main(split, reader):
         ticks, size, tails = await pg.evaluate("""() => {
             const reads = performance.getEntriesByType('resource')
               .filter(e => e.name.includes('/agents?'));
-            const ids = reads.map(e => new URL(e.name).searchParams)
-              .filter(q => q.has('tail')).map(q => q.get('id'));
+            const ids = reads.flatMap(e => {
+              const query = new URL(e.name).searchParams;
+              return ['', 'second_'].filter(prefix => query.has(prefix+'tail'))
+                .map(prefix => query.get(prefix+'id'));
+            });
             return [ticks, reads.reduce((sum, e) => sum + e.transferSize, 0), new Set(ids).size];
         }""")
         assert tails == count, (tails, count)
@@ -87,5 +118,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--split", action="store_true")
     parser.add_argument("--reader", action="store_true")
+    parser.add_argument("--many-hosts", action="store_true")
     args = parser.parse_args()
-    asyncio.run(main(args.split, args.reader))
+    asyncio.run(main(args.split, args.reader, args.many_hosts))

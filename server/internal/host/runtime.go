@@ -80,6 +80,8 @@ func listen(path string) (net.Listener, error) {
 
 type Services func(*http.ServeMux, Config) (func(), error)
 
+type localListener struct{}
+
 // The installer holds this lock exclusively across the final agent list
 // check, service restart and recovery. In-flight ACP requests keep it shared.
 func MaintenanceLock(dir string, exclusive bool) (*os.File, error) {
@@ -155,7 +157,7 @@ func Run(ctx context.Context, c Config, remote bool, register Services) error {
 	mux.HandleFunc("GET /v1/diagnostics", diagnostics(c))
 	mux.HandleFunc("GET /v1/forward", forwardTCP)
 	checked := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == "POST" && (r.URL.Path == "/v1/agents" || r.URL.Path == "/v1/review-summary") {
+		if r.Method == "POST" && (r.URL.Path == "/v1/agents" || r.URL.Path == "/v1/review-summary" || r.URL.Path == "/v1/"+ReloadAgentPath) {
 			f, err := MaintenanceLock(c.State, false)
 			if err != nil {
 				api.Error(w, 503, "maintenance")
@@ -173,7 +175,10 @@ func Run(ctx context.Context, c Config, remote bool, register Services) error {
 	defer acl.Close()
 	done := make(chan error, 2)
 	start := func(l net.Listener, external bool) *http.Server {
-		server := &http.Server{Handler: acl.Handler(external, api.CompressJSON(checked)), ConnContext: access.WithConn, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 90 * time.Second, MaxHeaderBytes: 32 << 10}
+		connContext := func(ctx context.Context, conn net.Conn) context.Context {
+			return context.WithValue(access.WithConn(ctx, conn), localListener{}, !external)
+		}
+		server := &http.Server{Handler: acl.Handler(external, api.CompressJSON(checked)), ConnContext: connContext, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 90 * time.Second, MaxHeaderBytes: 32 << 10}
 		go func() { done <- server.Serve(l) }()
 		return server
 	}

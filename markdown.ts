@@ -56,3 +56,21 @@ export function render(
     if (destination) open(destination);
   };
 }
+
+// Only resume at a top-level block confirmed by the Markdown parser. A blank
+// line inside a list or fenced example doesn't end the surrounding block.
+// References can change earlier links and CR normalization changes offsets.
+export function renderAnswer(target: HTMLElement, source: string): number {
+  const env = {};
+  const tokens = md.parse(source, env);
+  target.innerHTML = md.renderer.render(tokens, md.options, env);
+  if (source.length < 4096 || source.includes("]:") || source.includes("\r")) return 0;
+  const last = tokens.findLast(token => token.level === 0 && token.map);
+  if (!last?.map || !last.map[0] || last.tag.toUpperCase() !== target.lastElementChild?.tagName) return 0;
+  let start = 0;
+  for (let line = 0; line < last.map[0]; line++) {
+    start = source.indexOf("\n", start) + 1;
+    if (!start) return 0;
+  }
+  return source.slice(start - 2, start) === "\n\n" ? start : 0;
+}

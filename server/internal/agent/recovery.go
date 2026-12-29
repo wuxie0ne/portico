@@ -89,9 +89,10 @@ func (s *Service) beginPage(data object) *rejection {
 	p := &page{scope: sc, dir: dir, tokens: map[string]string{}, done: make(chan struct{}), cancel: cancel, created: time.Now()}
 	s.pages[key] = p
 	p.timer = time.AfterFunc(5*time.Minute, func() { s.mu.Lock(); defer s.mu.Unlock(); s.drop(key, p) })
+	argv := s.profiles[sc.profile]
 	s.wg.Go(func() {
 		defer cancel()
-		data, e := p.probe(ctx, s.profiles[sc.profile], cursor)
+		data, e := p.probe(ctx, argv, cursor)
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if s.pages[key] != p {

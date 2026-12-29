@@ -18,7 +18,7 @@ The gateway shares tasks and goals across its logins. Keep secrets out of them. 
 
 **Other program…** accepts an executable and space-separated arguments. Use single or double quotes for spaces. Variables, redirects and pipes are literal. Start a shell for shell syntax. Arguments can appear in the host process list even though the task record omits them.
 
-For an **ACP** profile, check the host, profile and absolute directory. The program can access the account’s files and contact paid services. The goal opens in an unsent draft on this page.
+To open a conversation directly, [enable a program](agents.md#configure-the-execution-host) on the execution host. Choose it under **ACP conversations** and check the host and absolute directory. Choosing Codex or Pi under **Terminal programs** opens the regular CLI. The program can access the account’s files and contact paid services. The goal opens in an unsent draft on this page.
 
 If an ACP start is unconfirmed, open the task and choose **Find and link conversation**. This checks the original host's receipt and restores the link and checkout baseline. It leaves drafts alone and sends no message. If another task holds the conversation, check that task first. The host can lose receipts after a restart or enough other actions. If the receipt is unavailable, check the directory and session list, then use **Edit** to link the correct pane manually. Starting again can create a second process.
 

@@ -14,6 +14,7 @@ import (
 )
 
 type Config struct {
+	Source    string              `json:"-"`
 	Instance  string              `json:"-"`
 	State     string              `json:"state_dir"`
 	Core      string              `json:"hc_bin"`
@@ -31,6 +32,10 @@ func Path(s string) string {
 	return s
 }
 
+func ManagedPath() string {
+	return filepath.Join(os.Getenv("HOME"), ".config/ade-server/host.json")
+}
+
 func Private(path string, dir bool) error {
 	f, err := os.Lstat(path)
 	if err != nil {
@@ -43,19 +48,31 @@ func Private(path string, dir bool) error {
 }
 
 func Load(config string) (Config, error) {
+	if config == "" {
+		// Remember where an initially absent file will be created.
+		return load(ManagedPath(), nil)
+	}
+	f, err := os.Open(Path(config))
+	if err != nil {
+		return Config{}, err
+	}
+	defer f.Close()
+	return load(Path(config), f)
+}
+
+func load(config string, source io.Reader) (Config, error) {
 	var c Config
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return c, err
 	}
 	c.State = filepath.Join(home, ".local/state/portico/host")
-	if config != "" {
-		f, err := os.Open(Path(config))
-		if err != nil {
-			return c, err
-		}
-		defer f.Close()
-		dec := json.NewDecoder(f)
+	c.Source, err = filepath.Abs(config)
+	if err != nil {
+		return c, err
+	}
+	if source != nil {
+		dec := json.NewDecoder(source)
 		dec.DisallowUnknownFields()
 		if err = dec.Decode(&c); err != nil {
 			return c, err
@@ -63,12 +80,7 @@ func Load(config string) (Config, error) {
 		if dec.Decode(new(any)) != io.EOF {
 			return c, errors.New("invalid host configuration")
 		}
-	}
-	if config != "" {
-		base, err := filepath.Abs(filepath.Dir(Path(config)))
-		if err != nil {
-			return c, err
-		}
+		base := filepath.Dir(c.Source)
 		resolve := func(path string) string {
 			if path == "" || filepath.IsAbs(Path(path)) {
 				return Path(path)
@@ -79,7 +91,8 @@ func Load(config string) (Config, error) {
 		c.Socket = resolve(c.Socket)
 		c.TokenFile = resolve(c.TokenFile)
 		c.Core = resolve(c.Core)
-		for _, argv := range c.Profiles {
+		for name, argv := range c.Profiles {
+			expandAgentPath(name, argv)
 			if len(argv) > 0 && strings.Contains(argv[0], "/") {
 				argv[0] = resolve(argv[0])
 			}

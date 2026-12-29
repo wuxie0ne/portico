@@ -1,4 +1,4 @@
-import { agentReceiptLookup, agentSnapshot, agentSummariesChanged } from "../agents/conversations.ts";
+import { agentPollViews, agentReceiptLookup, agentSnapshot, agentSummariesChanged } from "../agents/conversations.ts";
 import { login } from "./auth.ts";
 import { activeHosts, deniedHosts, setHostDenied } from "./machines.ts";
 
@@ -22,6 +22,7 @@ export interface AgentView {
 type AgentResponse = Parameters<typeof agentSnapshot>[0] & {
   revision: number;
   profiles: string[];
+  second_detail?: Parameters<typeof agentSnapshot>[0]["detail"];
   capabilities?: Record<string, boolean>;
 };
 
@@ -33,23 +34,34 @@ export function initAgentsStore() {
   const hosts = new Map();
   const endpoint = (host) => "/api/ade/" + encodeURIComponent(host.id) + "/agents";
 
-  async function read(host, view, signal, since?) {
-    const id = view?.id;
-    const previous = view?.detail;
-    const detailSince = previous?.revision;
+  async function read(host, view: AgentView | undefined, signal, since?, second?: AgentView) {
     const query = new URLSearchParams();
-    if (id) query.set("id", id);
     if (since != null) query.set("since", since);
-    if (detailSince != null) query.set("detail_since", detailSince);
-    const last = previous?.messages.at(-1);
-    if (detailSince != null && last?.kind === "agent") query.set("tail", "1");
+    function select(item: AgentView | undefined, prefix: string) {
+      if (!item) return;
+      query.set(prefix + "id", item.id);
+      const previous = item.detail;
+      if (previous?.revision != null) {
+        query.set(prefix + "detail_since", String(previous.revision));
+        if (previous.messages.at(-1)?.kind === "agent") query.set(prefix + "tail", "1");
+      }
+      return previous;
+    }
+    const previous = select(view, "");
+    const other = select(second, "second_");
     const res = await fetch(endpoint(host) + "?" + query, { signal });
     if (res.status === 401 && !signal.aborted) login();
     if (!signal.aborted && res.headers.get("X-ADE-Error") === "credentials")
       setHostDenied(host.id, true);
     if (!res.ok) throw Error();
     const response: AgentResponse = await res.json();
-    return { ...response, ...agentSnapshot(response, id, previous) };
+    return {
+      ...response,
+      ...agentSnapshot(response, view?.id, previous),
+      second_detail: second && agentSnapshot(
+        { agents: response.agents, detail: response.second_detail }, second.id, other,
+      ).detail,
+    };
   }
 
   function refresh(host, delay = 0) {
@@ -74,30 +86,30 @@ export function initAgentsStore() {
     const started = performance.now();
     const controller = (host.poll = new AbortController());
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]);
-    const views = [...host.views];
+    const views: AgentView[] = [...host.views];
     // Many remote machines can exhaust the browser's per-origin HTTP pool
     // with long polls. Leave room for desktop input and mobile replies.
-    const wait = hosts.size <= 2;
+    const wait = hosts.size <= 2 || (views.length > 0 &&
+      [...hosts.values()].filter(h => h.views.size).slice(0, 2).includes(host));
     let redraw;
     const dirty = [];
     try {
-      // Fold one visible conversation into the list poll. Older hosts can
-      // return it on first open but would resend it on every idle timeout.
-      const primary = views.find((view) => view.detail === undefined) ??
-        (host.capabilities.conditional_detail
-          ? views.find((view) => host.rows.get(view.id)?.state === "running") ?? views[0]
-          : null);
+      const [primary, second] = agentPollViews(
+        views, id => host.rows.get(id)?.state === "running", host.capabilities,
+      );
       const snapshot = await read(
         host,
         primary,
         signal,
         wait && host.online ? host.revision : null,
+        second,
       );
       const rows = new Map(snapshot.agents.map((a) => [a.id, a]));
       // An open conversation and its permission dialog can observe the
       // same agent. Use one detail read per revision in this poll.
       const reads = new Map();
       if (snapshot.detail) reads.set(primary.id, snapshot);
+      if (snapshot.second_detail) reads.set(second.id, { detail: snapshot.second_detail });
       const details = await Promise.all(
         views.map(async (view) => {
           const row = rows.get(view.id);
@@ -133,8 +145,10 @@ export function initAgentsStore() {
     const streaming = views.some((view) => host.rows.get(view.id)?.state === "running");
     // Count network time towards the streaming interval. A slow connection
     // already spaces requests out, and each host still has just one poll.
-    const delay = streaming ? Math.max(0, 160 - (performance.now() - started))
+    const delay = host.refreshAfterPoll === controller ? 0
+      : streaming ? Math.max(0, (wait ? 110 : 160) - (performance.now() - started))
       : wait ? 160 : views.length ? 1000 : 3500;
+    host.refreshAfterPoll = undefined;
     refresh(host, host.online ? delay : 3000);
     if (redraw) {
       host.update();
@@ -194,7 +208,13 @@ export function initAgentsStore() {
         throw err;
       }
     } finally {
-      if (!discovery && !preview) refresh(host);
+      // A successful action wakes a pending long poll. Cancelling it here
+      // throws away the first text on slow links. Finish that read, then
+      // poll immediately in case its snapshot preceded this action.
+      if (!discovery && !preview) {
+        if (host.poll && !host.poll.signal.aborted) host.refreshAfterPoll = host.poll;
+        else refresh(host);
+      }
     }
   }
 
@@ -239,7 +259,7 @@ export function initAgentsStore() {
   }
 
   agentStore = {
-    hosts, watch, post, subscribe,
+    hosts, watch, post, subscribe, refresh,
     stop() {
       for (const host of hosts.values()) close(host);
     },
