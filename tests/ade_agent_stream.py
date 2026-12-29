@@ -13,7 +13,7 @@ from tests.agents_e2e import chat, send, start
 from tests.ui import browser_env, sign_in
 
 
-async def main(split):
+async def main(split, reader):
     async with (
         web_ade() as (root, _),
         async_playwright() as p,
@@ -25,6 +25,9 @@ async def main(split):
         if split:
             await pg.click("#splitX")
             await start(pg, "Reviewer", root)
+        if reader:
+            for mode in await pg.locator(".agentView").all():
+                await mode.select_option("plannotator")
         cdp = await pg.context.new_cdp_session(pg)
         await cdp.send("Network.enable")
         await cdp.send(
@@ -39,6 +42,7 @@ async def main(split):
         await chat(pg).evaluate("""el => {
             performance.clearResourceTimings();
             window.ticks = [];
+            window.started = performance.now();
             let length = 0;
             new MutationObserver(() => {
                 const n = el.querySelector('[data-kind=agent]')?.textContent.length;
@@ -72,13 +76,16 @@ async def main(split):
             return [ticks, reads.reduce((sum, e) => sum + e.transferSize, 0), new Set(ids).size];
         }""")
         assert tails == count, (tails, count)
+        first = ticks[0] - await pg.evaluate("started")
         intervals = [b - a for a, b in itertools.pairwise(ticks)]
         print(
-            f"tail readers={tails} updates={len(ticks)} median gap={statistics.median(intervals):.0f} ms GET={size} bytes CPU={cpu:.3f}s"
+            f"tail readers={tails} updates={len(ticks)} first={first:.0f} ms median gap={statistics.median(intervals):.0f} ms GET={size} bytes CPU={cpu:.3f}s"
         )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--split", action="store_true")
-    asyncio.run(main(parser.parse_args().split))
+    parser.add_argument("--reader", action="store_true")
+    args = parser.parse_args()
+    asyncio.run(main(args.split, args.reader))

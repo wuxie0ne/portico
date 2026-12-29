@@ -4,9 +4,12 @@ import { setMessage } from "./i18n.ts";
 import { idleLock } from "./idle.ts";
 
 interface ReaderSource {
-  id: string;
+  id?: string;
   name: string;
   load: () => Promise<Omit<ReaderDocument, "name" | "dark" | "language">>;
+  waitForAnswer?: boolean;
+  mounted?: () => void;
+  failed?: () => void;
   update?: (draft: ReaderDraft) => void;
   scroll?: (top: number) => void;
 }
@@ -21,7 +24,7 @@ export function mountReader(panel: HTMLElement, signal: AbortSignal, source: Rea
   setMessage(note, "正在打开审阅器…");
 
   const frame = document.createElement("iframe");
-  frame.id = source.id;
+  if (source.id) frame.id = source.id;
   frame.title = source.name;
   frame.referrerPolicy = "no-referrer";
   frame.sandbox.add("allow-scripts");
@@ -29,7 +32,7 @@ export function mountReader(panel: HTMLElement, signal: AbortSignal, source: Rea
 
   let channel: MessagePort | undefined;
   let documentData: ReaderDocument | undefined;
-  const timeout = window.setTimeout(failed, 35000);
+  let timeout = window.setTimeout(failed, 35000);
   function release() {
     clearTimeout(timeout);
     channel?.close();
@@ -42,6 +45,7 @@ export function mountReader(panel: HTMLElement, signal: AbortSignal, source: Rea
   function failed() {
     if (signal.aborted) return;
     release();
+    source.failed?.();
     note.hidden = false;
     setMessage(note, "审阅器加载失败，请重新打开文档");
   }
@@ -56,6 +60,8 @@ export function mountReader(panel: HTMLElement, signal: AbortSignal, source: Rea
     if (channel || !frame.isConnected || e.source !== frame.contentWindow || e.origin !== "null" ||
         e.data !== readerReady || e.ports.length !== 1) return;
     channel = e.ports[0];
+    // Generation can take minutes. Only time out loading and mounting.
+    if (!documentData && source.waitForAnswer) clearTimeout(timeout);
     channel.onmessage = ({ data }) => {
       if (signal.aborted || !frame.isConnected) return;
       if (data === "activity") {
@@ -64,6 +70,7 @@ export function mountReader(panel: HTMLElement, signal: AbortSignal, source: Rea
         clearTimeout(timeout);
         note.hidden = true;
         frame.style.visibility = "visible";
+        source.mounted?.();
       } else if (data === "failed") failed();
       else if (data && typeof data === "object" && !("annotations" in data) && Number.isFinite(data.scrollTop)) {
         source.scroll?.(data.scrollTop);
@@ -76,6 +83,10 @@ export function mountReader(panel: HTMLElement, signal: AbortSignal, source: Rea
   panel.append(frame);
   source.load().then(data => {
     if (signal.aborted || !frame.isConnected) return;
+    if (source.waitForAnswer) {
+      clearTimeout(timeout);
+      timeout = window.setTimeout(failed, 35000);
+    }
     documentData = {
       ...data, name: source.name,
       dark: document.documentElement.dataset.theme === "dark",

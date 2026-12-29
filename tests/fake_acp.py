@@ -213,6 +213,17 @@ def main():
                 say(mcp(servers[0], turn, text.removeprefix("delegate ")))
             elif text == "malformed":
                 say({"wrong": 1})
+            elif text == "Reader probe":
+                say("## First block\n\n")
+                for gate, chunk in [
+                    ("more", "**Second block**"),
+                    ("finish", "\n\nDone"),
+                ]:
+                    for _ in range(400):
+                        if (Path.cwd() / gate).exists():
+                            break
+                        time.sleep(0.05)
+                    say(chunk)
             elif text == "Markdown probe":
                 say("## Review 中文\n\n**Keep** this passage.\n\n")
                 say("| Field | Value |\n| --- | --- |\n| id | " + "a" * 200 + " |\n\n")

@@ -1,3 +1,4 @@
+import { agents } from "./agents.ts";
 import { hasInboxWork, showInbox } from "./inbox.ts";
 import { mac } from "./shortcuts.ts";
 import { joinPath, parentPath, pathHint, resolveFilePath } from "../files/paths.ts";
@@ -99,7 +100,7 @@ export function initFiles() {
     });
   }
   const edited = () => tabs.some((t) => dirty(t) || t.saving);
-  hasFileWork = () => hasReadingWork() || hasInboxWork() || edited() || !!active || transfers.busy;
+  hasFileWork = () => agents?.hasReaderWork() || hasReadingWork() || hasInboxWork() || edited() || !!active || transfers.busy;
   window.addEventListener("beforeunload", (e) => {
     if (hasFileWork() && !porticoSigningOut) {
       e.preventDefault();

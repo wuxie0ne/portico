@@ -998,3 +998,58 @@ article.agentPane > :not(nav, .agentChat, [data-part="pasteStatus"]) {
   border: 3px solid var(--card);
   outline: 1px solid var(--accent);
 }
+
+.agentView {
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  max-width: 32%;
+  min-height: 30px;
+}
+.agentReadingBar {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: var(--padding);
+  height: 36px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.agentReadingBar button {
+  color: var(--accent);
+  min-height: 32px;
+}
+.agentReading,
+.agentReading iframe {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  width: 100%;
+  height: 100%;
+}
+.agentReading {
+  height: auto;
+  pointer-events: none;
+}
+.agentReading .reviewLoading {
+  display: none;
+}
+.agentHistoryView:has(.agentReadingBar:not([hidden])) :is(.agentReading, .agentScroll) {
+  top: 36px;
+}
+.readingAnswer .agentReading {
+  pointer-events: auto;
+}
+.readingAnswer :is(.agentScroll, .agentLatest, .agentWelcome) {
+  visibility: hidden;
+}
+@media (pointer: coarse) {
+  .agentView,
+  .agentReadingBar button {
+    min-height: 36px;
+  }
+}

@@ -38,6 +38,8 @@ For a checkout, start the host with `mise run ade-host`. For a managed installat
 
 On desktop, split the workspace to keep a shell or another conversation beside the active agent. Assistant answers display Markdown as text arrives. Wide tables and code blocks scroll inside the answer. Select text to copy it, then release the selection to catch up with formatting. Scroll up to read earlier messages and use **Latest** to return to the end. Links in ordinary answers are shown as text. Tool details and permission requests remain separate.
 
+Use **Conversation view** in the pane header to switch from **Chat** to **Plannotator**. Both show the same live conversation while the agent writes. The [reader](plannotator.md#annotate-an-acp-answer) opens on the latest completed answer. You can switch back to inspect tools and earlier messages at any time.
+
 <img src="assets/ade-agent-phone.png" alt="A simulated phone displays the Echo agent's pending file edit, target and one-time decision buttons" width="260">
 
 1. In **Agents → New agent**, choose the host, profile and directory. An empty directory uses the host account's home. An optional name helps distinguish roles. To start from a [task](tasks.md#manage-development-tasks), choose an ACP profile and an absolute directory. You can create a separate Git worktree at the inspected commit. Check the prefilled goal and tailor it to the role before sending.

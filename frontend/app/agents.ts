@@ -1,3 +1,5 @@
+import { agentReader, unplacedNotes } from "./agent-reader.ts";
+import { acceptsDraft, addToDraft } from "./draft-target.ts";
 import { agentAnswer } from "./agent-answer.ts";
 import { agentTarget, isAgent, paneKey, samePane, validResource } from "../workspace/target.ts";
 import { agentDelivery } from "./agent-delivery.ts";
@@ -27,6 +29,7 @@ import {
   active,
   askConfirm,
   closePane,
+  focusPane,
   openPane,
   page,
   panels,
@@ -473,7 +476,7 @@ export function initAgents() {
     const detach = agentStore.subscribe(host, view);
     function unsubscribe() {
       detach();
-      if (!draft.text && !draft.error && !draft.pending && !draft.deliveries?.length &&
+      if (!unplacedNotes(draft.reading) && !draft.text && !draft.error && !draft.pending && !draft.deliveries?.length &&
           ![...host.views].some((other) => other.id === id) && drafts.get(key) === draft)
         drafts.delete(key);
     }
@@ -543,6 +546,7 @@ export function initAgents() {
     const view: AgentView = {
       id, render,
       showReport(report) {
+        reader.chat();
         if (view.detail) return conversation.showReport(report);
         // A stopped lead has no composer. Anchor focus in this pane while
         // loading and relinquish it if the reader moves on before the reply.
@@ -561,12 +565,26 @@ export function initAgents() {
     const plan = agentPlan(root, childLabel);
     const history = node(root, "div", "agentHistoryView");
     const conversation = transcript(history, host, panel, reportAction, draft);
+    const reader = agentReader(history, end, draft.reading ??= {}, text => {
+      if (!valid() || !host.online || panel.target !== target || !form.hidden || page !== "panes" ||
+          draft.mode !== "prompt" || draft.pending || draft.error || draft.deliveries?.length ||
+          !acceptsDraft(panel)) {
+        undoNotice(tr("此对话暂时无法编辑"), null, 3000);
+        return false;
+      }
+      if (new TextEncoder().encode(input.value ? input.value + "\n" + text : text).length > 32768) {
+        undoNotice(tr("请缩短消息，最多 32 KiB"), null, 3000);
+        return false;
+      }
+      focusPane(panel);
+      return addToDraft(panel, text);
+    });
     const welcome = node(history, "div", "agentWelcome");
     icon(welcome, "chip");
     const greeting = node(welcome, "strong");
     const hint = node(welcome, "span");
     const activity = node(root, "div", "agentActivity");
-    const jump = action(root, "agentReportJump", "", "up", () => conversation.showReport());
+    const jump = action(root, "agentReportJump", "", "up", () => view.showReport());
     const error = node(root, "output", "agentError");
     error.role = "alert";
     const renderDelivery = agentDelivery.mount(root, draft, host, id, (confirmed, focus) => {
@@ -796,6 +814,9 @@ export function initAgents() {
         updateReviewPermission?.();
       const canReview = online && !!agent && !!host.capabilities.report_review && !draft.pending;
       conversation.render(view.detail, canReview, canSummarize(agent));
+      reader.render(view.detail?.messages || [], agent?.turn,
+        !!agent && ((!finished(agent) && agent.state !== "idle") ||
+          view.detail?.revision !== agent.revision));
       if (picker?.dialog.open) picker.update();
       if (revealReport && view.detail) {
         const { report } = revealReport;
@@ -1000,6 +1021,7 @@ export function initAgents() {
       }
       picker?.close();
       unsubscribe();
+      reader.dispose();
       conversation.dispose();
       root.remove();
       panel.root.classList.remove("agentPane");
@@ -1012,9 +1034,10 @@ export function initAgents() {
     for (const host of hosts.values()) host.update();
   });
   agents = {
+    hasReaderWork: () => [...drafts.values()].some(d => unplacedNotes(d.reading) || (d.reading?.appended && d.text)),
     hasDraft(target) {
       const draft = isAgent(target) && drafts.get(paneKey(target));
-      return !!(draft?.text || draft?.deliveries?.length);
+      return !!(draft?.text || draft?.deliveries?.length || unplacedNotes(draft?.reading));
     },
     info(target) {
       if (!isAgent(target)) return null;

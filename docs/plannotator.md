@@ -4,6 +4,14 @@
 
 Read Markdown beside a terminal, mark a passage and review the exact feedback before sharing it. The built-in reader works without an Inbox, a task or a model account.
 
+## Annotate an ACP answer
+
+In an [ACP conversation](agents.md#run-and-review), select **Plannotator** in the header. Watch the Markdown arrive while the reader loads. Once the turn finishes, mark the answer in place. If you scrolled up or selected text during generation, choose **Annotate in Plannotator** when you are ready.
+
+Finish your comments and choose **Append to draft**. Portico adds the feedback after any existing text in this conversation's message field. Check the result and send it yourself. Switch back to normal message delivery before appending if you were delegating work. The next answer can open in the same pane.
+
+Unfinished or untransferred comments keep the earlier answer open. Switch to **Chat** to see the live conversation, then return to **Plannotator** to finish or remove the comments. Notes live only on this page. Reloading or signing out clears them. Terminal programs keep their own interface and never feed this view.
+
 ## Annotate Markdown
 
 Open **Plannotator** in the inspector or type `>annotate` in Quick switch. With an Inbox configured, choose **Annotate Markdown** above the discussion list. You can also start from the material you are reading.

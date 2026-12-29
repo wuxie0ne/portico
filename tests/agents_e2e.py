@@ -650,7 +650,7 @@ async def report_inbox(browser):
     assert not errors, errors
 
 
-async def markdown_answers(browser):
+async def markdown_answers(browser, reader=False):
     async with (
         web_ade() as (root, _),
         await browser.new_page(viewport={"width": 1440, "height": 900}) as pg,
@@ -661,6 +661,8 @@ async def markdown_answers(browser):
         await chat(pg).locator("textarea").fill("Keep this draft")
         await pg.click("#splitX")
         await start(pg, "Reviewer", root)
+        if reader:
+            await chat(pg).locator(".agentView").select_option("plannotator")
         await send(pg, "Markdown probe")
         pane = chat(pg)
         answer = pane.locator("[data-kind=agent]")
@@ -681,14 +683,85 @@ async def markdown_answers(browser):
         )
         (root / "finish-answer").touch()
         await expect(pane.locator(".agentMeta strong")).to_have_text("Idle")
+        if reader:
+            await expect(
+                pane.get_by_role("button", name="Annotate in Plannotator")
+            ).to_be_visible()
+            await expect(pane.locator(".agentReading iframe")).to_be_hidden()
         assert await pg.evaluate("getSelection().toString()") == "Keep"
         await pg.evaluate("getSelection().removeAllRanges()")
         await expect(answer.locator("strong").last).to_have_text("Done")
         assert await scroll.evaluate("el => el.scrollTop") == 0
         await pane.locator(".agentLatest").click()
         await expect(answer.locator("strong").last).to_be_in_viewport()
+        if reader:
+            await pane.get_by_role("button", name="Annotate in Plannotator").click()
+            await expect(pane.locator(".agentReading iframe")).to_be_visible()
         await palette(pg, ">Previous pane")
         await expect(chat(pg).locator("textarea")).to_have_value("Keep this draft")
+
+
+async def streaming_reader(browser):
+    async with (
+        web_ade() as (root, _),
+        await browser.new_page(viewport={"width": 1440, "height": 900}) as pg,
+    ):
+        pg.set_default_timeout(9000)
+        await sign_in(pg, "en")
+        await start(pg, "Author", root)
+        await chat(pg).locator("textarea").fill("Other pane")
+        await pg.click("#splitX")
+        await start(pg, "Reviewer", root)
+        pane = chat(pg)
+        release = asyncio.Event()
+
+        async def delayed_reader(route):
+            await release.wait()
+            await route.continue_()
+
+        await pg.route("**/api/plannotator/reader", delayed_reader, times=1)
+        mode = pane.locator(".agentView")
+        await mode.select_option("plannotator")
+        await expect(pane.locator(".agentReading iframe")).to_have_count(0)
+        await send(pg, "Reader probe")
+        answer = pane.locator("[data-kind=agent]")
+        await expect(answer.locator("h2")).to_be_in_viewport()
+        frame = pane.locator(".agentReading iframe")
+        await frame.evaluate("el => el.dataset.warm = 'yes'")
+        (root / "more").touch()
+        await expect(answer.locator("strong")).to_be_in_viewport()
+        await expect(frame).to_be_hidden()
+        await pane.locator("textarea").fill("Keep this")
+        (root / "finish").touch()
+        await expect(answer).to_contain_text("Done")
+        await expect(answer).to_be_visible()
+        await expect(frame).to_be_hidden()
+        release.set()
+        await expect(frame).to_be_visible(timeout=12000)
+        await expect(frame).to_have_attribute("data-warm", "yes")
+        reader = frame.content_frame
+        await expect(reader.locator("#readerScroll")).to_contain_text("Done")
+        await reader.get_by_title("Add global comment").click()
+        await reader.locator("[data-comment-popover] textarea").fill("Test feedback")
+        await reader.locator("[data-comment-card-submit]").click()
+        add = pane.get_by_role("button", name="Append to draft")
+        await expect(add).to_be_visible()
+        await mode.select_option("chat")
+        await expect(answer).to_be_visible()
+        await mode.select_option("plannotator")
+        await pane.locator(".agentMode").select_option("delegate")
+        await add.click()
+        await expect(pane.locator("textarea")).to_have_value("Keep this")
+        await pane.locator(".agentMode").select_option("prompt")
+        await add.click()
+        text = await pane.locator("textarea").input_value()
+        assert text.startswith("Keep this\n") and "Test feedback" in text, text
+        await expect(pane.locator("[data-kind=user]")).to_have_count(1)
+        await pane.locator("textarea").press("Enter")
+        await expect(reader.locator("#readerScroll")).to_contain_text("Echo:")
+        await palette(pg, ">Previous pane")
+        await expect(chat(pg).locator("textarea")).to_have_value("Other pane")
+        await expect(chat(pg).locator(".agentView")).to_have_value("chat")
 
 
 async def main():
@@ -696,7 +769,9 @@ async def main():
         async_playwright() as p,
         await p.chromium.launch(env=browser_env()) as browser,
     ):
+        await streaming_reader(browser)
         await markdown_answers(browser)
+        await markdown_answers(browser, reader=True)
         await conversations(browser)
         await tasks(browser)
         await inbox(browser)
