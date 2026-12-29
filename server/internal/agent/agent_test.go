@@ -114,6 +114,71 @@ func TestServedDeltaAndTrim(t *testing.T) {
 		t.Fatal("stale delta after trim")
 	}
 }
+
+func TestReportSummaryTurn(t *testing.T) {
+	a := configConversation(t)
+	p := &adapter{}
+	update := func(u object) {
+		t.Helper()
+		if !p.event(sessionNotice(a.session, u), a.session, a, nil) {
+			t.Fatal("rejected session update")
+		}
+	}
+	chunk := func(text string) {
+		// Only the host can assign the turn, even if an adapter reuses the key.
+		update(object{"sessionUpdate": "agent_message_chunk", "summary_turn": 99,
+			"content": object{"type": "text", "text": text}})
+	}
+	// A report can arrive before the previous answer ends. Its position
+	// does not identify where the summary begins.
+	if _, e := a.s.act(object{"action": "prompt", "id": a.id, "turn": 0.0, "text": "question"}); e != nil {
+		t.Fatal(e)
+	}
+	a.history.add("report", "received early", object{"id": "r", "status": "received"})
+	chunk("original answer")
+	a.finish(object{"stopReason": "end_turn"})
+	if e := a.review(object{"action": "summarize", "report": "r"}); e != nil {
+		t.Fatal(e)
+	}
+	first := a.detail(0)
+	if first["summary_turn"] != 2 || len(first["messages"].([]object)) != 3 {
+		t.Fatal("missing active summary or unexpected synthetic prompt")
+	}
+	update(object{"sessionUpdate": "agent_message_chunk", "content": object{"type": "text", "text": "other"},
+		"_meta": object{"opencode/child-session": object{"id": "child"}}})
+	chunk("summary")
+	a.detail(0)
+	base := a.revision
+	chunk(" fragment")
+	if delta := a.detail(base); delta["append"] != " fragment" || delta["summary_turn"] != 2 {
+		t.Fatal("summary lost its incremental update")
+	}
+	update(object{"sessionUpdate": "tool_call", "toolCallId": "tool", "title": "Inspect"})
+	chunk("after tool")
+	messages := a.detail(0)["messages"].([]object)
+	// Prompt, report, original reply, child, summary, tool, summary.
+	want := []any{nil, nil, nil, nil, 2, nil, 2}
+	if len(messages) != len(want) {
+		t.Fatalf("unexpected row count %d", len(messages))
+	}
+	for i, row := range messages {
+		if row["summary_turn"] != want[i] {
+			t.Fatalf("wrong summary boundary on row %d", i)
+		}
+	}
+	base = a.revision
+	chunk(strings.Repeat("x", 130<<10))
+	trimmed := a.detail(base)
+	rows, _ := trimmed["messages"].([]object)
+	if trimmed["truncated"] != true || len(rows) != 2 || rows[1]["summary_turn"] != 2 {
+		t.Fatal("trim lost the summary origin")
+	}
+	a.finish(object{"stopReason": "end_turn"})
+	if d := a.detail(0); d["summary_turn"] != nil || d["messages"].([]object)[1]["summary_turn"] != 2 {
+		t.Fatal("only the completed message keeps its summary turn")
+	}
+}
+
 func TestProjection(t *testing.T) {
 	var h history
 	childMarker := object{"opencode/child-session": object{"id": "private", "title": "Reviewer"}}

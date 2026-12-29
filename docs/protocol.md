@@ -93,6 +93,8 @@ Start with a JSON text message containing `action` and `path`. The [writer](../s
 
 With `capabilities.paired_detail`, a distinct `second_id` can request a second conversation in the same snapshot. Its `second_detail_since` and `second_tail` are independent. The optional `second_detail` follows the same delta rules. Fetch a changed detail separately if absent, including through an older gateway.
 
+A report summary starts a turn without a user message. During that turn the optional `summary_turn` on the detail identifies it, even before its first token. The execution host also marks each primary assistant row of that summary with the same number. Keep row markers when appending text and replace the detail marker on every update. Older hosts can omit both markers, so clients cannot reliably infer a boundary from a report's arrival.
+
 With `capabilities.agent_setup`, an explicit `GET /v1/agents?setup=1` skips the wait and adds a `setup` object with boolean fields `codex_acp`, `pi_acp`, `pi`, `codex` and `node`. These are PATH lookups only. The [local activation endpoint](../server/internal/host/profiles.go) accepts a provider name and expected configuration identity on `POST /v1/agent-profiles/reload` through the authenticated local socket. Only the running service's configuration file supplies the command. Neither the browser gateway nor the remote listener offers this operation.
 
 With `capabilities.session_config`, conversation details may include `config_options`, `available_commands`, `usage` (used and size in tokens) and `quota` (window and usedPercent). Only a verified append reuses the previous option and command arrays. Replace usage and quota on every update, including when absent. A full snapshot replaces all four fields.

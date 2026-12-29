@@ -155,6 +155,11 @@ func (a *conversation) detail(base uint64) object {
 	}
 	h := &a.history
 	o := object{"id": a.id, "permissions": p, "truncated": h.truncated}
+	// Signal the new turn even while the lead is still waiting for its
+	// first summary text. The previous reply remains complete.
+	if len(a.receiving) > 0 {
+		o["summary_turn"] = a.turn
+	}
 	if h.messages == nil {
 		h.messages = []object{}
 	}

@@ -255,6 +255,12 @@ func (p *adapter) event(msg object, session string, a *conversation, replay *his
 			return true
 		}
 		appended = h.chunk(kind, s, c)
+		// A summary has no user row. Tag each primary text row so a tool,
+		// child session or trimmed prefix cannot obscure its origin. Tail
+		// deltas reuse the metadata from the current row.
+		if !appended && a != nil && !c.marked && len(a.receiving) > 0 {
+			h.messages[len(h.messages)-1]["summary_turn"] = a.turn
+		}
 	case "tool_call", "tool_call_update":
 		if a == nil {
 			u = object{"toolCallId": u["toolCallId"], "title": u["title"], "status": u["status"]}
