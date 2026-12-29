@@ -4,12 +4,7 @@
     "noImplicitAny": false,
     "strictNullChecks": false,
     "useUnknownInCatchVariables": false,
-    "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "paths": {
-      "/pdf.js": ["./node_modules/pdfjs-dist/types/src/pdf.d.ts"],
-      "/editor.bundle.js": ["./editor.ts"],
-      "/ghostty-engine.js": ["./static/ghostty-engine.ts"]
-    }
+    "lib": ["ESNext", "DOM", "DOM.Iterable"]
   },
   "include": ["frontend/app/**/*.ts", "static/ghostty-engine.ts"],
   "exclude": []

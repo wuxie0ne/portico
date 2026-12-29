@@ -65,37 +65,8 @@ function loadPreferences() {
   }
   return result;
 }
-let iconsReady = false;
-let iconsLoading;
-function terminalFontFamily(withIcons = iconsReady) {
-  const icons = withIcons ? '"Portico Icons", ' : "";
-  return `"Portico Symbols", ${icons}"${prefs.family}", "JetBrains Mono", "Microsoft YaHei UI", "PingFang SC", monospace`;
-}
-export function loadTerminalIcons() {
-  // Change the stack once the icon face is ready so the first frame does
-  // not wait on a large font and existing panes repaint with the new glyphs.
-  iconsLoading ??= document.fonts
-    .load('15px "Portico Icons"', "\uf120")
-    .then((faces) => {
-      if (!faces.length) return;
-      iconsReady = true;
-      for (const pane of [...panels, ...terminalCache]) {
-        const term = pane.term;
-        if (!term) continue;
-        // Ghostty clears selections on a font change. Defer this optional
-        // face until the selection is gone. Remove when the late-font
-        // case in "check prompts" passes with immediate assignment.
-        if (!term.hasSelection()) term.options.fontFamily = terminalFontFamily();
-        else {
-          const pending = term.onRender(() => {
-            if (term.hasSelection()) return;
-            pending.dispose();
-            term.options.fontFamily = terminalFontFamily();
-          });
-        }
-      }
-    })
-    .catch(() => {});
+function terminalFontFamily() {
+  return `"Portico Symbols", "Portico Icons", "${prefs.family}", "JetBrains Mono", "Microsoft YaHei UI", "PingFang SC", monospace`;
 }
 export function appearance() {
   const night =
@@ -151,7 +122,7 @@ function applyPrefs() {
     else $("#" + k).value = prefs[k];
   }
   Object.assign($("#sample").style, {
-    fontFamily: terminalFontFamily(true),
+    fontFamily: opt.fontFamily,
     fontSize: opt.fontSize + "px",
     lineHeight: "normal",
   });
@@ -685,7 +656,33 @@ export function inlineRename(row, trigger, value, title, limit, commit, { keepDr
   field.select();
 }
 
+// Ghostty remeasures on loadingdone, which WebKit can omit for a delayed
+// canvas font. Give the browser a paint before falling back. Remove once
+// the delayed icon in terminal_history_e2e passes in WebKit without this.
+function watchTerminalFonts() {
+  let frame = 0;
+  function cancel() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+  }
+  function repaint() {
+    document.fonts.removeEventListener("loadingdone", cancel);
+    frame = 0;
+    for (const pane of [...panels, ...terminalCache]) pane.term?.remeasureFont();
+  }
+  function schedule() {
+    if (frame) return;
+    document.fonts.addEventListener("loadingdone", cancel, { once: true });
+    frame = requestAnimationFrame(() => { frame = requestAnimationFrame(repaint); });
+  }
+  for (const face of document.fonts) {
+    if (/Portico (?:Icons|Symbols)|JetBrains Mono/.test(face.family))
+      void face.loaded.then(schedule, () => {});
+  }
+}
+
 export function initWorkspace() {
+  watchTerminalFonts();
   document
     .querySelectorAll<HTMLElement>("[data-icon]")
     .forEach((el) => icon(el, el.dataset.icon));
@@ -867,8 +864,6 @@ export {
   active,
   page,
   prefs,
-  iconsReady,
-  iconsLoading,
   resourceOpeners,
   template,
   contextActions,

@@ -1,8 +1,8 @@
 import { scheduleReconnect } from "../transport/reconnect.ts";
 import { form, login } from "./auth.ts";
-import { $, element } from "./dom.ts";
-import { prepareTerminalFonts } from "./engines.ts";
-import { localizeTemplate, tr } from "./i18n.ts";
+import { $ } from "./dom.ts";
+import { prepareTerminalFont } from "./engines.ts";
+import { localizeTemplate, setMessage, tr } from "./i18n.ts";
 import { idleLock } from "./idle.ts";
 import { layoutSync } from "./layout-sync.ts";
 import { fleet, setFleet } from "./machines.ts";
@@ -59,10 +59,8 @@ export async function bootstrap(attempt = 0) {
   } catch {
     if (!form.hidden) return;
     // Keep the workspace hidden until both login state and layout arrive.
-    const notice = element("p", tr("无法连接网关，将自动重试"), document.body);
-    notice.setAttribute("role", "status");
+    setMessage($("#startup span"), "无法连接网关，将自动重试");
     scheduleReconnect(attempt, () => {
-      notice.remove();
       if (form.hidden) bootstrap(attempt + 1);
     });
     return;
@@ -71,7 +69,7 @@ export async function bootstrap(attempt = 0) {
   idleLock?.start(auth);
   if (!form.hidden) return;
   $("main").hidden = false;
-  prepareTerminalFonts();
+  prepareTerminalFont();
   configureInboxes(initial.plannotator, initial.nativeInbox);
   setFleet(initial.fleet);
   const layout = layoutSync.load(initial.layout);

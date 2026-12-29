@@ -12,7 +12,7 @@ These comparisons document decisions on particular builds. Rerun the same worklo
 | Can I type while output or uploads compete for the link? | [Limited links](#limited-network-links) and [uplink pressure](#terminal-uplink-pressure-and-diagnostics--2026-12-26) |
 | Which desktop conversations can I reopen? | [Desktop ACP adapters](#desktop-acp-adapters) |
 | What loads when a reader opens a Markdown attachment? | [Workspace document review](#workspace-document-review) |
-| What delays the first usable screen? | [Startup](#application-module-startup--2026-12-26) and [first edit](#cold-text-editor--2026-12-26) |
+| What delays the first usable screen? | [Terminal fonts and ACP Markdown](#terminal-fonts-and-acp-markdown), [startup](#application-module-startup--2026-12-26) and [first edit](#cold-text-editor--2026-12-26) |
 | What survives a switch or reconnect? | [Input switching](#local-input-switching--2026-12-26) and [copy after reconnect](#copy-after-reconnect) |
 | Why did the runtime and renderer change? | [Gateway migration](#gateway-migration--2026-12-26) and [terminal engine comparison](#terminal-engine-comparison) |
 
@@ -164,6 +164,36 @@ The same driver alternated the `76906a2` browser probe and that revision with th
 The new counters recorded peak queued terminal deltas of 32,760 and 59,900 bytes and 1.57–1.75 s from detected disconnect to the next ready frame. The queue measures decoded bytes waiting for the terminal writer. The proxy counts compressed traffic. Reconnect backoff has random jitter, other checks shared the machine and the task time ranges overlapped. This sample is too small to establish a speed or CPU improvement.
 
 A separate [silent connection scenario](../tests/terminal_recovery_e2e.py) used a controlled clock and overrode the socket's reported send queue for 4.5 seconds. After it drained without an inbound frame, interactive probes replaced the socket within 14 seconds and never repeated the interrupted input. This exercises the browser's queue signal and recovery logic. It does not emulate real TCP congestion or device radio behavior.
+
+## Terminal fonts and ACP Markdown
+
+On 2026-12-30, we compared `03c202d` with an isolated build of the new font and Markdown loading paths, including the initial workspace styles. Both used the same execution host build, private state and the original conversation UI. The embedded Go gateways ran in A–B–B–A then B–A–A–B order. Each observation used a fresh headless Chromium context on Linux arm64 with 120 ms latency and 250,000 bytes/s in each direction. Values are medians of four observations per build.
+
+| Read-only terminal at a plain prompt | Previous build | On-demand faces |
+| --- | ---: | ---: |
+| Cold non-API requests, excluding navigation | 10 | 8 |
+| Cold transferred bytes, including navigation | 1,657,982 | 722,665 |
+| DOMContentLoaded | 1,676 ms | 1,960 ms |
+| Restored terminal ready | 3,884 ms | 3,931 ms |
+| Fonts ready | 7,950 ms | 3,932 ms |
+| Renderer task time through fonts ready | 844 ms | 778 ms |
+| Reload to terminal ready | 891 ms | 858 ms |
+
+Use the [authenticated startup check](../tests/ade_startup.py) and sample Chromium's `Performance.getMetrics` after `document.fonts.ready`. Both reloads transferred 300 bytes. Inter adds 48,256 bytes to the page and competes with the application script. Lowering its preload priority did little on this link. Dropping the preload gave the first session label a system font, verified with `CSS.getPlatformFontsForNode`. The sandboxed reader reused the identical Inter URL with zero additional transfer. Deferring bold and symbol faces kept terminal readiness close to the earlier range. A prompt with icons still needs the roughly 934 kB Nerd face on first use and can show fallback glyphs during transfer.
+
+A separate comparison used the same network limits and run order on a later build. Hide `#startup` with CSS in the control, keep the [250 ms connection notice](../static/style.css) in the other copy and sample Chromium's first contentful paint. Cold medians fell from 2,064 to 1,210 ms before sign-in and from 2,060 to 1,206 ms with an existing login. The notice uses the page's existing icon. It gives earlier feedback while the application downloads. The first visible frame of an empty authenticated workspace took 2,042 and 2,083 ms respectively. The notice stayed hidden on all eight warm reloads with the feature enabled. A separate forced 503 displayed the retry message and recovered on the next request.
+
+| Ordinary ACP answer | Through the editor | Direct Markdown import |
+| --- | ---: | ---: |
+| Lazy scripts | 5 | 1 |
+| Transferred script bytes | 189,291 | 44,534 |
+| Enter to first answer text | 256 ms | 264 ms |
+| First answer text to formatted heading | 1,240 ms | 340 ms |
+| Enter to formatted heading | 1,496 ms | 610 ms |
+
+At 1366 × 840, start the isolated Echo profile in a single pane. Apply network emulation after startup and send the [Markdown probe](../tests/agents_e2e.py) without opening a file. Observe the assistant row with a `MutationObserver` and record the first occurrence of `Review` and the first `h2`. Sum resource timing transfer sizes for editor and Markdown scripts. The text remains selectable while the module loads.
+
+Other checks shared the machine. Small timing differences vary with load. The DOM observations exclude pixel presentation, real providers, proxy effects and the separate Plannotator viewer. Recheck the [font loading trade-off](internals/browser.md#terminal-symbols) with a symbol-heavy prompt if the terminal engine or font stack changes.
 
 ## Application module startup · 2026-12-26
 

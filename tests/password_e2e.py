@@ -9,7 +9,7 @@ from pathlib import Path
 from playwright.async_api import async_playwright, expect
 
 from tests.gateway import login_code, workspace
-from tests.ui import browser_env
+from tests.ui import browser_env, delayed
 
 
 @asynccontextmanager
@@ -38,11 +38,16 @@ async def exercise(browser, root):
             "**/api/bootstrap", lambda route: route.fulfill(status=503), times=1
         )
         await pg.goto(url)
-        await expect(pg.locator("body > [role=status]")).to_contain_text("Retrying")
+        status = pg.locator("body > [role=status]")
+        await expect(status).to_contain_text("Retrying")
+        await expect(status).to_be_visible()
         await expect(pg.locator("#login")).to_be_hidden()
         await expect(pg.locator("main")).to_be_hidden()
         await pg.evaluate("window.dispatchEvent(new Event('online'))")
+        await expect(pg.locator("#login")).to_be_visible()
+        await expect(status).to_be_hidden()
         await sign_in(pg, await login_code())
+        await expect(status).to_be_hidden()
         # This scenario uses the embedded release entry, without the test probe.
         assert await pg.evaluate(
             "['activePane', 'adeModel', 'loadEditorProbe'].every(name => !(name in window))"
@@ -77,6 +82,16 @@ async def exercise(browser, root):
         await pg.goto(url)
         await pg.select_option("#loginLanguage", "zh-CN")
         await sign_in(pg, first)
+        status = pg.locator("body > [role=status]")
+        async with delayed(pg, "**/api/bootstrap") as held:
+            await pg.reload()
+            await asyncio.wait_for(held.wait(), timeout=10)
+            await expect(status).to_have_text("正在连接 Portico…")
+            await expect(status).to_be_visible()
+            await expect(pg.locator("#login")).to_be_hidden()
+            await expect(pg.locator("main")).to_be_hidden()
+        await expect(pg.locator("main")).to_be_visible()
+        await expect(status).to_be_hidden()
         await pg.click("#machineOpen")
         await pg.click("#securitySettings summary")
         await expect(pg.locator("#securitySettings summary")).to_have_text("安全")

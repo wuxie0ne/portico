@@ -47,8 +47,6 @@ const modes: readonly Mode[] = [
   [/\.(sh|bash|zsh)$/i, "Shell", async () => StreamLanguage.define((await import("@codemirror/legacy-modes/mode/shell")).shell)],
   [/\.toml$/i, "TOML", async () => StreamLanguage.define((await import("@codemirror/legacy-modes/mode/toml")).toml)],
 ];
-// Transcript readers do not need the Markdown editing grammar.
-export const loadMarkdown = () => import("./markdown.ts");
 
 // Finish imports before allocating a view so the caller can abandon a
 // closed tab or a superseded preview without leaving an editor behind.
@@ -57,7 +55,7 @@ export async function load(path: string) {
   const language = mode?.[1] ?? "文本";
   const [extension, preview] = await Promise.all([
     mode ? mode[2](path) : [],
-    language === "Markdown" ? loadMarkdown() : null,
+    language === "Markdown" ? import("/markdown.bundle.js") : null,
   ]);
   return {
     render: preview?.render,

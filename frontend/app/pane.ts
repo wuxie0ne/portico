@@ -56,7 +56,6 @@ import {
   closePane,
   contextActions,
   focusPane,
-  loadTerminalIcons,
   page,
   panels,
   prefs,
@@ -1072,16 +1071,13 @@ export function makePane(root) {
         return;
       }
       term = mounted;
-      // The optional icon font is larger than the compressed engine.
-      // Start it only once a current pane has mounted successfully.
-      loadTerminalIcons();
       for (const el of [term.element, term.textarea]) {
         if (!el.hasAttribute("aria-label")) continue;
         el.dataset.msgAriaLabel = "终端输入";
         el.setAttribute("aria-label", tr("终端输入"));
       }
       term.onFontMetricsChange?.(queueFit);
-      // Icon fonts or preferences can change while the engine loads.
+      // Preferences can change while the engine loads.
       term.applyAppearance(appearance(), root);
       if (term.initialTitle) titleChanged(term.initialTitle);
       term.onTitleChange(titleChanged);

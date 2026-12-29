@@ -6,6 +6,7 @@ config.json
 static/app.bundle.js
 static/ghostty-engine.js
 static/editor.bundle.js
+static/markdown.bundle.js
 static/editor-chunk-*.js
 static/reader.bundle.*
 static/reader-chunk-*.js

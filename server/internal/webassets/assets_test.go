@@ -97,6 +97,8 @@ func TestSandboxedReaderAssets(t *testing.T) {
 		"reader.bundle.css.gz":        {Data: css},
 		"reader-chunk-AB2C3456.js.gz": {Data: js},
 		"reader-asset-12345678.woff2": {Data: []byte("font")},
+		"inter.woff2":                 {Data: []byte("shared")},
+		"mono.woff2":                  {Data: []byte("terminal")},
 		"reader-secret.js":            {Data: []byte("other")},
 	}, nil)
 	if err != nil {
@@ -121,6 +123,7 @@ func TestSandboxedReaderAssets(t *testing.T) {
 		{"/reader.bundle.css", "text/css; charset=utf-8", "body{}", false},
 		{"/reader-chunk-AB2C3456.js", "text/javascript", "export {}", true},
 		{"/reader-asset-12345678.woff2", "font/woff2", "font", true},
+		{"/inter.woff2", "font/woff2", "shared", false},
 	} {
 		w := get(tc.url, "gzip;q=0", "", "")
 		headers := w.Header()
@@ -139,7 +142,7 @@ func TestSandboxedReaderAssets(t *testing.T) {
 	if part := get("/reader.bundle.js", "gzip", "Range", "bytes=1-2"); part.Code != 206 || part.Body.String() != "xp" {
 		t.Fatal("did not serve identity range")
 	}
-	for _, url := range []string{"/", "/app.bundle.js", "/reader-secret.js", "/reader.bundle.js.gz"} {
+	for _, url := range []string{"/", "/app.bundle.js", "/reader-secret.js", "/reader.bundle.js.gz", "/mono.woff2"} {
 		w := get(url, "", "", "")
 		if w.Header().Get("Access-Control-Allow-Origin") != "" || (strings.HasSuffix(url, ".gz") && w.Code != 404) {
 			t.Errorf("exposed %s", url)

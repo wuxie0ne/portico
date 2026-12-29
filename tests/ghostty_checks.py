@@ -37,7 +37,7 @@ async def exercise(pg, first, second, base):
     await session_button(pg, second).click()
     try:
         await asyncio.wait_for(pending.wait(), 5)
-        assert await pg.evaluate("!iconsLoading"), (
+        assert await pg.evaluate("iconFontStatus === 'unloaded'"), (
             "Icon font competes with engine startup"
         )
         await pg.evaluate("active.reset()")
@@ -45,7 +45,7 @@ async def exercise(pg, first, second, base):
     finally:
         resume.set()
     await ready(pg, first, False)
-    await until(pg, "iconsReady")
+    await until(pg, "iconFontStatus === 'loaded'")
     assert await pg.evaluate("""performance.getEntriesByType("resource")
         .filter(r => new URL(r.name).pathname === "/ghostty.wasm").length === 1""")
     await expect(pg.locator(".terminalGrid")).to_have_count(1)

@@ -1,7 +1,9 @@
 // Build the optional review frame separately. Nothing imports this graph
 // from the main application, including React and Plannotator's global styles.
 import { build } from "esbuild";
+import { hash } from "node:crypto";
 import { readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 const { metafile } = await build({
   entryPoints: ["reader/index.tsx"],
@@ -17,6 +19,17 @@ const { metafile } = await build({
   format: "esm",
   metafile: true,
   loader: { ".woff2": "file", ".webp": "file", ".png": "file" },
+  // The workspace preloads this face. Keep its exact public URL in the
+  // precompressed reader stylesheet so the sandbox can reuse the response.
+  plugins: [{
+    name: "shared-inter",
+    setup(builder) {
+      builder.onResolve({ filter: /\/inter-latin-wght-normal\.woff2$/ }, ({ resolveDir, path }) => {
+        const version = hash("sha256", readFileSync(resolve(resolveDir, path))).slice(0, 24);
+        return { path: "/inter.woff2?v=" + version, external: true };
+      });
+    },
+  }],
 });
 
 // A tiny entry lets the browser fetch the viewer and its static imports
@@ -48,7 +61,7 @@ for (const output of Object.values(metafile.outputs)) {
 }
 const notices = [...roots].map(root => {
   const { name, version } = JSON.parse(readFileSync(root + "/package.json", "utf8"));
-  const files = readdirSync(root).filter(file => /^(license|notice|copying|ofl)(\.(md|txt))?$/i.test(file));
+  const files = readdirSync(root).filter(file => /^(license|license-mit|notice|copying|ofl)(\.(md|txt))?$/i.test(file));
   if (!files.length && name !== "@viz-js/viz") throw Error("Missing reader license for " + name);
   return [name + " " + version, ...files.map(file => readFileSync(root + "/" + file, "utf8").trim())].join("\n\n");
 });

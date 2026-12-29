@@ -475,6 +475,7 @@ export const messages = Object.freeze({
   "在路径列表中移动": "Navigate path results",
   "插入所选路径": "Insert selected paths",
   "草稿换行": "New line in a draft",
+  "正在连接 Portico…": "Connecting to Portico…",
   "无法连接网关，将自动重试": "Cannot reach the gateway. Retrying automatically.",
   "工作区尚未同步，将自动重试": "Workspaces are out of sync. Retrying automatically.",
   "工作区有冲突，已加载服务端布局，本地副本保留在此标签页": "Workspace conflict. Loaded the server layout and kept a local copy in this browser tab.",

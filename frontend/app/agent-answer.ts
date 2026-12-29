@@ -133,8 +133,7 @@ export function agentAnswer(row: HTMLElement, initial: string, viewport: HTMLEle
     if (renderer) return schedule();
     if (loading) return;
     loading = true;
-    void import("/editor.bundle.js")
-      .then(module => module.loadMarkdown())
+    void import("/markdown.bundle.js")
       .then(module => {
         renderer = module.renderAnswer;
         schedule();

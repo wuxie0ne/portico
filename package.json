@@ -46,13 +46,14 @@
     "typescript": "5.9.3"
   },
   "scripts": {
-    "build": "pnpm run typecheck && pnpm run build:app && pnpm run build:engine && pnpm run build:editor && pnpm run build:reader",
+    "build": "pnpm run typecheck && pnpm run build:app && pnpm run build:engine && pnpm run build:editor && pnpm run build:markdown && pnpm run build:reader",
     "lint": "pnpm run typecheck:base && tsc -p tests && node scripts/lint.ts",
     "build:app": "node scripts/build-app.ts",
     "watch:app": "node scripts/build-app.ts --watch",
     "build:probe": "node scripts/build-app.ts --probe",
     "build:engine": "esbuild static/ghostty-engine.ts --bundle --external:./ghostty-web.js --format=esm --outfile=static/ghostty-engine.js",
-    "build:editor": "esbuild editor.ts --bundle --format=esm --minify --splitting --outdir=static --entry-names=editor.bundle --chunk-names=editor-chunk-[hash]",
+    "build:editor": "esbuild editor.ts --bundle --format=esm --minify --splitting --external:/markdown.bundle.js --outdir=static --entry-names=editor.bundle --chunk-names=editor-chunk-[hash]",
+    "build:markdown": "esbuild markdown.ts --bundle --format=esm --minify --outfile=static/markdown.bundle.js",
     "build:reader": "node scripts/build-reader.ts",
     "typecheck:base": "tsc -p tsconfig.json && tsc -p scripts && tsc -p tsconfig.reader.json",
     "typecheck": "pnpm run typecheck:base && tsc -p tsconfig.ui.json",

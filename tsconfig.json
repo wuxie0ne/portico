@@ -10,6 +10,12 @@
     "noEmit": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
+    "paths": {
+      "/pdf.js": ["./node_modules/pdfjs-dist/types/src/pdf.d.ts"],
+      "/editor.bundle.js": ["./editor.ts"],
+      "/markdown.bundle.js": ["./markdown.ts"],
+      "/ghostty-engine.js": ["./static/ghostty-engine.ts"]
+    },
     "types": []
   },
   "include": ["frontend/**/*.ts", "editor.ts", "markdown.ts", "static/ghostty-engine.ts"],

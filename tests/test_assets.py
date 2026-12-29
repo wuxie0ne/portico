@@ -95,6 +95,7 @@ class Assets(unittest.IsolatedAsyncioTestCase):
         for name in (
             b"ghostty-engine.js",
             b"editor.bundle.js",
+            b"markdown.bundle.js",
             b"pdf.js",
             b"pdf.worker.js",
         ):
@@ -102,7 +103,12 @@ class Assets(unittest.IsolatedAsyncioTestCase):
             self.assertIsNotNone(ref, name)
             response = await self.get(ref[0].decode(), "identity")
             self.assertIn("immutable", response.headers["Cache-Control"])
-            await response.read()
+            body = await response.read()
+            if name == b"editor.bundle.js":
+                # Editor previews and ACP answers share one cache entry.
+                markdown = re.search(rb"/markdown\.bundle\.js\?v=[a-f0-9]{24}", bundled)
+                self.assertIsNotNone(markdown)
+                self.assertIn(markdown[0], body)
         license = await self.get("/pdf.LICENSE")
         self.assertIn("Apache License", await license.text())
         source = re.sub(rb"\?v=[0-9a-f]{24}", b"", bundled)
@@ -114,12 +120,19 @@ class Assets(unittest.IsolatedAsyncioTestCase):
             self.assertGreaterEqual(start, 0, name)
             offset = start + len(data)
 
-        mono = re.search(r'"/(mono.woff2\?v=[0-9a-f]+)"', html)[1]
-        self.assertIn(mono.encode(), bundled)
-        font = await self.get("/" + mono)
-        self.assertEqual(font.content_type, "font/woff2")
-        self.assertNotIn("Content-Encoding", font.headers)
-        self.assertTrue((await font.read()).startswith(b"wOF2"))
+        for face in ("mono", "inter"):
+            ref = re.search(rf'"(/{face}\.woff2\?v=[0-9a-f]{{24}})"', html)[1]
+            self.assertIn(ref.encode(), bundled)
+            font = await self.get(ref)
+            self.assertEqual(font.content_type, "font/woff2")
+            self.assertIn("immutable", font.headers["Cache-Control"])
+            self.assertNotIn("Content-Encoding", font.headers)
+            self.assertTrue((await font.read()).startswith(b"wOF2"))
+            if face == "inter":
+                reader = await self.get("/reader.bundle.css", "identity")
+                self.assertIn(ref, await reader.text())
+        license = await self.get("/inter.LICENSE")
+        self.assertIn("SIL OPEN FONT LICENSE", await license.text())
         wasm = re.search(rb"/(ghostty\.wasm\?v=[0-9a-f]+)", bundled)[1]
         partial = await self.get("/" + wasm.decode(), Range="bytes=0-3")
         self.assertEqual(partial.content_type, "application/wasm")

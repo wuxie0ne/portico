@@ -205,7 +205,7 @@ article.agentPane > :not(nav, .agentChat, [data-part="pasteStatus"]) {
 }
 .agentTranscript .agentAnswer {
   white-space: normal;
-  line-height: 1.65;
+  line-height: 1.72;
 }
 .agentAnswer .agentUnformatted { white-space: pre-wrap; }
 .agentAnswer.markdown h1 { font-size: 1.35em; }
@@ -219,7 +219,7 @@ article.agentPane > :not(nav, .agentChat, [data-part="pasteStatus"]) {
 }
 .agentAnswer.markdown pre code { font: inherit; }
 @container (min-width: 600px) {
-  .agentTranscript [data-kind="agent"]:not([data-child]) {
+  .agentTranscript :is([data-kind="agent"], [data-kind="user"]):not([data-child]) {
     font-size: 15px;
   }
 }

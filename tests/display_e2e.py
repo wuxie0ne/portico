@@ -20,8 +20,17 @@ async def run(browser, sid):
     pg.on("pageerror", errors.append)
     await sign_in(pg, "en", direct_keys=True)
     await select_session(pg, sid)
-    await terminal_symbols(pg)
+    await until(
+        pg, "term.buffer.active.getLine(0)?.translateToString(true).includes('DRAFT')"
+    )
+    assert await pg.evaluate("""() => {
+        const optional = [...document.fonts].filter(face =>
+          /Portico (Icons|Symbols)/.test(face.family) ||
+          (face.family.includes("JetBrains Mono") && face.weight === "700"));
+        return optional.length === 3 && optional.every(face => face.status === "unloaded");
+    }""")
     await draft_input(pg)
+    await terminal_symbols(pg)
     await canvas_and_images(pg)
     await exercise(pg)
     await mobile(pg)
@@ -29,7 +38,12 @@ async def run(browser, sid):
 
 
 async def terminal_symbols(pg):
-    await until(pg, """term.options.fontFamily.includes('Portico Icons')""")
+    await until(
+        pg,
+        """iconFontStatus === 'loaded' &&
+          document.fonts.check('bold 15px "JetBrains Mono"') &&
+          document.fonts.check('15px "Portico Symbols"', "⌘")""",
+    )
     # A missing icon can still measure one cell. Compare the rasterized glyphs
     # too so repeated missing-character boxes cannot pass on a minimal host.
     await pg.evaluate(r"""() => {
@@ -133,9 +147,9 @@ def output(s):
     print(s, end="", flush=True)
 
 # Switch the real PTY mode so a concurrent host redraw preserves it.
-input('DRAFT')
+input('DRAFT 中文，。！？')
 input('\x1b[?2004h')
-input('\x1b[?2004l\x1b[2J\x1b[HREADY')
+input('\x1b[?2004l\x1b[2J\x1b[HREADY \U000f04c5 ⌘ \x1b[1mX\x1b[0m')
 for n in range(5500):print(f'log-{n:05}')
 input('HISTORY')
 time.sleep(.5)

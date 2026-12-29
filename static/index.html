@@ -5,10 +5,18 @@
     content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
   />
   <title>Portico · 工作台</title>
+  <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#345bdb" />
   <link rel="manifest" href="/portico.webmanifest" />
   <link rel="apple-touch-icon" href="/portico-192.png" />
   <link rel="icon" type="image/svg+xml" sizes="any" href="/portico.svg" />
+  <link
+    rel="preload"
+    href="/inter.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
+  />
   <link
     rel="preload"
     href="/mono.woff2"
@@ -1125,6 +1133,10 @@
         </form>
       </dialog>
     </main>
+    <p id="startup" role="status">
+      <img class="mark" src="/portico.svg" alt="" />
+      <span data-msg="正在连接 Portico…">Portico…</span>
+    </p>
     <script type="module" src="/app.bundle.js"></script>
   </body>
 </html>

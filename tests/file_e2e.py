@@ -246,7 +246,10 @@ async def browse(browser):
                 "# Example\n<script>window.untrusted=true</script>\n"
                 "[outside](javascript:alert(1))\n"
                 "![external](https://example.invalid/test.png)\n"
-                "[local](example.png)"
+                "[local](example.png)\n\n"
+                "| 检查项目 | File | 状态 | 延迟 | Identifier |\n"
+                "| --- | --- | --- | ---: | --- |\n"
+                f"| 预览 | plan.md | Ready | 64 ms | {'x' * 160} |\n"
             )
             await pg.click("#fileBack")
             await target.fill(folder.name)
@@ -259,6 +262,18 @@ async def browse(browser):
                 '#preview script,#preview img,#preview [href^="javascript:"]'
             ).count()
             assert not await pg.evaluate("!!window.untrusted")
+            # A narrow reader scrolls the table, not the page. Short Chinese
+            # headings stay horizontal and a long identifier wraps in its cell.
+            assert await pg.locator("#preview table").evaluate("""table => {
+                const preview = table.closest("#preview");
+                const title = table.querySelector("th");
+                const value = table.querySelector("td:last-child");
+                const line = parseFloat(getComputedStyle(title).lineHeight);
+                return preview.scrollWidth <= preview.clientWidth &&
+                    table.scrollWidth > table.clientWidth &&
+                    title.clientHeight < 2 * line && value.clientHeight > 2 * line &&
+                    value.scrollWidth <= value.clientWidth;
+            }""")
             assert await pg.evaluate("""async()=>{
                 const {load}=await loadEditorProbe();
                 const lib=await load('readme.md');

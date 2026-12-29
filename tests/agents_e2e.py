@@ -667,6 +667,11 @@ async def markdown_answers(browser, reader=False):
         pane = chat(pg)
         answer = pane.locator("[data-kind=agent]")
         await expect(answer.locator("h2")).to_have_text("Review 中文")
+        # Rendering an answer alone must not load CodeMirror or a split chunk.
+        assert await pg.evaluate("""() => performance.getEntriesByType("resource")
+            .map(r => new URL(r.name).pathname)
+            .filter(path => path.startsWith("/editor") || path === "/markdown.bundle.js")
+        """) == ["/markdown.bundle.js"]
         await expect(answer.locator("li").last).to_have_text("item 39")
         first_item = await answer.locator("li").first.element_handle()
         assert await answer.locator("img, a").count() == 0

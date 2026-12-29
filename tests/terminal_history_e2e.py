@@ -1,5 +1,6 @@
 """Navigate real Ghostty scrollback and verify which keys reach a private PTY."""
 
+import argparse
 import asyncio
 import sys
 import uuid
@@ -21,7 +22,7 @@ def block(number):
     emit(f"提示-{number} ".encode() + b"\x1b]133;B\x07\r\n\x1b]133;C\x07")
     emit(b"output\r\n" * 120 + b"\x1b]133;D;0\x07")
 
-emit(b"READY")
+emit("READY \uf120".encode())
 while key := os.read(0, 1):
     with open("keys", "ab") as capture:
         capture.write(key)
@@ -56,9 +57,10 @@ async def exercise(pg, root):
         },
     )
     sid, keys = "term:" + row["id"], root / "keys"
-    icons = asyncio.Event()
+    requested, icons = asyncio.Event(), asyncio.Event()
 
     async def late_icons(route):
+        requested.set()
         await icons.wait()
         await route.continue_()
 
@@ -84,17 +86,32 @@ async def exercise(pg, root):
     bar = pg.locator("article.focused .terminalFind")
     query, status = bar.locator("input"), bar.locator("output")
     press = pg.keyboard.press
+    await asyncio.wait_for(requested.wait(), 5)
+    # A fallback glyph is already on the canvas. Loading the face must
+    # replace that glyph without further PTY output or losing the selection.
+    await pg.evaluate("""() => {
+        const canvas = term.grid.querySelector("canvas");
+        const width = canvas.width / term.cols, height = canvas.height / term.rows;
+        window.iconPixels = () => canvas.getContext("2d")
+            .getImageData(6 * width, 0, width, height).data.join();
+        window.fallbackIcon = iconPixels();
+    }""")
     # The selection must reach Find before Ghostty handles the toolbar click.
     await pg.evaluate("term.select(0, 0, 5)")
     icons.set()
-    await until(pg, "iconsReady")
+    await until(pg, "iconFontStatus === 'loaded' && iconPixels() !== fallbackIcon")
+    # Painting with stale fallback metrics can move the glyph on the next draw.
+    assert await pg.evaluate("""() => {
+        const painted = iconPixels();
+        term.remeasureFont();
+        return iconPixels() === painted;
+    }""")
     assert await pg.evaluate("term.getSelection()") == "READY"
     await part(pg, "historyOpen").click()
     await expect(query).to_have_value("READY")
     await expect(status).to_have_text("1 / 1")
 
     await press("Escape")
-    await until(pg, """term.options.fontFamily.includes('Portico Icons')""")
     await part(pg, "historyOpen").click()
 
     # Keep the native field and caret, even while there is no renderer.
@@ -247,11 +264,13 @@ async def exercise(pg, root):
     assert keys.read_bytes() == expected
 
 
-async def main():
+async def main(engine="chromium"):
     async with (
         web_ade() as (root, _),
         async_playwright() as p,
-        await p.chromium.launch(env=browser_env()) as browser,
+        await getattr(p, engine).launch(
+            env=browser_env() if engine == "chromium" else None
+        ) as browser,
         await browser.new_page(viewport={"width": 1400, "height": 860}) as pg,
     ):
         errors = []
@@ -262,4 +281,8 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--browser", choices=("chromium", "firefox", "webkit"), default="chromium"
+    )
+    asyncio.run(main(parser.parse_args().browser))

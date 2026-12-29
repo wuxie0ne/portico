@@ -1,3 +1,11 @@
+/* Use the preloaded Latin face only when ready for first paint. A late
+   change in character widths would move controls and reflow live replies. */
+@font-face {
+  font-family: "Portico Inter";
+  src: url(/inter.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: optional;
+}
 @font-face {
   font-family: "JetBrains Mono";
   src: url(/mono.woff2) format("woff2");
@@ -43,16 +51,32 @@
   --radius: 8px;
   --gap: 5px;
   --padding: 12px;
-  font:
-    14px/1.45 -apple-system,
+  --font-ui:
+    "Portico Inter",
+    -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
     "PingFang SC",
     "Microsoft YaHei UI",
+    "Microsoft YaHei",
+    "Noto Sans SC",
+    "Noto Sans CJK SC",
+    "Source Han Sans SC",
+    "Hiragino Sans GB",
+    "WenQuanYi Micro Hei",
     system-ui,
     sans-serif;
+  font: 14px/1.45 var(--font-ui);
   background: var(--bg);
   color: var(--fg);
+}
+/* Use the device preference until the app can read its saved theme. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #101115;
+    --text: #c9cbd3;
+  }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -96,13 +120,17 @@ body {
   overflow: hidden;
 }
 h1 {
-  font-size: 21px;
-  letter-spacing: -0.5px;
+  font-size: 22px;
+  letter-spacing: -0.025em;
   font-weight: 650;
 }
 h2 {
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 620;
+  letter-spacing: -0.012em;
+}
+:is(h1, h2):lang(zh) {
+  letter-spacing: normal;
 }
 svg {
   width: 17px;
@@ -121,6 +149,10 @@ textarea {
   font: inherit;
   color: inherit;
 }
+:is(input, textarea)::placeholder {
+  color: var(--sub);
+  opacity: 1;
+}
 button {
   display: inline-flex;
   justify-content: center;
@@ -135,6 +167,7 @@ button {
   cursor: pointer;
   color: var(--text);
   font-size: 13px;
+  font-weight: 500;
 }
 button:hover {
   background: var(--hover);
@@ -215,6 +248,29 @@ label {
 .emblem svg {
   stroke-width: 2.3;
 }
+/* Keep fast starts quiet, even while the app module is still downloading. */
+#startup {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  color: var(--text);
+  font-weight: 500;
+  pointer-events: none;
+  animation: startup-delay 250ms;
+}
+#login:not([hidden]) ~ #startup,
+main:not([hidden]) ~ #startup {
+  display: none;
+}
+@keyframes startup-delay {
+  from, to {
+    visibility: hidden;
+  }
+}
 #login {
   position: absolute;
   top: 47%;
@@ -233,6 +289,9 @@ label {
 #login .mark {
   width: 42px;
   height: 42px;
+}
+#login :is(label, button) {
+  font-size: 14px;
 }
 #login input,
 #login button {
@@ -367,7 +426,7 @@ section h3 i {
 }
 section h3 span {
   margin-left: auto;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--sub);
   white-space: nowrap;
@@ -492,7 +551,7 @@ nav .paneGlyph.hostBadge {
   border-radius: 6px;
 }
 .activity {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--green);
 }
 .activity.idle {
@@ -2189,7 +2248,7 @@ summary {
   padding: 4px 10px 4px 14px;
   background: color-mix(in srgb, var(--accent) 8%, var(--card));
   border-left: 3px solid var(--accent);
-  font: 12px/1.4 system-ui, sans-serif;
+  font: 12px/1.4 var(--font-ui);
   color: var(--fg);
   white-space: normal;
 }
@@ -2783,11 +2842,20 @@ mark.diffWord {
   max-width: 830px;
   margin: auto;
 }
+.markdown {
+  text-autospace: normal;
+}
+.markdown :is(pre, code) {
+  text-autospace: no-autospace;
+}
 .markdown :is(h1, h2, h3, h4) {
   line-height: 1.35;
   margin: 1.4em 0 0.6em;
   font-weight: 640;
-  letter-spacing: -0.02em;
+  letter-spacing: normal;
+}
+.markdown :is(strong, th) {
+  font-weight: 620;
 }
 .markdown h1 {
   font-size: 1.8em;
@@ -2801,7 +2869,7 @@ mark.diffWord {
 .markdown > div > :first-child {
   margin-top: 0;
 }
-.markdown p {
+.markdown :is(p, table) {
   margin: 0.8em 0;
 }
 .markdown a {
@@ -2847,14 +2915,23 @@ mark.diffWord {
 .markdown table {
   display: block;
   overflow: auto;
+  overscroll-behavior-x: contain;
   border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
 }
 .markdown td,
 .markdown th {
-  padding: 6px 12px;
+  /* Keep four Han characters together in narrow panes. Long identifiers
+     still wrap inside a bounded cell, and only the table scrolls sideways. */
+  min-inline-size: calc(4em + 22px);
+  max-inline-size: 36em;
+  overflow-wrap: break-word;
+  vertical-align: top;
+  padding: 6px 10px;
   border: 1px solid var(--rule);
 }
 .markdown th {
+  word-break: keep-all;
   background: var(--hover);
 }
 @media (max-width: 760px), (pointer: coarse) and (max-width: 960px) {

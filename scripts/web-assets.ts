@@ -12,7 +12,7 @@ const html = readFileSync("static/index.html", "utf8");
 for (const [, name] of html.matchAll(/href="\/([a-z0-9.-]+\.(?:svg|css))"/g)) copy(name);
 for (const name of [
   "portico.webmanifest", "portico-192.png", "portico-512.png",
-  "index.html", "app.bundle.js", "ghostty-engine.js",
+  "index.html", "app.bundle.js", "markdown.bundle.js", "ghostty-engine.js",
   "ghostty-web.js", "ghostty.wasm", "ghostty.LICENSE", "ghostty-web.LICENSE",
   "nerd.LICENSE", "nerd.woff2", "symbols.woff2",
 ]) copy(name);
@@ -54,6 +54,9 @@ for (const name of reader) {
 }
 copy("reader.LICENSE");
 
+const inter = "node_modules/@fontsource-variable/inter/";
+copy("inter.LICENSE", inter + "LICENSE");
+copy("inter.woff2", inter + "files/inter-latin-wght-normal.woff2");
 const fonts = "node_modules/@fontsource/jetbrains-mono/";
 copy("font-license.txt", fonts + "LICENSE");
 for (const [name, weight] of [["mono", 400], ["bold", 700]])

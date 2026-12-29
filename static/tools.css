@@ -44,7 +44,7 @@ kbd {
   height: 20px;
   min-width: 19px;
   font-weight: 500;
-  font-family: "Portico Symbols", system-ui, sans-serif;
+  font-family: "Portico Symbols", var(--font-ui);
   font-size: 11px;
   color: inherit;
   border-radius: 5px;

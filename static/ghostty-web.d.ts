@@ -87,6 +87,7 @@ export class Terminal {
   onRender(handler: (rows: { start: number; end: number }) => void): Subscription;
   onData(handler: (data: string) => void): Subscription;
   render(): void;
+  remeasureFont(): void;
   dispose(): void;
   handleOptionChange(name: string, value: unknown, old: unknown): void;
   loadAddon(addon: SearchAddon): void;

@@ -1,12 +1,8 @@
-// Dial without waiting for fonts. Measure the grid only once the text
-// faces settle, so a fallback font cannot resize a shared PTY at startup.
-let terminalFonts: Promise<(FontFace[] | void)[]> | undefined;
-export function prepareTerminalFonts() {
-  return (terminalFonts ??= Promise.all([
-    document.fonts.load('bold 15px "JetBrains Mono"').catch(() => {}),
-    document.fonts.load('15px "JetBrains Mono"').catch(() => {}),
-    document.fonts.load('15px "Portico Symbols"', "⌘").catch(() => {}),
-  ]));
+// Ghostty measures the grid with regular ASCII. Wait for that face before
+// fitting a shared PTY. Bold and symbols load when a glyph needs them.
+let terminalFont: Promise<FontFace[] | void> | undefined;
+export function prepareTerminalFont() {
+  return (terminalFont ??= document.fonts.load('15px "JetBrains Mono"').catch(() => {}));
 }
 
 // Compile in parallel with loading the adapter. Each pane gets independent
@@ -32,7 +28,7 @@ export async function mountTerminal(
   const [module, { createTerminal }] = await Promise.all([
     prepareTerminalWasm(),
     loadTerminalEngine(),
-    prepareTerminalFonts(),
+    prepareTerminalFont(),
   ]);
   if (!current()) return;
   const term = createTerminal(module, options);

@@ -19,9 +19,10 @@ import (
 
 var dependencies = map[string][]string{
 	"portico.webmanifest": {"portico-192.png", "portico-512.png"},
-	"app.bundle.js":       {"ghostty-engine.js", "ghostty.wasm", "editor.bundle.js", "pdf.js", "pdf.worker.js"},
+	"app.bundle.js":       {"ghostty-engine.js", "ghostty.wasm", "editor.bundle.js", "markdown.bundle.js", "pdf.js", "pdf.worker.js"},
+	"editor.bundle.js":    {"markdown.bundle.js"},
 	"ghostty-engine.js":   {"ghostty-web.js"},
-	"style.css":           {"mono.woff2", "bold.woff2", "symbols.woff2", "nerd.woff2"},
+	"style.css":           {"inter.woff2", "mono.woff2", "bold.woff2", "symbols.woff2", "nerd.woff2"},
 }
 var (
 	readerChunk = regexp.MustCompile(`^reader-(chunk-[A-Z0-9]{8}\.js|asset-[A-Z0-9]{8}\.(woff2|png|webp))$`)
@@ -199,7 +200,7 @@ func (a *assets) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cache-Control", "no-cache")
 	// The sandboxed reader has an opaque origin. Only public viewer assets
 	// can be imported there, without credentials or authenticated API access.
-	if r.Method == http.MethodGet && readerResource(name) {
+	if r.Method == http.MethodGet && (readerResource(name) || name == "inter.woff2") {
 		h.Set("Access-Control-Allow-Origin", "*")
 	}
 	if readerChunk.MatchString(name) || (name != "index.html" && expected == f.version) {
