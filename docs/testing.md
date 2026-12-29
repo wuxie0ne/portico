@@ -53,6 +53,8 @@ Use the same runner for individual scenarios and groups. For example, the earlie
 
 Before calling browser modules directly, run `mise run browser-build`. For example, with Firefox installed through Playwright, run `mise exec -- python -m tests.tools_e2e --browser firefox tabs`. Scenarios that inspect internal state use `dist/probe/app.bundle.js`. The isolated input page loads the engine and input probes separately. Keep probes out of production builds and measure startup with the production entry.
 
+To exercise annotations in another engine, run `mise exec -- python -m tests.agent_reader_e2e --browser firefox` or use `--browser webkit`. The Firefox run restores [Firefox's default composition event order](https://github.com/mozilla-firefox/firefox/blob/FIREFOX_162_0_1_RELEASE/modules/libpref/init/StaticPrefList.yaml#L3360-L3367). On a [Playwright upgrade](https://github.com/microsoft/playwright/blob/v1.66.1/browser_patches/firefox/preferences/playwright.cfg#L115-L117), try without the override and verify that filling the first comment still enables submission. The [split-pane check](../tests/reader_focus_e2e.py) exercises composing, replacing and cancelling text in Chromium with both terminal input settings. Check the physical IME separately.
+
 ## Choosing a test layer
 
 Identify the failure a change could cause and which component can observe it. If a shared function enforces the rule, exercise its edge cases there. Add a higher-level case when crossing that boundary introduces a distinct risk.

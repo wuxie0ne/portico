@@ -1,5 +1,6 @@
 """Read, annotate and reply across ACP turns in one isolated Plannotator pane."""
 
+import argparse
 import asyncio
 
 from playwright.async_api import async_playwright, expect
@@ -548,10 +549,18 @@ async def closed(pg, root):
     await expect(passage.locator("[data-highlight-id]")).to_have_count(1)
 
 
-async def main():
+async def main(engine="chromium"):
+    # Playwright disables Firefox's pre-compositionend input event. Use
+    # Firefox's shipping order when exercising React's controlled textarea.
+    # Remove the override when Playwright no longer changes this preference.
+    options = {}
+    if engine == "firefox":
+        options["firefox_user_prefs"] = {
+            "dom.input_events.dispatch_before_compositionend": True
+        }
     async with (
         async_playwright() as p,
-        await p.chromium.launch(env=browser_env()) as browser,
+        await getattr(p, engine).launch(env=browser_env(), **options) as browser,
     ):
         for check in (
             conversation,
@@ -576,4 +585,8 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--browser", choices=("chromium", "firefox", "webkit"), default="chromium"
+    )
+    asyncio.run(main(parser.parse_args().browser))

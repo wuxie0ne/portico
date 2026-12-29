@@ -44,6 +44,39 @@ async def image_paste(pg, root, hold, screen, document, expected):
     assert writes[-1] == "paste"
 
 
+async def compose(pg, note):
+    # Replace the middle of an existing comment. Committing a candidate
+    # must neither submit the comment nor send any text to the split PTY.
+    await note.focus()
+    await note.evaluate("el => el.setSelectionRange(2, 4)")
+    session = await pg.context.new_cdp_session(pg)
+
+    async def preedit(text):
+        await session.send(
+            "Input.imeSetComposition",
+            {"text": text, "selectionStart": len(text), "selectionEnd": len(text)},
+        )
+
+    try:
+        for text in ("pin", "pizhu"):
+            await preedit(text)
+            await expect(note).to_have_value(f"ab{text}xx")
+        assert await note.evaluate("""el => [[true, 13], [false, 229]].every(
+            ([isComposing, keyCode]) => el.dispatchEvent(new KeyboardEvent("keydown", {
+                key: "Enter", isComposing, keyCode, ctrlKey: true, bubbles: true,
+                cancelable: true
+            })))""")
+        await session.send("Input.insertText", {"text": "批注"})
+        await expect(note).to_have_value("ab批注xx")
+        await preedit("quxiao")
+        await expect(note).to_have_value("ab批注quxiaoxx")
+        await preedit("")
+        await expect(note).to_have_value("ab批注xx")
+        await expect(note).to_be_focused()
+    finally:
+        await session.detach()
+
+
 async def exercise(pg, root, enabled):
     directory = root / "terminal"
     images = enabled and sys.platform.startswith("linux")
@@ -95,9 +128,11 @@ async def exercise(pg, root, enabled):
     await expect(search).to_have_value("a")
     await search.clear()
     await expect(note).to_have_value("abcdxx")
+    await compose(pg, note)
     await frame.locator("[data-comment-card-submit]").click()
     await chat(pg).get_by_role("button", name="Append to draft").click()
     await expect(chat(pg).locator("textarea")).to_be_focused()
+    assert (await chat(pg).locator("textarea").input_value()).count("ab批注xx") == 1
     if not enabled:
         await screen.click()
         await pg.keyboard.press("x")
