@@ -20,6 +20,36 @@ func terminalID(sid, bid string) (string, bool) {
 	return bid, sid == "term:"+bid && terminalPattern.MatchString(bid)
 }
 
+// Expose only bounded Markdown and opaque host-issued identities. A paired
+// host may send a different payload than the one produced by this build.
+func terminalReplies(data object) (object, bool) {
+	agent, agentOK := data["agent"].(string)
+	session, sessionOK := data["session"].(string)
+	entries, ok := data["replies"].([]any)
+	if !ok || !agentOK || !sessionOK || len(entries) > 16 {
+		return nil, false
+	}
+	if session == "" {
+		if agent != "" || len(entries) != 0 {
+			return nil, false
+		}
+	} else if !terminalPattern.MatchString(session) || (agent != "codex" && agent != "pi") {
+		return nil, false
+	}
+	out := make([]object, len(entries))
+	total := 0
+	for i, entry := range entries {
+		row, _ := entry.(object)
+		id, text := str(row["id"]), str(row["text"])
+		total += len(text)
+		if !terminalPattern.MatchString(id) || len(text) > 256<<10 || total > 1<<20 || strings.TrimSpace(text) == "" {
+			return nil, false
+		}
+		out[i] = object{"id": id, "text": text}
+	}
+	return object{"agent": agent, "session": session, "replies": out}, true
+}
+
 func terminalTarget(row object) object {
 	id := str(row["id"])
 	return object{"block_id": id, "session_id": "term:" + id, "label": row["label"]}

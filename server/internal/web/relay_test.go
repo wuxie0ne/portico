@@ -343,3 +343,27 @@ func TestOverviewRevokedBeforeReply(t *testing.T) {
 	})
 	f.call(t, "GET", localTestOrigin+"/api/studio/overview", "", cookie, "", 401)
 }
+
+func TestRelayTerminalReplies(t *testing.T) {
+	id, after := uuid.NewString(), uuid.NewString()
+	routes := http.NewServeMux()
+	routes.HandleFunc("GET /v1/terminals/"+id+"/replies", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.RawQuery != "after="+after {
+			t.Error("expected only the reply cursor")
+		}
+		writeJSON(w, 200, object{"agent": "pi", "session": uuid.NewString(), "pid": "private", "replies": []object{{"id": uuid.NewString(), "text": "# markdown", "source": "private"}}})
+	})
+	legacy := uuid.NewString()
+	routes.HandleFunc("GET /v1/terminals/"+legacy+"/replies", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 404, object{"error": "not_found"})
+	})
+	f, cookie := relayFixture(t, routes)
+	f.call(t, "GET", localTestOrigin+"/api/studio/terminal/replies?session_id=term:"+legacy+"&block_id="+legacy, "", cookie, "", 404)
+	base := localTestOrigin + "/api/studio/terminal/replies?session_id=term:" + id + "&block_id="
+	f.call(t, "GET", base+uuid.NewString(), "", cookie, "", 400)
+	f.call(t, "GET", base+id+"&after=not-valid", "", cookie, "", 400)
+	got := f.call(t, "GET", base+id+"&after="+after+"&path=discard", "", cookie, "", 200)
+	if !strings.Contains(got.Body.String(), "# markdown") || strings.Contains(got.Body.String(), "private") || got.Header().Get("Cache-Control") != "no-store" {
+		t.Error("lost Markdown or allowed storage of private replies")
+	}
+}

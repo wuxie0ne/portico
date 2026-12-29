@@ -11,6 +11,7 @@ import { inspectorLayout } from "./inspector.ts";
 import { activeHosts, displayHost, machine } from "./machines.ts";
 import { draggablePath, fileReference, pathActions } from "./paths.ts";
 import { inboxExpanded } from "./plannotator.ts";
+import { hasReadingWork, reviewMarkdown, showReading, syncReadingTarget } from "./replies.ts";
 import { resources } from "./resources.ts";
 import { createSession, terminalDirectory } from "./sessions.ts";
 import { layoutReady } from "./tabs.ts";
@@ -98,7 +99,7 @@ export function initFiles() {
     });
   }
   const edited = () => tabs.some((t) => dirty(t) || t.saving);
-  hasFileWork = () => hasInboxWork() || edited() || !!active || transfers.busy;
+  hasFileWork = () => hasReadingWork() || hasInboxWork() || edited() || !!active || transfers.busy;
   window.addEventListener("beforeunload", (e) => {
     if (hasFileWork() && !porticoSigningOut) {
       e.preventDefault();
@@ -434,6 +435,7 @@ export function initFiles() {
     $("#save").disabled = !writable || !!t.saving;
     $("#discard").disabled = !!t.saving;
     $("#mdToggle").hidden = !md && !(t.documentType === "html" && t.cm);
+    $("#annotateFile").hidden = !md;
     $("#quoteToDraft").hidden = !t.loaded;
     $("#sourceMode").classList.toggle("selected", !t.rendered);
     $("#renderMode").classList.toggle("selected", !!t.rendered);
@@ -1503,6 +1505,14 @@ export function initFiles() {
     focusedPane?.focus();
   }
   $("#inspectorClose").onclick = returnToPane;
+  $("#annotateFile").onclick = () => {
+    if (!tab?.md || !tab.cm) return;
+    // Freeze the visible revision, including unsaved changes. Do not reread disk.
+    reviewMarkdown({
+      host: tab.host, path: tab.path, text: tab.cm.text(),
+      dirty: dirty(tab), truncated: !!tab.truncated,
+    });
+  };
   $("#quoteToDraft").onclick = () => {
     if (tab) quoteFileToDraft(tab.host, tab.path, ...currentSelectionRange(tab));
   };
@@ -1538,7 +1548,7 @@ export function initFiles() {
     panel.hidden = !visible;
     panel.classList.toggle("showReader", tabKey === "files" && reading);
     panel.dataset.inspector = tabKey;
-    if (visible && inbox) showInbox();
+    if (visible && inbox && !showReading()) showInbox();
     if (visible && tabKey === "changes") syncReviewTarget?.(enteringReview);
     syncTerminalDetails?.();
     syncInspectorPane();
@@ -1559,7 +1569,7 @@ export function initFiles() {
     highlightFile();
   };
   followFiles = (force = false) => {
-    if (shown && activeInspector === "plannotator") return;
+    if (shown && activeInspector === "plannotator") return syncReadingTarget();
     if (inspector.moved()) return closeFiles();
     syncTerminalDetails?.();
     if (!shown) return;

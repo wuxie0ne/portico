@@ -13,6 +13,7 @@ from tests.ui import (
     browser_env,
     create_workspace,
     delayed,
+    expect_reachable,
     pane_action,
     phone_back,
     sign_in,
@@ -471,6 +472,13 @@ async def phone(browser):
         await expect(focused(pg)).to_contain_text("仅前 128 KiB")
         await expect(focused(pg).locator(".cm-content")).not_to_contain_text("omitted")
         assert await focused(pg).evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        await open_pane(pg, "preview", root / "docs" / "guide.md")
+        annotate = focused(pg).get_by_role("button", name="用 Plannotator 批注")
+        await expect_reachable(annotate, touch=True)
+        await annotate.tap()
+        await expect(pg.locator("#plannotatorPane")).to_be_visible()
+        reader = pg.frame_locator("#readingBody iframe")
+        await expect(reader.locator("#readerScroll h1")).to_have_text("Review")
 
 
 async def quick_look(browser):

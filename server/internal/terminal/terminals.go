@@ -99,6 +99,7 @@ type Service struct {
 	hubs                     map[string]*hub
 	lifetime                 context.Context
 	cancel                   context.CancelFunc
+	replies                  replyStore
 }
 
 func New(stateDir, hcSocket, instance string) (*Service, error) {
@@ -116,6 +117,10 @@ func New(stateDir, hcSocket, instance string) (*Service, error) {
 }
 func (s *Service) Close() {
 	s.cancel()
+	// Unlink the socket before the host lock passes to another instance.
+	if l := s.replies.listener; l != nil {
+		l.Close()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, h := range s.hubs {
@@ -242,6 +247,12 @@ func (s *Service) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch op {
+	case "replies":
+		if s.replies.listener == nil {
+			api.Error(w, 503, "replies_unavailable")
+			return
+		}
+		respond(w, s.replies.read(row, r.URL.Query().Get("after")), ctx.Err())
 	case "snapshot":
 		// Any positive history count can scroll a live full-screen app in hc
 		// 0.1.23. Read history only after this exact terminal has exited.

@@ -20,6 +20,14 @@ An independent host must be able to show an excerpt without sending input. With 
 
 The gateway always uses the passive [snapshot route](../../server/internal/terminal/terminals.go). Revisit live history when the core offers an atomic, passive read. Verify mouse-tracking applications and alternate screens with `mise run check prompts tui` after each core upgrade.
 
+## Agent reply snapshots
+
+The optional [launcher](../../server/cmd/ade-server/read_with.go) loads an adapter for one Codex or Pi process. Only that adapter should submit final Markdown or a session change. It writes one line of JSON to `replies.sock` in the execution host's private state directory. This local socket is mode 0600 and must never be proxied. Failure to bind it leaves ordinary terminal service available. Capture has no PTY input path and never scans agent history.
+
+The [receiver](../../server/internal/terminal/replies.go) checks Linux peer credentials and walks the peer's ancestors to a foreground process on a registered live PTY. It checks the controlling tty, foreground group, application and process start time on reads. This handles hook children as well as an in-process extension. A newly launched program can publish before the core refreshes its foreground name. Use live process metadata for this check. Treat messages as untrusted data even from a matching process. Integration depends on the execution host seeing the process tree. A nested remote shell or terminal multiplexer may prevent matching.
+
+An opted-in process can publish even while the reader is closed. The host keeps up to 16 replies or 1 MiB per terminal across at most 32 terminals in memory. One message can contain up to 256 KiB of UTF-8 text within a 512 KiB event. A reported session change replaces the old window. A second Stop event with revised text creates a separate immutable snapshot. Host restarts clear the window. A [read](../protocol.md#terminals) can only establish the most recently reported session. If an adapter misses a switch within the same process, a user still needs to verify the target in the draft before sending.
+
 ## Input and focus
 
 One local switch gates keyboard, paste and draft submission across the page. The page stores this preference in session storage. Per-terminal overrides made navigation depend on how a terminal was opened and added an extra unlock after recovery. The page owns a single control in the desktop tab bar or the phone navigation and reply bars. Keeping it outside the terminal grid avoids a resize when locking. The transport separately tracks when a connection can accept input. Only the focused pane accepts user input. Losing focus invalidates asynchronous clipboard operations. No keystrokes queue for later delivery.

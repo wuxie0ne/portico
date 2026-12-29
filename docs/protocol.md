@@ -51,9 +51,12 @@ The browser manages gateway listeners through authenticated `GET /api/ports` and
 | `POST /v1/terminals` | Actions `create`, `rename`, `move` and `destroy`. Rename and destroy check the expected label. |
 | `GET /v1/terminals/events` | WebSocket carrying terminal and host activity snapshots |
 | `GET /v1/terminals/{id}/snapshot` | Passive JSON with `text`, `scope` and `complete`. Live scope is `screen` with `complete: false`. Finished terminals can return `history`. |
+| `GET /v1/terminals/{id}/replies` | Optional [agent reply snapshots](internals/terminal.md#agent-reply-snapshots) for this live foreground process. An optional `after` cursor selects newer replies. |
 | `GET /v1/terminals/{id}/stream?local_input={id}` | Interactive WebSocket. A live terminal requires an exact selector match (400 on mismatch). A finished terminal returns 410. |
 
 The [gateway projection](../server/internal/web/terminal_projection.go) maps session `term:{id}` and block `{id}` to the same terminal. A [passive snapshot](../server/internal/terminal/terminals.go) reads zero history rows from a live application to avoid sending wheel events. See the [upgrade reproducer](internals/terminal.md#passive-reads).
+
+The browser reads replies through `GET /api/{host}/terminal/replies` with the same `session_id` and `block_id` selectors. The response contains `agent` (`codex` or `pi`), an opaque `session` UUID and `replies` in chronological order. Each reply has a host-issued UUID `id` and Markdown `text`. Supply the last ID as `after`. An expired cursor returns the retained window. Match the session before applying updates. An unbound or exited process on a registered terminal returns empty strings and an empty array. Older hosts can reject this optional route. Leave other terminal features available and offer manual paste if following is unavailable.
 
 ### Stream order
 

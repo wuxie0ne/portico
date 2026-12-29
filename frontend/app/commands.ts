@@ -16,6 +16,7 @@ import { activeHosts, displayHost, fleet, hostBadge, hostSection, machine } from
 import { waitingPanes, workInfo } from "./overview.ts";
 import { paneHistory } from "./pane-history.ts";
 import { pickPaths } from "./paths.ts";
+import { openReadings } from "./replies.ts";
 import { paneLabel, previousTarget, recent, refresh, routeName } from "./session-list.ts";
 import { createHere, createSession, lastClosedView, undoNotice } from "./sessions.ts";
 import { cycleTab, locatePane, openPaneLabels, selectedTab, terminalTabs, workspaceOf } from "./tabs.ts";
@@ -468,6 +469,7 @@ export function initCommands() {
       add("活动总览", "activity", () => $("#overviewOpen").click());
       if (!$("#plannotatorOpen").hidden)
         add("打开 Plannotator", "inbox", () => $("#plannotatorOpen").click(), "", "", "批注 inbox review");
+      add("批注回复或 Markdown", "document", openReadings, "", "", "annotate agent paste codex pi");
       add("端口转发", "network", () => $("#portsOpen").click(), tr("设置"), "", "ports TCP forward 映射");
       add("刷新会话", "refresh", () => refresh());
       add("切换明暗主题", "theme", () => {

@@ -363,20 +363,20 @@
 /* Expanded reviews use the whole window. Keep the iframe mounted while
    changing the layout so that selections and comment editors survive. */
 @media (width > 760px) and ((width > 960px) or (not (pointer: coarse))) {
-  body.fullReader main:has(#plannotatorPane:not([hidden]) #inboxReview) {
+  body.fullReader main:has(#plannotatorPane:not([hidden]) :is(#inboxReview, #readingView:not([hidden]))) {
     padding: 0;
     gap: 0;
   }
-  body.fullReader main:has(#plannotatorPane:not([hidden]) #inboxReview) #sessionSidebar,
-  :is(body.fullReader #filesDialog, #filesDialog.floatExpanded):has(#plannotatorPane:not([hidden]) #inboxReview) #inspectorHead {
+  body.fullReader main:has(#plannotatorPane:not([hidden]) :is(#inboxReview, #readingView:not([hidden]))) #sessionSidebar,
+  :is(body.fullReader #filesDialog, #filesDialog.floatExpanded):has(#plannotatorPane:not([hidden]) :is(#inboxReview, #readingView:not([hidden]))) #inspectorHead {
     display: none;
   }
-  #filesDialog.floatingInspector.floatExpanded:has(#plannotatorPane:not([hidden]) #inboxReview) {
+  #filesDialog.floatingInspector.floatExpanded:has(#plannotatorPane:not([hidden]) :is(#inboxReview, #readingView:not([hidden]))) {
     position: fixed;
     inset: 0;
     width: 100%;
   }
-  :is(body.fullReader #filesDialog, #filesDialog.floatExpanded):has(#plannotatorPane:not([hidden]) #inboxReview) #inspectorBody {
+  :is(body.fullReader #filesDialog, #filesDialog.floatExpanded):has(#plannotatorPane:not([hidden]) :is(#inboxReview, #readingView:not([hidden]))) #inspectorBody {
     border-radius: 0;
   }
 }
@@ -449,3 +449,85 @@
 .inboxHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .inboxHeading .inboxRead { color: var(--accent); font-size: 13px; }
 .inboxRead span { margin-inline-start: 5px; }
+
+/* The local reader has its own lifetime, independent of an optional Inbox. */
+#plannotatorPane:has(> #reading:not([hidden])) > :not(#reading),
+#plannotatorPane:has(#inboxReview, > iframe) > #readingLaunch { display: none; }
+#readingLaunch {
+  align-self: start;
+  color: var(--accent);
+  font-weight: 600;
+  margin: 4px 8px;
+}
+#reading, #readingView, #readingBody {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+#readingStart { overflow: auto; overscroll-behavior: contain; }
+#readingStart header, .readingAgent, .readingActions, #readingHistory > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#readingStart header {
+  padding: 8px 14px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--rule);
+}
+.readingSources {
+  max-width: 620px;
+  margin-inline: auto;
+  padding: clamp(16px, 4cqw, 32px);
+}
+.readingSources label, #readingHistory > strong { display: block; font-weight: 600; margin: 26px 0 10px; }
+.readingSources button { flex-shrink: 0; }
+#readingTarget, #readingStatus, #readingHelp { font-size: 13px; color: var(--sub); }
+#readingTarget { margin-top: 3px; }
+#readingStatus:empty { display: none; }
+#readingStatus.error, #readingAlert { color: var(--amber); }
+#readingAlert { padding: 6px 12px; font-size: 12px; }
+#readingHelp { margin-top: 12px; }
+#readingHelp summary { cursor: pointer; }
+#readingHelp code { display: block; color: var(--text); user-select: all; overflow-wrap: anywhere; }
+#readingPaste {
+  width: 100%;
+  display: block;
+  resize: vertical;
+  min-height: 100px;
+  height: clamp(120px, 21vh, 250px);
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font: 13px/1.6 "JetBrains Mono", monospace;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+#readingHistory > div { border-top: 1px solid var(--rule); padding-block: 4px; }
+#readingHistory button:first-child { display: block; flex: 1; min-width: 0; text-align: start; height: auto; padding: 7px; }
+#readingHistory :is(bdi, small), #plannotatorPane #readingName {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#readingName { min-width: 0; flex: 1; }
+#readingPosition { white-space: nowrap; color: var(--sub); font-size: 12px; }
+#readingName.following::before {
+  content: "";
+  display: inline-block;
+  margin-inline-end: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  vertical-align: 1px;
+}
+#readingFollow:not(:disabled) { background: var(--tint); color: var(--accent); }
+#readingFollow[aria-pressed="true"] { color: var(--green); }
+#readingStart:focus-visible { outline-offset: -2px; }
+@media (max-width: 760px), (pointer: coarse) and (max-width: 960px) {
+  #readingPaste { font-size: 16px; }
+}

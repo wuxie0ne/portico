@@ -17,6 +17,7 @@ export function resetDraftFocus() {
 export function initPageInput() {
   terminalInput = (() => {
     const button = $("#terminalInputToggle");
+    const changes = new EventTarget();
     let enabled = sessionStorage.porticoTerminalInput == null
       ? !small.matches
       : sessionStorage.porticoTerminalInput === "true";
@@ -48,6 +49,7 @@ export function initPageInput() {
       render();
       for (const pane of panels) pane.syncInput?.();
       for (const pane of terminalCache) pane.syncInput?.();
+      changes.dispatchEvent(new Event("change"));
       updateQuick?.();
       if (page === "taskBoard") ade.refresh();
     }
@@ -86,6 +88,9 @@ export function initPageInput() {
       get enabled() { return enabled; },
       place,
       set,
+      onChange(listener: () => void, signal: AbortSignal) {
+        changes.addEventListener("change", listener, { signal });
+      },
       reset() {
         sessionStorage.removeItem("porticoTerminalInput");
         enabled = !small.matches;

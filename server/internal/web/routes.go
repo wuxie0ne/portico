@@ -50,7 +50,7 @@ func registerRelay(mux *http.ServeMux, hosts *Registry, tasks *Tasks) {
 	register("POST /api/ade/{host}/agents", (*browserHost).agents)
 	// Literal routes prevent forwarding paths that only the execution host
 	// exposes, including internal check and review operations.
-	for _, action := range []string{"capture", "tree", "preview", "download"} {
+	for _, action := range []string{"capture", "replies", "tree", "preview", "download"} {
 		register("GET /api/{host}/terminal/"+action, (*browserHost).terminalTool)
 	}
 	for _, action := range []string{"tree", "preview", "download", "git-files", "git-status", "git-diff", "task-repo"} {

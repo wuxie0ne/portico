@@ -9,7 +9,7 @@ from playwright.async_api import async_playwright, expect
 
 from tests.ade_fixture import web_ade
 from tests.gateway import login_code
-from tests.ui import sign_in
+from tests.ui import expect_reachable, sign_in
 
 
 async def reading_position(pg, base):
@@ -253,6 +253,8 @@ async def browse(browser):
             await target.press("Enter")
             await tree.get_by_text("untrusted.md", exact=True).click()
             await pg.wait_for_selector("#preview.markdown h1")
+            annotate = pg.get_by_role("button", name="Annotate in Plannotator")
+            await expect_reachable(annotate, touch=True)
             assert not await pg.locator(
                 '#preview script,#preview img,#preview [href^="javascript:"]'
             ).count()
@@ -267,6 +269,7 @@ async def browse(browser):
             }""")
             await pg.locator('#preview a[data-project="example.png"]').click()
             await pg.wait_for_selector("#preview img")
+            await expect(pg.locator("#annotateFile")).to_be_hidden()
             assert (
                 await pg.eval_on_selector("#preview img", "el=>el.naturalWidth") == 632
             )

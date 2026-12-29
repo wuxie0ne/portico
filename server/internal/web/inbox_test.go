@@ -71,8 +71,8 @@ func TestReaderLoginAndIsolation(t *testing.T) {
 	f := testAuth(t)
 	path := remoteTestOrigin + "/api/plannotator/reader"
 	cookie := f.signIn(t, remoteTestOrigin, f.code())
-	f.call(t, "GET", path, "", cookie, "", 404)
-	registerInbox(f.mux, filepath.Join(t.TempDir(), "private"))
+	f.mux.HandleFunc("GET /api/plannotator/reader", serveReader)
+	f.call(t, "GET", remoteTestOrigin+"/api/plannotator/threads", "", cookie, "", 404)
 	f.call(t, "GET", path, "", "", "", 401)
 	r := httptest.NewRequest("GET", path, nil)
 	r.Header.Set("Cookie", cookie)

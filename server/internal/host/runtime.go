@@ -50,7 +50,8 @@ func identity(dir string) (Info, error) {
 	return Info{string(data), uuid.NewString(), Version, Protocol, runtime.GOARCH, name, []string{"local_input", "snapshot", "files", "git", "acp", "review_checks", "diagnostics", TCPForward, FileSite}}, nil
 }
 
-func listen(path string) (net.Listener, error) {
+// ListenPrivate creates an account-only Unix listener under the locked host state directory.
+func ListenPrivate(path string) (*net.UnixListener, error) {
 	if f, err := os.Lstat(path); err == nil {
 		if f.Mode()&os.ModeSocket == 0 {
 			return nil, errors.New("socket path already occupied")
@@ -67,7 +68,7 @@ func listen(path string) (net.Listener, error) {
 			return nil, err
 		}
 	}
-	l, err := net.Listen("unix", path)
+	l, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
 	if err != nil {
 		return nil, err
 	}
@@ -113,14 +114,14 @@ func Run(ctx context.Context, c Config, remote bool, register Services) error {
 	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		return errors.New("host already running")
 	}
-	local, err := listen(c.SocketPath("host"))
+	local, err := ListenPrivate(c.SocketPath("host"))
 	if err != nil {
 		return err
 	}
 	defer local.Close()
 	var external net.Listener
 	if remote {
-		external, err = listen(c.SocketPath("remote"))
+		external, err = ListenPrivate(c.SocketPath("remote"))
 		if err != nil {
 			return err
 		}

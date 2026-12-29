@@ -1,0 +1,94 @@
+.replyPaper {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+}
+.replyFooter {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 70%;
+  padding: 5px 10px;
+  background: var(--card);
+  border-top: 1px solid var(--rule);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#replyPreview { color: var(--accent); font-weight: 600; }
+#replyPreview.pending, .replyStatus.warning { color: var(--amber); }
+#replyDetails {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 4px 2px;
+}
+#replyText {
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  max-height: 24dvh;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+  background: var(--hover);
+  border-radius: var(--radius);
+}
+#replyText:empty { display: none; }
+#replyWords {
+  min-height: 60px;
+  padding: 8px 10px;
+  font-size: 14px;
+  resize: vertical;
+}
+.replyControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+#replyTarget {
+  min-width: 108px;
+  flex: 1 1 108px;
+  width: 0;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+#replyCopy { margin-inline-start: auto; }
+.replyStatus {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px), (pointer: coarse) and (max-width: 960px) {
+  #replyTarget { min-height: 44px; }
+  #replyWords { font-size: 16px; }
+}
+
+/* A narrow native select clips terminal and host names. Keep the selected
+   destination readable without hover before the draft action. */
+#plannotatorPane #replyRecipient {
+  font-size: 12px;
+  color: var(--text);
+}
+@container inspector (width >= 520px) {
+  #plannotatorPane #replyRecipient { display: none; }
+}
+@media (max-height: 620px) {
+  .replyFooter { max-height: 90%; }
+  #replyText { max-height: 16dvh; }
+}
+@media (max-height: 440px) {
+  @container inspector (width >= 530px) {
+    #replyDetails:has(#replyText:not(:empty)) {
+      grid-template-columns: minmax(0, 1fr) minmax(290px, 1fr);
+    }
+    #replyText { grid-row: span 2; max-height: 96px; }
+    #replyWords { height: 44px; min-height: 44px; }
+    .replyStatus { grid-column: 1 / -1; }
+  }
+}

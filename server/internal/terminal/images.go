@@ -23,7 +23,7 @@ var localAddress = regexp.MustCompile("^t[0-9]+$")
 
 type process struct {
 	name, tty, started string
-	group              int
+	group, parent      int
 }
 
 func procPath(pid int, entry string) string { return filepath.Join("/proc", strconv.Itoa(pid), entry) }
@@ -41,8 +41,12 @@ func processInfo(pid int) (process, bool) {
 	if len(fields) < 20 {
 		return process{}, false
 	}
+	parent, err := strconv.Atoi(fields[1])
+	if err != nil {
+		return process{}, false
+	}
 	group, err := strconv.Atoi(fields[5])
-	return process{string(b[start+1 : end]), fields[4], fields[19], group}, err == nil
+	return process{string(b[start+1 : end]), fields[4], fields[19], group, parent}, err == nil
 }
 func application(pid int, name string) string {
 	switch name {
@@ -74,17 +78,24 @@ type recipient struct {
 	started string
 }
 
-func foreground(r record) (recipient, bool) {
-	pid := r.Foreground.PID
+func ttyForeground(r record, pid int) (process, bool) {
 	if pid <= 0 || r.PID <= 0 || !localAddress.MatchString(r.Address) {
-		return recipient{}, false
+		return process{}, false
 	}
 	base, ok := processInfo(r.PID)
 	if !ok || base.group != pid || base.tty == "0" {
-		return recipient{}, false
+		return process{}, false
 	}
 	fg, ok := processInfo(pid)
-	if !ok || fg.group != pid || fg.tty != base.tty || fg.name != r.Foreground.Name {
+	if !ok || fg.group != pid || fg.tty != base.tty {
+		return process{}, false
+	}
+	return fg, true
+}
+func foreground(r record) (recipient, bool) {
+	pid := r.Foreground.PID
+	fg, ok := ttyForeground(r, pid)
+	if !ok || fg.name != r.Foreground.Name {
 		return recipient{}, false
 	}
 	app := application(pid, fg.name)

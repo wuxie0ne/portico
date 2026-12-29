@@ -142,6 +142,7 @@ func (c Config) Serve(ctx context.Context, dir, socket string, ui http.Handler, 
 	defer ports.Close()
 	mux := http.NewServeMux()
 	a.register(mux)
+	mux.HandleFunc("GET /api/plannotator/reader", serveReader)
 	if a.nativeInbox {
 		registerInbox(mux, c.InboxFile)
 	}

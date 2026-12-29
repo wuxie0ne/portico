@@ -29,6 +29,7 @@ Use `mise run setup` and `mise run ade-setup` for the clients, server and dispos
 | --- | --- |
 | Shared layout, tab switching and dragging | `mise run check sync tabs drag` |
 | Same-name terminals, live result updates and returning from Overview | `mise run check terminal-names notifications tab-preview` |
+| Local Markdown, terminal reply handling and draft isolation | `mise run check reply-reader` and the [optional Codex and Pi exercise](reply-adapters.md#isolated-check) |
 | Independent Inbox, terminal input isolation and phone controls | `mise run check plannotator` and the [optional real Inbox exercise](plannotator.md#verification) |
 | Reader position, editor focus and navigating a changing Git list | `mise run check files review-passage inspector` |
 | Discover Settings and return to the original task on desktop and phone | `mise run check settings ports overview` |

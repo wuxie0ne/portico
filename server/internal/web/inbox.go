@@ -143,7 +143,6 @@ func (i inboxInstance) thread(r *http.Request, id string) *inboxThread {
 }
 
 func registerInbox(mux *http.ServeMux, path string) {
-	mux.HandleFunc("GET /api/plannotator/reader", serveReader)
 	handle := func(pattern string, fn func(inboxInstance, *http.Request) (any, int)) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 			i, ok := connectInbox(r, path)

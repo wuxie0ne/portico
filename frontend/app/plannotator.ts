@@ -1,3 +1,4 @@
+import { configureReading } from "./replies.ts";
 import { configureNativeInbox, stopInbox } from "./inbox.ts";
 import { $, element, icon } from "./dom.ts";
 import { openInspector, syncFiles } from "./files.ts";
@@ -26,7 +27,7 @@ export function initPlannotator() {
 
 export function releaseInbox(clear = true) {
   stopInbox(clear);
-  $("#plannotatorPane iframe")?.remove();
+  $("#plannotatorPane > iframe")?.remove();
   $("#plannotatorBar").hidden = true;
   $("#plannotatorIdentity").textContent = $("#plannotatorOrigin").textContent = "";
   for (const button of ["#plannotatorBack", "#plannotatorExternal", "#plannotatorReload"])
@@ -38,7 +39,8 @@ export function releaseInbox(clear = true) {
 
 export function configureInboxes(entries: Inbox[] = [], native = false) {
   const list = $("#plannotatorList");
-  $("#plannotatorOpen").hidden = $("#plannotatorTab").hidden = !entries.length && !native;
+  $("#plannotatorOpen").hidden = $("#plannotatorTab").hidden = false;
+  configureReading(Boolean(entries.length || native));
   configureNativeInbox(native);
   list.replaceChildren();
   for (const entry of entries) {

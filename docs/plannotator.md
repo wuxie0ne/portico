@@ -2,7 +2,23 @@
 
 [User guide](guide.md) · [Gateway configuration](setup.md#configuration) · [Upstream Inbox](https://plannotator.ai/docs/reference/inbox/)
 
-Read a document and return feedback without launching a terminal or agent. Plannotator owns the discussion history. Choose one integration per gateway. Both are off by default.
+Read Markdown beside a terminal, mark a passage and review the exact feedback before sharing it. The built-in reader works without an Inbox, a task or a model account.
+
+## Annotate a reply or file
+
+Open **Plannotator** in the inspector or type `>annotate` in Quick switch. With an Inbox configured, choose **Annotate a reply or Markdown** above the discussion list. You can also start from the material you are reading.
+
+- **Existing reply** — Use your agent’s `/copy` and paste the Markdown into the reader. Choose **Annotate** or press Ctrl+Enter (Cmd+Enter on macOS) in this field. For a short excerpt, select text in the terminal, right-click and choose **Annotate in Plannotator**. A terminal selection may already contain line wraps or have lost Markdown formatting.
+- **New Codex or Pi session** — [Launch with the reply adapter](reply-adapters.md), check the terminal name and choose **Follow terminal**. The newest available response opens first. The arrows move between responses from that conversation. A new reply enables the forward arrow and leaves your current passage and comments in place. Return to the list to **Stop following**.
+- **Markdown file** — Choose **Annotate in Plannotator** in the preview or editor. The snapshot includes unsaved text. A partial preview only covers the displayed portion. Editing the file later leaves this snapshot unchanged.
+
+Select a passage and choose **Comment**, or use **Global comment** for the whole document. Finish any open comment, then choose **Review feedback** at the bottom. Add a note if needed. Check the quoted text and the destination. **Copy** works without a terminal. **Append to draft** adds text after any existing browser draft. Check the program in that terminal before using **Insert only** or **Send with Enter**. A shell can execute pasted lines. Switching focus does not retarget an open review. If the original conversation cannot be verified, inspect the destination and choose a terminal explicitly.
+
+**Recent on this page** holds up to 16 snapshots. The reader removes older unmarked snapshots first. Remove a snapshot from the list to discard local notes. Reloading, closing the page or signing out clears them. No edits go back to the file. Pasted text and local feedback stay separate from Inbox discussions.
+
+## Optional discussion history
+
+Plannotator Inbox owns its own history and delivery. To exchange snapshots in discussions, choose one of the two integrations below. Both are off by default.
 
 ## Use the workspace Inbox
 

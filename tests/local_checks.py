@@ -54,6 +54,7 @@ INDEPENDENT = {
     "settings": "settings_e2e",
     "ports": "ports_e2e",
     "plannotator": "plannotator_e2e",
+    "reply-reader": "reply_reader_e2e",
     "agents": "agents_e2e",
     "prompt-receipt": "prompt_receipt_e2e",
     "permission-peek": "permission_peek_e2e",

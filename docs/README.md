@@ -28,7 +28,7 @@ Follow the [workspace guide](guide.md) to open a terminal, switch sessions, arra
 | Inspect a change, edit a file or copy between machines | [Files and Git](files.md) |
 | Reach a TCP service on an execution host | [Port forwarding](guide.md#forward-a-tcp-port) |
 | Track a goal, run checks and review a result | [Tasks](tasks.md) |
-| Review an Inbox with or without a running agent | [Plannotator](plannotator.md) |
+| Annotate a Markdown file, follow agent replies or review an Inbox | [Plannotator](plannotator.md) |
 | Configure a local agent program and manage conversations and approvals | [Optional agents](agents.md) |
 
 ## Understand and change Portico

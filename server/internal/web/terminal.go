@@ -44,6 +44,31 @@ func (h *browserHost) terminalTool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	action := path.Base(r.Pattern)
+	if action == "replies" {
+		params := url.Values{}
+		if cursor := q.Get("after"); cursor != "" {
+			if !terminalPattern.MatchString(cursor) {
+				w.WriteHeader(400)
+				return
+			}
+			params.Set("after", cursor)
+		}
+		data, err := h.Request(r.Context(), "terminals/"+id+"/replies", nil, params)
+		if !h.check(w, r) {
+			return
+		}
+		if err != nil {
+			terminalError(w, err, 502)
+			return
+		}
+		batch, ok := terminalReplies(data)
+		if !ok {
+			w.WriteHeader(502)
+			return
+		}
+		writeJSON(w, 200, batch)
+		return
+	}
 	if action == "capture" {
 		if q.Has("format") && q.Get("format") != "text" {
 			w.WriteHeader(400)

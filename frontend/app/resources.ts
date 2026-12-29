@@ -11,6 +11,7 @@ import { openFileAt } from "./files.ts";
 import { setMessage, tr } from "./i18n.ts";
 import { deniedHosts, displayHost, machine } from "./machines.ts";
 import { draggablePath } from "./paths.ts";
+import { reviewMarkdown } from "./replies.ts";
 import { reportLocations } from "./report-locations.ts";
 import { mac } from "./shortcuts.ts";
 import { sourcePreview } from "./source-preview.ts";
@@ -776,6 +777,11 @@ export function initResources() {
         toggle = action(controls, "resourceSourceToggle", "源码", "code", () => {
           state.source = !state.source;
           display();
+        });
+        if (rendered) action(controls, "resourceAnnotate", "用 Plannotator 批注", "inbox", () => {
+          if (!signal.aborted) reviewMarkdown({
+            host, path, text: cm.text(), dirty: false, truncated: !!data.truncated,
+          });
         });
         display();
       }

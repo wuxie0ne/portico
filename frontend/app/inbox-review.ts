@@ -1,9 +1,8 @@
 import { snapshot } from "../transport/inbox.ts";
-import { isReaderDraft, readerReady, type ReaderDocument } from "../transport/reader.ts";
 import type { Review } from "../workspace/inbox-review.ts";
 import { $, element, icon, localKey } from "./dom.ts";
 import { setMessage, tr } from "./i18n.ts";
-import { idleLock } from "./idle.ts";
+import { mountReader } from "./reader-frame.ts";
 import { inboxExpanded, toggleInboxSize } from "./plannotator.ts";
 
 function load(review: Review, signal: AbortSignal) {
@@ -83,11 +82,6 @@ export function openReview(
     toggleInboxSize();
     syncSize();
   };
-  const note = element("div", "", panel);
-  note.className = "reviewLoading";
-  note.setAttribute("role", "status");
-  setMessage(note, "正在打开审阅器…");
-
   function sync() {
     const count = review.draft.annotations.length;
     const editing = review.draft.pending;
@@ -96,19 +90,9 @@ export function openReview(
     feedback.classList.toggle("primary", !feedback.disabled);
   }
   sync();
-  const frame = document.createElement("iframe");
-  frame.id = "reviewFrame";
-  frame.title = source.name;
-  frame.referrerPolicy = "no-referrer";
-  frame.sandbox.add("allow-scripts");
-  frame.style.visibility = "hidden";
-
-  let channel: MessagePort | undefined;
-  let documentData: ReaderDocument | undefined;
   function close() {
     if (signal.aborted) return;
     session.abort();
-    channel?.close();
     panel.remove();
   }
   owner.addEventListener("abort", close, { once: true, signal });
@@ -127,66 +111,28 @@ export function openReview(
     if (!owner.aborted) preview();
   };
 
-  const timeout = window.setTimeout(failed, 35000);
-  signal.addEventListener("abort", () => clearTimeout(timeout));
-  function failed() {
-    if (signal.aborted) return;
-    clearTimeout(timeout);
-    channel?.close();
-    frame.remove();
-    note.hidden = false;
-    setMessage(note, "审阅器加载失败，返回讨论后可重新打开");
-  }
-
-  function deliver() {
-    if (documentData && channel && !signal.aborted) {
-      channel.postMessage(documentData);
-      documentData = undefined;
-    }
-  }
-  window.addEventListener("message", e => {
-    if (channel || e.source !== frame.contentWindow || e.origin !== "null" ||
-        e.data !== readerReady || e.ports.length !== 1) return;
-    channel = e.ports[0];
-    channel.onmessage = ({ data }) => {
-      if (signal.aborted || !panel.isConnected) return;
-      if (data === "activity") {
-        if (!document.hidden && frame.getClientRects().length && !document.querySelector(":modal")) idleLock?.readerActivity();
-      } else if (data === "mounted") {
-        clearTimeout(timeout);
-        note.hidden = true;
-        frame.style.visibility = "visible";
-      } else if (data === "failed") failed();
-      else if (compare) return;
-      else if (data && typeof data === "object" && !("annotations" in data) && Number.isFinite(data.scrollTop)) {
-        review.draft.scrollTop = data.scrollTop;
-      } else if (isReaderDraft(data)) {
-        review.draft = data;
-        sync();
-        changed();
-      }
-    };
-    deliver();
-  }, { signal });
-
   // Resize the inspector in place. Reparenting the sandbox would reload
   // the document, and a modal would make the adjacent terminal inert.
   $("#plannotatorPane").append(panel);
   back.focus({ preventScroll: true });
-  frame.src = "/api/plannotator/reader";
-  panel.append(frame);
-  Promise.all([
-    load(review, signal),
-    compare && previous ? load(previous, signal) : undefined,
-  ]).then(([text, original]) => {
-    if (signal.aborted) return;
-    documentData = {
-      name: source.name, text, dark: document.documentElement.dataset.theme === "dark",
-      language: document.documentElement.lang,
-      draft: compare ? { annotations: [], feedback: "", scrollTop: 0 } : review.draft,
-      resumePending: mode === "resume",
-      original, baseline: compare ? "v" + index + " → v" + (index + 1) : undefined,
-    };
-    deliver();
-  }, failed);
+  mountReader(panel, signal, {
+    id: "reviewFrame", name: source.name,
+    load: async () => {
+      const [text, original] = await Promise.all([
+        load(review, signal),
+        compare && previous ? load(previous, signal) : undefined,
+      ]);
+      return {
+        text, original, baseline: compare ? "v" + index + " → v" + (index + 1) : undefined,
+        draft: compare ? { annotations: [], feedback: "", scrollTop: 0 } : review.draft,
+        resumePending: mode === "resume",
+      };
+    },
+    scroll: compare ? undefined : top => { review.draft.scrollTop = top; },
+    update: compare ? undefined : draft => {
+      review.draft = draft;
+      sync();
+      changed();
+    },
+  });
 }
