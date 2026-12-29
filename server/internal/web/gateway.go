@@ -20,11 +20,12 @@ import (
 )
 
 type Config struct {
-	Inboxes []Inbox     `json:"ade_plannotator"`
-	Port    int         `json:"ade_web_port"`
-	Origin  string      `json:"ade_web_origin"`
-	Hosts   HostConfigs `json:"ade_hosts"`
-	Targets []string    `json:"ade_pair_targets"`
+	InboxFile string      `json:"ade_plannotator_inbox"`
+	Inboxes   []Inbox     `json:"ade_plannotator"`
+	Port      int         `json:"ade_web_port"`
+	Origin    string      `json:"ade_web_origin"`
+	Hosts     HostConfigs `json:"ade_hosts"`
+	Targets   []string    `json:"ade_pair_targets"`
 }
 
 func ReadConfig(path string) (Config, error) {
@@ -54,6 +55,9 @@ func ReadConfig(path string) (Config, error) {
 		if err != nil {
 			return cfg, errors.New("invalid ade_web_origin")
 		}
+	}
+	if cfg.InboxFile != "" && (!filepath.IsAbs(cfg.InboxFile) || len(cfg.Inboxes) > 0) {
+		return cfg, errors.New("ade_plannotator_inbox requires an absolute path and no external inboxes")
 	}
 	return cfg, validateInboxes(cfg.Inboxes, cfg.Origin)
 }
@@ -111,6 +115,7 @@ func (c Config) Serve(ctx context.Context, dir, socket string, ui http.Handler, 
 	origin := "http://" + strings.TrimSuffix(ln.Addr().String(), ":80")
 	a := newAuth(dir, origin, c.Origin)
 	a.inboxes = c.Inboxes
+	a.nativeInbox = c.InboxFile != ""
 	defer a.close()
 	broker, err := a.listen(socket)
 	if err != nil {
@@ -137,6 +142,9 @@ func (c Config) Serve(ctx context.Context, dir, socket string, ui http.Handler, 
 	defer ports.Close()
 	mux := http.NewServeMux()
 	a.register(mux)
+	if a.nativeInbox {
+		registerInbox(mux, c.InboxFile)
+	}
 	registerSitePreviews(mux, hosts)
 	layouts.register(mux, hosts)
 	tasks.register(mux)

@@ -1,3 +1,4 @@
+import { configureNativeInbox, stopInbox } from "./inbox.ts";
 import { $, element, icon } from "./dom.ts";
 import { openInspector, syncFiles } from "./files.ts";
 import { setMessage } from "./i18n.ts";
@@ -21,7 +22,8 @@ export function initPlannotator() {
   };
 }
 
-export function releaseInbox() {
+export function releaseInbox(clear = true) {
+  stopInbox(clear);
   $("#plannotatorPane iframe")?.remove();
   $("#plannotatorBar").hidden = true;
   $("#plannotatorIdentity").textContent = $("#plannotatorOrigin").textContent = "";
@@ -32,9 +34,10 @@ export function releaseInbox() {
   $("#plannotatorExpand").setAttribute("aria-pressed", "false");
 }
 
-export function configureInboxes(entries: Inbox[] = []) {
+export function configureInboxes(entries: Inbox[] = [], native = false) {
   const list = $("#plannotatorList");
-  $("#plannotatorOpen").hidden = $("#plannotatorTab").hidden = !entries.length;
+  $("#plannotatorOpen").hidden = $("#plannotatorTab").hidden = !entries.length && !native;
+  configureNativeInbox(native);
   list.replaceChildren();
   for (const entry of entries) {
     const row = element("div", "", list);

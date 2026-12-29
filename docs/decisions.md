@@ -84,9 +84,9 @@ A sandbox that runs scripts without same-origin access can lose the strict login
 
 ## Keep Inbox independent of a terminal
 
-A reader can return to a design after its authoring session ends. Open [Plannotator](plannotator.md) on demand in the existing inspector or a separate tab. Keep the frame local to the page and allow only operator-configured origins. Closing an inspector never ends a harness session. A thread can outlive that session.
+A reader can return to a design after its authoring session ends. Prefer [Plannotator in the workspace](plannotator.md) on the existing HTTPS connection. Direct access from remote devices proved slow and required independent connectivity. Keep explicitly configured [external frames](https://github.com/backnotprop/plannotator/issues/3299) available for installations that need the complete upstream controls.
 
-[Upstream framing](https://github.com/backnotprop/plannotator/issues/3299) preserves the original review and delivery controls. A [hosted browser](https://github.com/pingdotgg/t3code/blob/main/docs/user/browser.md) would add a browser runtime and an input and image stream to the execution host. Direct access requires separate authentication and cannot expose the frame's selection or idle activity to Portico. Revisit this trade-off if trusted browser access proves impractical across devices or upstream offers a supported thread handoff. Keep review feedback out of the terminal input path.
+Use a small gateway adapter for a private local Inbox. Serving the entire upstream application on the gateway origin would give its scripts access to the terminal workspace. The adapter trades full feature parity for a limited API, one login and no second browser connection. It ties us to a tested upstream version. Revisit when upstream offers a stable client protocol. Keep approvals and execution separate from ordinary replies.
 
 ## Recording the next decision
 

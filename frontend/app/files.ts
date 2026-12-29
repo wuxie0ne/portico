@@ -1,3 +1,4 @@
+import { hasInboxWork, showInbox } from "./inbox.ts";
 import { mac } from "./shortcuts.ts";
 import { joinPath, parentPath, pathHint, resolveFilePath } from "../files/paths.ts";
 import { form, login, porticoSigningOut } from "./auth.ts";
@@ -97,7 +98,7 @@ export function initFiles() {
     });
   }
   const edited = () => tabs.some((t) => dirty(t) || t.saving);
-  hasFileWork = () => edited() || !!active || transfers.busy;
+  hasFileWork = () => hasInboxWork() || edited() || !!active || transfers.busy;
   window.addEventListener("beforeunload", (e) => {
     if (hasFileWork() && !porticoSigningOut) {
       e.preventDefault();
@@ -1537,6 +1538,7 @@ export function initFiles() {
     panel.hidden = !visible;
     panel.classList.toggle("showReader", tabKey === "files" && reading);
     panel.dataset.inspector = tabKey;
+    if (visible && inbox) showInbox();
     if (visible && tabKey === "changes") syncReviewTarget?.(enteringReview);
     syncTerminalDetails?.();
     syncInspectorPane();

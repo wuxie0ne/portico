@@ -25,13 +25,14 @@ type browserSite struct {
 }
 
 type auth struct {
-	inboxes  []Inbox
-	sites    map[string]browserSite
-	password webPassword
-	mu       sync.Mutex
-	closed   bool
-	codes    map[string]time.Time
-	sessions map[string]*browserLogin
+	inboxes     []Inbox
+	nativeInbox bool
+	sites       map[string]browserSite
+	password    webPassword
+	mu          sync.Mutex
+	closed      bool
+	codes       map[string]time.Time
+	sessions    map[string]*browserLogin
 }
 
 type browserLogin struct {

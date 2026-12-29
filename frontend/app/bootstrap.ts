@@ -72,7 +72,7 @@ export async function bootstrap(attempt = 0) {
   if (!form.hidden) return;
   $("main").hidden = false;
   prepareTerminalFonts();
-  configureInboxes(initial.plannotator);
+  configureInboxes(initial.plannotator, initial.nativeInbox);
   setFleet(initial.fleet);
   const layout = layoutSync.load(initial.layout);
   const restored = restoreLayout(layout);

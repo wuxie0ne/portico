@@ -61,7 +61,7 @@ export function login(keepDrafts = true) {
   for (const p of panels) p.reset();
   terminalInput.reset();
   resources?.clear();
-  releaseInbox();
+  releaseInbox(!resumeWithBrowser);
   clearHistoryFocus();
   paneHistory.clear();
   if (!keepDrafts || porticoSigningOut) forgetTerminalDrafts(() => true);

@@ -211,6 +211,9 @@ func (l *layouts) register(mux *http.ServeMux, hosts *Registry) {
 	mux.HandleFunc("GET /api/bootstrap", func(w http.ResponseWriter, r *http.Request) {
 		loginHeaders(w, r)
 		data := object{"layout": snapshot(), "fleet": hosts.View()}
+		if requestLogin(r).owner.nativeInbox {
+			data["nativeInbox"] = true
+		}
 		if entries := requestLogin(r).owner.browserInboxes(r.Host); len(entries) > 0 {
 			data["plannotator"] = entries
 		}

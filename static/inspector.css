@@ -273,3 +273,50 @@
     min-height: 44px;
   }
 }
+
+#inboxContent {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.inboxScroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  padding: 0 16px;
+}
+#inboxContent > small:not([hidden]) { padding: 10px 16px; color: var(--accent); }
+.inboxCard, #inboxContent .inboxRow {
+  display: block;
+  width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: start;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  padding: 16px 4px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.inboxCard { user-select: text; }
+.inboxCard details {
+  background: var(--tint);
+  border-radius: 8px;
+  padding: 12px;
+  margin-top: 10px;
+}
+.inboxCard summary { cursor: pointer; font-weight: 600; min-height: 44px; padding-block: 10px; }
+.inboxCard pre { overflow: auto; }
+.inboxCard .markdown { margin-block: 12px; }
+.inboxReply {
+  border-top: 1px solid var(--rule);
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.inboxReply textarea { width: 100%; resize: vertical; padding: 8px; max-height: 30vh; }
+#plannotatorPane .inboxReply small { width: auto; flex: 1; }

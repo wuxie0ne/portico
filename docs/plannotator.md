@@ -2,11 +2,32 @@
 
 [User guide](guide.md) · [Gateway configuration](setup.md#configuration) · [Upstream Inbox](https://plannotator.ai/docs/reference/inbox/)
 
-Open a document or resume a review without launching a terminal or agent. Plannotator owns its Inbox, history, drafts and connections to coding tools. Portico opens the configured destination in your browser. The feature is off until the gateway operator adds an entry.
+Read a document and return feedback without launching a terminal or agent. Plannotator owns the discussion history. Choose one integration per gateway. Both are off by default.
+
+## Use the workspace Inbox
+
+Open **Settings → Hosts and gateway → Plannotator**, choose the inspector tab or enter `>plannotator` in Quick switch. Choose a discussion and expand a file to read the snapshot sent with that message. Select text, choose **Quote selection**, add your comment and choose **Send reply**. Quotes are editable text in a person reply. File quotes include the name and abbreviated snapshot hash. Sending can wake a connected agent.
+
+The panel checks for updates while visible. Refresh to read new messages. Drafts stay in memory across panel changes and a temporary lock. Reloading the page or signing out discards them. After an interrupted send, check the thread before trying again. A new message or Inbox restart requires reviewing the recipient again. Portico targets the latest agent message and never types into a terminal.
+
+This view supports Markdown, text snapshots and ordinary replies. Use the original Inbox for structured question cards, anchored annotations, approvals and other upstream controls. A plain reply does not settle a question card. For this workflow, ask the agent to use ordinary Markdown questions.
+
+### Configure the gateway
+
+1. Run Plannotator 0.29.60 on the gateway machine under the gateway account. To keep harness configuration separate, set `PLANNOTATOR_INBOX_CONNECT=0` and `PLANNOTATOR_INBOX_NOTES=0` before running `plannotator inbox --no-open` with a dedicated home.
+2. Remove any `ade_plannotator` destinations. Set the absolute path to the private Inbox registry in the [gateway configuration](setup.md#configuration).
+
+   ```json
+   {"ade_plannotator_inbox": "/home/user/.plannotator/inbox/inbox.json"}
+   ```
+
+3. Restart the gateway and sign in. Every signed-in gateway client can now read and reply to this profile. Keep the registry private (mode 0600). Remove the field and restart to disable access.
+
+The browser uses only Portico's origin, including over HTTPS behind a proxy. Bypass caching for authenticated API requests. No Inbox listener needs external exposure. The gateway checks loopback health and instance identity and returns selected fields only. This adapter uses a version-specific window protocol. Verify the real round trip below before supporting a new version. Responses over 8 MiB and reply requests over 128 KiB are rejected.
 
 ## Open an Inbox
 
-Choose **Settings → Hosts and gateway → Plannotator**, type `>plannotator` in Quick switch or choose the Plannotator tab in the inspector. Check the name and address before opening a destination. Switching terminals never redirects an open Inbox.
+For existing external destinations (`ade_plannotator`), select Plannotator in the same places. Check the name and address before opening a destination. Switching terminals never redirects an open Inbox.
 
 - **Open in panel** loads the Inbox alongside your work. Use the inspector controls to dock or float it, drag the divider to resize it, or expand it to read a long document. Hiding the panel or switching inspector tabs keeps this browser page's frame alive.
 - **Open in new tab** opens the configured root. Use it for an independently authenticated site, for a longer review or when embedding is blocked. In the panel, the reload control returns to the root and the back arrow closes the view. Neither control stops Inbox or an agent.
@@ -39,9 +60,9 @@ Only allow a parent you trust to display controls honestly. Keep the origins sep
 
 ## Reach it from another device
 
-A local address always refers to the browser machine. Portico omits local entries on the private HTTPS gateway. If you access a loopback gateway through an SSH tunnel, check the browser-side mapping before opening a local Inbox.
+For external destinations, a local address always refers to the browser machine. Portico omits local entries on the private HTTPS gateway. If you access a loopback gateway through an SSH tunnel, check the browser-side mapping before opening a local Inbox.
 
-For another device, add a dedicated HTTPS address that the browser can reach and authenticate independently. For example, a link-only destination can use `{"name":"Studio remote","origin":"https://inbox.example.net"}`. Portico does not proxy requests, start listeners or pass your login to Inbox. [TCP forwarding](guide.md#forward-a-tcp-port) alone does not authenticate clients.
+For an external destination on another device, add a dedicated HTTPS address that the browser can reach and authenticate independently. For example, a link-only destination can use `{"name":"Studio remote","origin":"https://inbox.example.net"}`. In this mode Portico does not proxy requests, start listeners or pass your login to Inbox. [TCP forwarding](guide.md#forward-a-tcp-port) alone does not authenticate clients.
 
 - Keep the default link-only mode for the official tailnet and device endpoints. They do not accept the local frame allowlist. Use a different hostname from the Portico gateway.
 - For an existing independently authenticated HTTPS deployment serving the local Inbox window, check [upstream framing support](https://github.com/backnotprop/plannotator/issues/3597). Allow the exact HTTPS Portico parent with `inboxFrameAncestorsRemote` on the Inbox side, then set `embed` to true on the corresponding gateway entry. Confirm the proxy enforces authentication, preserves the upstream security checks and supports browser sessions in a frame. Keep a standalone link when third-party cookie policies or the identity provider prevent this.

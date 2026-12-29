@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Managed gateway](gateway.md) · [Execution hosts](host.md) · [User guide](guide.md)
 
-Run the **gateway** (`portico`) where you want to keep your workspace and tasks. Run an **execution host** (`ade-server`) on each Linux account where you want to work. The browser connects to the gateway. Opening a configured [Plannotator Inbox](plannotator.md) also connects your browser directly to the chosen Inbox. One computer can run both processes.
+Run the **gateway** (`portico`) where you want to keep your workspace and tasks. Run an **execution host** (`ade-server`) on each Linux account where you want to work. The browser connects to the gateway. The [workspace Inbox](plannotator.md) uses the same gateway connection. Only external destinations require separate browser access. One computer can run both processes.
 
 | Goal | Where to start |
 | --- | --- |
@@ -86,6 +86,7 @@ With no explicit file, `serve` uses built-in defaults when the working directory
 | --- | --- |
 | `ade_web_port` | Loopback port, default `17835`. Changing the port changes the browser origin and requires a fresh login. |
 | `ade_web_origin` | One extra [private HTTPS browser address](#private-https-for-ade-web). |
+| `ade_plannotator_inbox` | Absolute path to the private [workspace Inbox registry](plannotator.md#configure-the-gateway). Choose this or external destinations. |
 | `ade_plannotator` | Optional [Plannotator Inbox destinations](plannotator.md#configure-a-local-instance) for this gateway. |
 | `ade_pair_targets` | Allowed HTTPS origins for new [host pairings](host.md#use-your-own-private-proxy). By default the gateway checks Tailscale peers on port 8443. A list replaces that policy. An empty list disables new invitations. |
 | `ade_hosts` | [Fixed connections](host.md#operator-managed-connections) by ID. A nonempty map replaces automatic Studio discovery. Hosts paired in the browser are stored separately. |

@@ -26,7 +26,7 @@ Local and remote servers expose the same [protocol](protocol.md). One registry e
 | [Workspace and tasks](internals/workspace.md) | [State model](../frontend/workspace), [gateway documents](../server/internal/web) | Share structure and task metadata. Keep focus, selections and drafts local. |
 | [Terminal lifecycle](internals/terminal.md) | [Pane controller](../frontend/app/pane.ts), [stream hub](../server/internal/terminal/stream.go) | Gate user input on readiness, focus and the page switch. Coordinate grid size separately. |
 | [Agent execution and review](internals/agents.md) | [Agent service](../server/internal/agent), [review checks](../server/internal/disk/review.go) | Bind actions to the original conversation, directory and evidence. |
-| [Independent Inbox](plannotator.md) | [Browser controller](../frontend/app/plannotator.ts), [gateway policy](../server/internal/web/plannotator.go) | The signed-in browser connects directly to the chosen origin. Keep its URL out of shared layouts and terminal input. |
+| [Independent Inbox](plannotator.md) | [Browser controller](../frontend/app/plannotator.ts), [gateway policy](../server/internal/web/plannotator.go) | [Workspace view](../frontend/app/inbox.ts) uses the [authenticated loopback adapter](../server/internal/web/inbox.go). External destinations connect directly. Keep both independent of terminal input and shared layouts. |
 | [Files and comparisons](internals/files.md) | [Disk service](../server/internal/disk), [gateway copy](../server/internal/web/copy.go) | Keep the host, path and revision together. Recheck authorization before publication. |
 
 ## Following a request
