@@ -2,7 +2,7 @@ import { $, element, icon } from "./dom.ts";
 import { setMessage, tr } from "./i18n.ts";
 import { openReview } from "./inbox-review.ts";
 import {
-  comments, createDraft, hasDraft, replyWords, reviewFeedback, reviewFor, unfinished, type InboxDraft, type Review,
+  comments, createDraft, hasDraft, replyWords, reviewFeedback, reviewFor, unfinishedReview, type InboxDraft, type Review,
 } from "../workspace/inbox-review.ts";
 import { reply, snapshot, thread, threads, type Row, type Thread } from "../transport/inbox.ts";
 
@@ -96,6 +96,7 @@ function open(id: string) {
     const draft = drafts.get(id) || createDraft(t.revision);
     if (!hasDraft(draft)) draft.revision = t.revision;
     const versions = new Map<string, Review[]>();
+    const resumes = new Map<Review, () => void>();
     const badges: (() => void)[] = [];
     let preview = () => {};
     let sync = () => {};
@@ -108,11 +109,13 @@ function open(id: string) {
       };
       badges.push(count);
       count();
-      attachment.onclick = () => openReview(attachment, review, group, signal, () => {
+      const show = (mode: "read" | "resume") => openReview(attachment, review, group, signal, () => {
         drafts.set(id, draft);
         for (const refreshBadge of badges) refreshBadge();
         sync();
-      }, preview);
+      }, preview, mode);
+      attachment.onclick = () => show("read");
+      resumes.set(review, () => show("resume"));
     }
     for (const m of t.messages) {
       const card = element("div", "", body);
@@ -164,7 +167,7 @@ function open(id: string) {
         };
       }
     }
-    if (t.target) ({ sync, preview } = compose(t, root, body, status, signal, draft));
+    if (t.target) ({ sync, preview } = compose(t, root, body, status, signal, draft, resumes));
     await Promise.all(renders);
     if (!signal.aborted && t.messages.length > 1) body.lastElementChild?.scrollIntoView({ block: "start" });
   }
@@ -209,7 +212,7 @@ function open(id: string) {
   void refresh();
 }
 
-function compose(t: Thread, root: HTMLElement, body: HTMLElement, status: HTMLElement, signal: AbortSignal, draft: InboxDraft) {
+function compose(t: Thread, root: HTMLElement, body: HTMLElement, status: HTMLElement, signal: AbortSignal, draft: InboxDraft, resumes: Map<Review, () => void>) {
   const id = t.thread_id;
   const target = t.messages.find(m => m.id === t.target)!.author;
   const form = element("div", "", root);
@@ -218,9 +221,11 @@ function compose(t: Thread, root: HTMLElement, body: HTMLElement, status: HTMLEl
   details.className = "inboxFeedback";
   const summary = element("summary", "", details);
   const content = element("pre", "", details);
-  const pending = element("small", "", form);
+  const pending = element("button", "", form);
   pending.className = "inboxPending";
-  setMessage(pending, "还有未完成的批注，请打开文档继续或取消");
+  const label = element("span", "", pending);
+  setMessage(label, "发送前，请完成或取消批注");
+  const filename = element("bdi", "", pending);
   const input = element("textarea", "", form);
   input.rows = 3;
   input.dataset.msgPlaceholder = input.dataset.msgAriaLabel = "回复或选中原文后引用";
@@ -251,7 +256,12 @@ function compose(t: Thread, root: HTMLElement, body: HTMLElement, status: HTMLEl
     summary.textContent = tr("批注反馈") + " · " + count;
     const text = reviewFeedback(draft);
     if (content.textContent !== text) content.textContent = text;
-    pending.hidden = !unfinished(draft);
+    const first = unfinishedReview(draft);
+    pending.hidden = !first;
+    const resume = first && resumes.get(first);
+    pending.disabled = !resume;
+    pending.onclick = resume ?? null;
+    filename.textContent = first?.source.name ?? "";
     discard.hidden = blocked || !hasDraft(draft) || (!draft.uncertain && draft.revision === t.revision);
     send.disabled = blocked || !pending.hidden || (!count && !draft.words.trim()) ||
       reviews.some(r => !r.draft.feedback.trim());

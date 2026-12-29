@@ -36,12 +36,12 @@ export function comments(draft: InboxDraft) {
   return [...draft.reviews.values()].filter(r => r.draft.annotations.length);
 }
 
-export function unfinished(draft: InboxDraft) {
-  return [...draft.reviews.values()].some(r => !!r.draft.pending);
+export function unfinishedReview(draft: InboxDraft) {
+  return [...draft.reviews.values()].find(r => r.draft.pending);
 }
 
 export function hasDraft(draft: InboxDraft) {
-  return !!draft.words || comments(draft).length > 0 || unfinished(draft);
+  return !!draft.words || comments(draft).length > 0 || !!unfinishedReview(draft);
 }
 
 export function reviewFeedback(draft: InboxDraft): string {

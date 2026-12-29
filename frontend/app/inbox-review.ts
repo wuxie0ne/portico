@@ -13,9 +13,10 @@ function load(review: Review, signal: AbortSignal) {
 
 export function openReview(
   trigger: HTMLButtonElement, review: Review, versions: Review[], owner: AbortSignal,
-  changed: () => void, preview: () => void, compare = false,
+  changed: () => void, preview: () => void, mode: "read" | "compare" | "resume" = "read",
 ) {
   if (owner.aborted || document.querySelector("#inboxReview")) return;
+  const compare = mode === "compare";
   const { source } = review;
   const session = new AbortController();
   const { signal } = session;
@@ -51,7 +52,7 @@ export function openReview(
       setMessage(button, compare ? "返回审阅" : "对比上版");
       button.onclick = () => {
         close();
-        openReview(trigger, review, versions, owner, changed, preview, !compare);
+        openReview(trigger, review, versions, owner, changed, preview, compare ? "read" : "compare");
         document.getElementById("reviewCompare")?.focus();
       };
     }
@@ -183,6 +184,7 @@ export function openReview(
       name: source.name, text, dark: document.documentElement.dataset.theme === "dark",
       language: document.documentElement.lang,
       draft: compare ? { annotations: [], feedback: "", scrollTop: 0 } : review.draft,
+      resumePending: mode === "resume",
       original, baseline: compare ? "v" + index + " → v" + (index + 1) : undefined,
     };
     deliver();

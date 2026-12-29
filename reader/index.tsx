@@ -63,7 +63,7 @@ function configure(zh: boolean) {
   });
 }
 
-function Reader({ text, name, draft, language, update }: Review) {
+function Reader({ text, name, draft, language, update, resumePending }: Review) {
   const zh = language === "zh-CN";
   const { theme, setTheme } = useTheme();
   const [grid, setGrid] = useState(false);
@@ -130,6 +130,19 @@ function Reader({ text, name, draft, language, update }: Review) {
     };
   }, [headings]);
 
+  const requested = useRef(resumePending);
+  function resumeComment() {
+    if (pending?.edit) {
+      setComments(true);
+      setReopenEdit(pending.edit);
+    } else resume(pending?.boxes.at(-1));
+  }
+  useEffect(() => {
+    if (!ready || !requested.current) return;
+    requested.current = false;
+    resumeComment();
+  }, [ready]);
+
   function returnToText() {
     if (innerWidth < 820) {
       setComments(false);
@@ -177,12 +190,7 @@ function Reader({ text, name, draft, language, update }: Review) {
         </svg>{zh ? "目录" : "Contents"}
       </button>}
       {pending && <div id="readerPending">
-        <button onClick={() => {
-          if (pending.edit) {
-            setComments(true);
-            setReopenEdit(pending.edit);
-          } else resume(pending.boxes.at(-1));
-        }}>{zh ? "继续编辑" : "Resume"}</button>
+        <button onClick={resumeComment}>{zh ? "继续编辑" : "Resume"}</button>
       </div>}
       <button id="readerComments" aria-expanded={comments} onClick={() => {
         setComments(!comments);

@@ -182,8 +182,10 @@ async def review_document(pg):
     await expect(pg.locator("#reviewFeedback")).to_be_disabled()
     await pg.click("#reviewClose")
     await expect(panel.get_by_text("发送回复", exact=True)).to_be_disabled()
-    await attachment.click()
-    await reader.locator("#readerPending button").click()
+    resume = panel.get_by_role(
+        "button", name=re.compile("发送前，请完成或取消批注.*design.md")
+    )
+    await resume.click()
     await expect(pending).to_have_value("保留草稿")
     await pending.fill(COMMENT)
     await reader.locator("[data-comment-card-submit]").click()
@@ -225,6 +227,23 @@ async def edit_comments(pg):
         await reader.locator("[data-comment-popover] textarea").fill(words)
         await reader.locator("[data-comment-card-submit]").click()
     await expect(cards).to_have_count(2)
+
+    # Closing a partially written comment keeps it separate from completed
+    # annotations. The reply form can reopen just that draft for disposal.
+    await reader.get_by_title("添加总体批注").click()
+    pending = reader.locator("[data-comment-popover] textarea")
+    await pending.fill("未完成的测试批注")
+    await pg.click("#reviewClose")
+    send = pg.get_by_role("button", name="发送回复", exact=True)
+    await expect(send).to_be_disabled()
+    await pg.locator(".inboxPending").click()
+    await expect(pending).to_have_value("未完成的测试批注")
+    await reader.locator("[data-comment-card-discard]").click()
+    await expect(cards).to_have_count(2)
+    await pg.click("#reviewClose")
+    await expect(send).to_be_enabled()
+    await expect(pg.locator(".inboxReply textarea")).to_have_value("待确认")
+    await attachment.click()
 
     async def edit(words):
         card = cards.filter(has_text=words)

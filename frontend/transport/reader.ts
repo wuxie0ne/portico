@@ -9,6 +9,7 @@ export interface ReaderDraft {
 
 export interface ReaderDocument {
   text: string;
+  resumePending?: boolean;
   original?: string;
   baseline?: string;
   name: string;

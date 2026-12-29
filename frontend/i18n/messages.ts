@@ -6,7 +6,7 @@ export const messages = Object.freeze({
   "返回审阅": "Back to review",
   "文档版本": "Document version",
   "待完成": "Unfinished",
-  "还有未完成的批注，请打开文档继续或取消": "Reopen the document to finish or cancel your comment.",
+  "发送前，请完成或取消批注": "Finish or discard your comment before sending",
   "返回讨论": "Back to discussion",
   "展开审阅面板": "Expand review panel",
   "还原审阅面板": "Restore review panel",
