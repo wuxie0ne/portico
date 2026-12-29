@@ -37,17 +37,39 @@ func terminalReplies(data object) (object, bool) {
 		return nil, false
 	}
 	out := make([]object, len(entries))
-	total := 0
-	for i, entry := range entries {
-		row, _ := entry.(object)
-		id, text := str(row["id"]), str(row["text"])
-		total += len(text)
-		if !terminalPattern.MatchString(id) || len(text) > 256<<10 || total > 1<<20 || strings.TrimSpace(text) == "" {
+	batch := object{"agent": agent, "session": session, "replies": out}
+	if v, ok := data["version"]; ok {
+		if session == "" || !terminalPattern.MatchString(str(v)) {
 			return nil, false
 		}
-		out[i] = object{"id": id, "text": text}
+		batch["version"] = v
 	}
-	return object{"agent": agent, "session": session, "replies": out}, true
+	if v, ok := data["preview"]; ok {
+		preview, valid := replyText(v)
+		if !valid || batch["version"] == nil {
+			return nil, false
+		}
+		batch["preview"] = preview
+	}
+	total := 0
+	for i, entry := range entries {
+		row, valid := replyText(entry)
+		total += len(str(row["text"]))
+		if !valid || total > 1<<20 {
+			return nil, false
+		}
+		out[i] = row
+	}
+	return batch, true
+}
+
+func replyText(entry any) (object, bool) {
+	row, _ := entry.(object)
+	id, text := str(row["id"]), str(row["text"])
+	if !terminalPattern.MatchString(id) || len(text) > 256<<10 || strings.TrimSpace(text) == "" {
+		return nil, false
+	}
+	return object{"id": id, "text": text}, true
 }
 
 func terminalTarget(row object) object {

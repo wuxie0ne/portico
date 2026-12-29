@@ -345,9 +345,13 @@ func TestOverviewRevokedBeforeReply(t *testing.T) {
 }
 
 func TestRelayTerminalReplies(t *testing.T) {
-	id, after := uuid.NewString(), uuid.NewString()
+	id, after, version := uuid.NewString(), uuid.NewString(), uuid.NewString()
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /v1/terminals/"+id+"/replies", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.RawQuery == "after="+after+"&version="+version+"&wait=1" {
+			writeJSON(w, 200, object{"agent": "pi", "session": uuid.NewString(), "version": version, "replies": []object{}, "preview": object{"id": uuid.NewString(), "text": "# Preview", "source": "private"}})
+			return
+		}
 		if r.URL.RawQuery != "after="+after {
 			t.Error("expected only the reply cursor")
 		}
@@ -362,8 +366,33 @@ func TestRelayTerminalReplies(t *testing.T) {
 	base := localTestOrigin + "/api/studio/terminal/replies?session_id=term:" + id + "&block_id="
 	f.call(t, "GET", base+uuid.NewString(), "", cookie, "", 400)
 	f.call(t, "GET", base+id+"&after=not-valid", "", cookie, "", 400)
+	f.call(t, "GET", base+id+"&wait=1&version=wrong", "", cookie, "", 400)
+	f.call(t, "GET", base+id+"&wait=1", "", cookie, "", 400)
+	preview := f.call(t, "GET", base+id+"&after="+after+"&wait=1&version="+version+"&path=discard", "", cookie, "", 200)
+	if !strings.Contains(preview.Body.String(), "# Preview") || !strings.Contains(preview.Body.String(), version) || strings.Contains(preview.Body.String(), "private") {
+		t.Error("lost or unfiltered preview")
+	}
 	got := f.call(t, "GET", base+id+"&after="+after+"&path=discard", "", cookie, "", 200)
 	if !strings.Contains(got.Body.String(), "# markdown") || strings.Contains(got.Body.String(), "private") || got.Header().Get("Cache-Control") != "no-store" {
 		t.Error("lost Markdown or allowed storage of private replies")
+	}
+}
+
+func TestTerminalReplyPreviewProjection(t *testing.T) {
+	batch := object{"agent": "codex", "session": uuid.NewString(), "replies": []any{}, "version": uuid.NewString()}
+	for _, bad := range []object{
+		{"id": "raw", "text": "x"},
+		{"id": uuid.NewString(), "text": ""},
+		{"id": uuid.NewString(), "text": strings.Repeat("x", 256<<10+1)},
+	} {
+		batch["preview"] = bad
+		if _, ok := terminalReplies(batch); ok {
+			t.Fatal("invalid preview accepted")
+		}
+	}
+	batch["preview"] = object{"id": uuid.NewString(), "text": "valid"}
+	batch["version"] = "raw"
+	if _, ok := terminalReplies(batch); ok {
+		t.Fatal("invalid version accepted")
 	}
 }

@@ -36,16 +36,29 @@ func (h *browserHost) terminalTool(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(400)
 		return
 	}
+	action := path.Base(r.Pattern)
+	slots := h.tools
+	// A waiting reader must not block terminal captures and file work.
+	if action == "replies" && q.Has("wait") {
+		slots = h.replyWaits
+	}
 	select {
-	case h.tools <- struct{}{}:
-		defer func() { <-h.tools }()
+	case slots <- struct{}{}:
+		defer func() { <-slots }()
 	default:
 		w.WriteHeader(429)
 		return
 	}
-	action := path.Base(r.Pattern)
 	if action == "replies" {
 		params := url.Values{}
+		if q.Has("wait") || q.Has("version") {
+			if q.Get("wait") != "1" || !terminalPattern.MatchString(q.Get("version")) {
+				w.WriteHeader(400)
+				return
+			}
+			params.Set("wait", "1")
+			params.Set("version", q.Get("version"))
+		}
 		if cursor := q.Get("after"); cursor != "" {
 			if !terminalPattern.MatchString(cursor) {
 				w.WriteHeader(400)

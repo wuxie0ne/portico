@@ -92,3 +92,20 @@
     .replyStatus { grid-column: 1 / -1; }
   }
 }
+
+.replyStream {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding: clamp(16px, 4cqw, 40px);
+  font-size: 16px;
+  line-height: 1.7;
+  user-select: text;
+}
+.replyStream > div { max-width: 832px; margin-inline: auto; }
+.replyStream table { display: block; overflow: auto; }
+.replyStream a { color: inherit; }
+.replyPlaceholder { position: absolute; inset: 0; display: flex; }

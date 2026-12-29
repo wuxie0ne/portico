@@ -7,6 +7,7 @@ interface ReaderSource {
   id: string;
   name: string;
   load: () => Promise<Omit<ReaderDocument, "name" | "dark" | "language">>;
+  placeholder?: (box: HTMLElement) => void;
   update?: (draft: ReaderDraft) => void;
   scroll?: (top: number) => void;
 }
@@ -19,6 +20,13 @@ export function mountReader(panel: HTMLElement, signal: AbortSignal, source: Rea
   note.className = "reviewLoading";
   note.setAttribute("role", "status");
   setMessage(note, "正在打开审阅器…");
+
+  if (source.placeholder) {
+    note.removeAttribute("role");
+    note.className = "replyPlaceholder";
+    note.replaceChildren();
+    source.placeholder(note);
+  }
 
   const frame = document.createElement("iframe");
   frame.id = source.id;
@@ -42,6 +50,7 @@ export function mountReader(panel: HTMLElement, signal: AbortSignal, source: Rea
   function failed() {
     if (signal.aborted) return;
     release();
+    note.className = "reviewLoading";
     note.hidden = false;
     setMessage(note, "审阅器加载失败，请重新打开文档");
   }
@@ -62,7 +71,7 @@ export function mountReader(panel: HTMLElement, signal: AbortSignal, source: Rea
         if (!document.hidden && frame.getClientRects().length && !document.querySelector(":modal")) idleLock?.readerActivity();
       } else if (data === "mounted") {
         clearTimeout(timeout);
-        note.hidden = true;
+        note.remove();
         frame.style.visibility = "visible";
       } else if (data === "failed") failed();
       else if (data && typeof data === "object" && !("annotations" in data) && Number.isFinite(data.scrollTop)) {

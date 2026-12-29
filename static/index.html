@@ -452,10 +452,10 @@
                     <p id="readingStatus" role="status"></p>
                     <details id="readingHelp">
                       <summary>如何接入 Codex 或 Pi？</summary>
-                      <p>在终端中使用以下命令启动新会话，完成的回复将可供批注。</p>
-                      <code>~/.local/bin/ade-server read-with codex</code>
+                      <p>启动新会话后点击「跟随终端」。生成时可阅读，完成后可批注。</p>
+                      <code>~/.local/bin/ade-server read-with codex --stream</code>
                       <code>~/.local/bin/ade-server read-with pi</code>
-                      <p>Codex 首次使用时，在 /hooks 中分别核对 SessionStart 和 Stop 下的 Portico reader，仅信任这两项。已有会话可用 /copy 复制回复。</p>
+                      <p>Codex 流式模式使用独立的本地应用服务器。去掉 --stream 可使用原来的钩子模式。已有会话可用 /copy 复制回复。</p>
                     </details>
                     <label for="readingPaste">Markdown</label>
                     <textarea id="readingPaste" aria-label="粘贴的 Markdown" spellcheck="false" placeholder="在这里粘贴回复或 Markdown…"></textarea>

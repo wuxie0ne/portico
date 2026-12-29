@@ -225,6 +225,19 @@ func (s *Service) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	if r.PathValue("op") == "replies" {
+		q := r.URL.Query()
+		if q.Has("wait") || q.Has("version") {
+			if q.Get("wait") != "1" || uuid.Validate(q.Get("version")) != nil {
+				respond(w, nil, invalid)
+				return
+			}
+			if err := s.replies.wait(ctx, s.lifetime, r.PathValue("id"), q.Get("version")); err != nil {
+				respond(w, nil, err)
+				return
+			}
+		}
+	}
 	c, err := dial(ctx, s.socket)
 	if err != nil {
 		respond(w, nil, err)

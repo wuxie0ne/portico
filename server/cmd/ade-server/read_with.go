@@ -49,6 +49,9 @@ func readWith(c host.Config, args []string) error {
 		}
 		argv = append(argv, "-e", file)
 	case "codex":
+		if len(args) > 1 && args[1] == "--stream" {
+			return launchCodexStream(path, socket, args[2:])
+		}
 		exe, err := os.Executable()
 		if err != nil {
 			return err
@@ -102,6 +105,10 @@ func codexReply(input io.Reader, socket string) {
 	if payload == nil {
 		return
 	}
+	sendReply(socket, payload)
+}
+
+func sendReply(socket string, payload map[string]string) {
 	// The host checks our foreground ancestry while the hook is alive.
 	conn, err := net.DialTimeout("unix", socket, 250*time.Millisecond)
 	if err != nil {

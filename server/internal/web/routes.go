@@ -10,11 +10,11 @@ import (
 // Pin one registration before reading the request. Re-enabling a host creates
 // a new endpoint, even when the same host ID and address are reused.
 type relayRoutes struct {
-	hosts          *Registry
-	tasks          *Tasks
-	tools, uploads chan struct{}
-	mu             sync.Mutex
-	watches        map[*Endpoint]*activityWatch
+	hosts                      *Registry
+	tasks                      *Tasks
+	tools, uploads, replyWaits chan struct{}
+	mu                         sync.Mutex
+	watches                    map[*Endpoint]*activityWatch
 }
 
 type browserHost struct {
@@ -26,7 +26,7 @@ type browserHost struct {
 type relayHandler func(*browserHost, http.ResponseWriter, *http.Request)
 
 func registerRelay(mux *http.ServeMux, hosts *Registry, tasks *Tasks) {
-	routes := &relayRoutes{hosts: hosts, tasks: tasks, tools: make(chan struct{}, 4), uploads: make(chan struct{}, 4), watches: make(map[*Endpoint]*activityWatch)}
+	routes := &relayRoutes{hosts: hosts, tasks: tasks, tools: make(chan struct{}, 4), replyWaits: make(chan struct{}, 4), uploads: make(chan struct{}, 4), watches: make(map[*Endpoint]*activityWatch)}
 	register := func(pattern string, handle relayHandler) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 			host := r.PathValue("host")

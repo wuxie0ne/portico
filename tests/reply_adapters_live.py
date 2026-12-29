@@ -1,11 +1,13 @@
 """Optional real Codex/Pi, disposable execution host and local scripted responses."""
 
+import argparse
 import asyncio
 import json
 import os
 import tempfile
 import uuid
 from pathlib import Path
+from time import perf_counter
 
 from aiohttp import web
 from playwright.async_api import async_playwright, expect
@@ -18,7 +20,9 @@ from tests.ui import browser_env, draft, palette, select_session, sign_in
 
 DEFAULT = Path(__file__).resolve().parents[1] / "dist/ade-server"
 SERVER = Path(os.getenv("ADE_TEST_SERVER", DEFAULT)).resolve()
-TEXT = "# Sample 🧪\n\n```\nHello 世界\n```"
+HEAD = "# Sample 🧪\n\n"
+REST = "```\nHello 世界\n```"
+TEXT = HEAD + REST
 INIT = {
     "id": 1,
     "method": "initialize",
@@ -31,7 +35,29 @@ def record(value):
     return json.dumps(value).encode() + b"\n"
 
 
-async def scripted(request):
+class Stream:
+    """Hold back the rest of the answer until Chromium displays a delta."""
+
+    def __init__(self):
+        self.following = asyncio.Event()
+        self.started = asyncio.Event()
+        self.finish = asyncio.Event()
+
+    async def send(self, request, first, rest):
+        response = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+        await response.prepare(request)
+        async with asyncio.timeout(25):
+            await self.following.wait()
+            self.sent = perf_counter()
+            await response.write(first.encode())
+            self.started.set()
+            await self.finish.wait()
+        await response.write(rest.encode())
+        await response.write_eof()
+        return response
+
+
+async def scripted(request, stream):
     raw = await request.read()
     second = b"Review sample from Portico" in raw
     text = "# Next reply" if second else TEXT
@@ -59,7 +85,32 @@ async def scripted(request):
                 "response": {"id": "r1", "status": "completed"},
             },
         ]
-        body = "".join("event: " + e["type"] + "\n" + line(e) for e in events)
+
+        def encode(items):
+            return "".join("event: " + e["type"] + "\n" + line(e) for e in items)
+
+        if stream and not second:
+            added = {
+                "type": "response.output_item.added",
+                "output_index": 0,
+                "item": dict(message, content=[], status="in_progress"),
+            }
+
+            def delta(part):
+                return {
+                    "type": "response.output_text.delta",
+                    "item_id": "m1",
+                    "output_index": 0,
+                    "content_index": 0,
+                    "delta": part,
+                }
+
+            return await stream.send(
+                request,
+                encode([events[0], added, delta(HEAD)]),
+                encode([delta(REST), *events[1:]]),
+            )
+        body = encode(events)
     else:
 
         def chunk(delta, reason=None):
@@ -73,11 +124,14 @@ async def scripted(request):
                 }
             )
 
-        body = (
-            chunk({"role": "assistant", "content": text})
-            + chunk({}, "stop")
-            + "data: [DONE]\n\n"
-        )
+        done = chunk({}, "stop") + "data: [DONE]\n\n"
+        if stream and not second:
+            return await stream.send(
+                request,
+                chunk({"role": "assistant", "content": HEAD}),
+                chunk({"content": REST}) + done,
+            )
+        body = chunk({"role": "assistant", "content": text}) + done
     if second:
         body = (
             body.replace('"m1"', '"m2"').replace('"r1"', '"r2"').replace('"c1"', '"c2"')
@@ -94,6 +148,8 @@ async def codex_profile(home, env, command, url):
     )
     with config.open("a") as f:
         f.write(f'[projects."{home}"]\ntrust_level="trusted"\n')
+    if not command:
+        return
     # Simulate reviewing ONLY our two known commands inside this disposable
     # profile. Never disable Codex's hook trust check or inherit a login.
     child = await asyncio.create_subprocess_exec(
@@ -132,8 +188,8 @@ async def codex_profile(home, env, command, url):
         await child.wait()
 
 
-async def exercise(url, root, endpoint, name):
-    home = root / name
+async def exercise(url, root, endpoint, name, stream):
+    home = root / (name + ("-stream" if stream else ""))
     home.mkdir()
     env = {
         "HOME": str(home),
@@ -148,7 +204,11 @@ async def exercise(url, root, endpoint, name):
     config.write_text(json.dumps({"state_dir": str(root)}))
     command = [str(SERVER), "read-with", "--config", str(config), name]
     if name == "codex":
-        await codex_profile(home, env, [*command, "app-server"], url)
+        await codex_profile(
+            home, env, None if stream else [*command, "app-server"], url
+        )
+        if stream:
+            command.append("--stream")
         command += ["--no-alt-screen"]
     else:
         models = home / ".pi_agent/models.json"
@@ -181,6 +241,9 @@ async def exercise(url, root, endpoint, name):
     )
     while True:
         batch = await endpoint.request(f"terminals/{created['id']}/replies")
+        if stream and batch["session"]:
+            assert batch["agent"] == name and not batch["replies"]
+            return created["id"]
         if batch["replies"]:
             assert batch["agent"] == name and len(batch["replies"]) == 1
             assert batch["replies"][0]["text"] == TEXT
@@ -189,15 +252,47 @@ async def exercise(url, root, endpoint, name):
         await asyncio.sleep(0.05)
 
 
-async def round_trip(browser, terminal, name, endpoint):
+async def round_trip(browser, terminal, name, endpoint, stream):
     async with await browser.new_page(viewport={"width": 1440, "height": 900}) as pg:
         pg.set_default_timeout(7000)
         await sign_in(pg, "en")
         await select_session(pg, "term:" + terminal)
         await palette(pg, ">annotate")
-        await pg.click("#readingFollow")
+        async with pg.expect_response(lambda r: "/terminal/replies?" in r.url) as load:
+            await pg.click("#readingFollow")
+        assert (await load.value).ok
+        if stream:
+            stream.following.set()
+            await stream.started.wait()
+            partial = pg.locator("#replyStream")
+            await pg.wait_for_function(
+                """() => {
+                    const preview = document.querySelector("#replyStream");
+                    return preview?.getClientRects().length && preview.innerText.includes("Sample 🧪");
+                }"""
+            )
+            elapsed = perf_counter() - stream.sent
+            await expect(partial.locator("h1")).to_have_text("Sample 🧪")
+            assert "世界" not in await partial.inner_text()
+            batch = await endpoint.request(f"terminals/{terminal}/replies")
+            assert (
+                not batch["replies"]
+                and batch["preview"]["text"].strip() == HEAD.strip()
+            )
+            print(f"{name} first delta visible within {elapsed * 1000:.0f} ms")
+            finish = perf_counter()
+            stream.finish.set()
         title = reader(pg).locator("#readerScroll h1")
         await expect(title).to_have_text("Sample 🧪")
+        if stream:
+            await expect(title).to_be_visible()
+            await expect(pg.locator("#replyStream")).to_be_hidden()
+            print(
+                f"{name} final reader visible within {(perf_counter() - finish) * 1000:.0f} ms"
+            )
+            batch = await endpoint.request(f"terminals/{terminal}/replies")
+            assert not batch.get("preview") and len(batch["replies"]) == 1
+            assert batch["replies"][0]["text"] == TEXT
         note = "Review sample from Portico"
         await annotate(pg, note)
         await pg.click("#replyAppend")
@@ -216,10 +311,18 @@ async def round_trip(browser, terminal, name, endpoint):
         print(f"{name} accepted the reviewed draft and returned a second reply")
 
 
-async def main():
+CASES = ("codex", "codex-stream", "pi")
+
+
+async def main(cases=CASES):
+    stream = None
+
+    async def respond(request):
+        return await scripted(request, stream)
+
     app = web.Application()
-    app.router.add_post("/v1/responses", scripted)
-    app.router.add_post("/v1/chat/completions", scripted)
+    app.router.add_post("/v1/responses", respond)
+    app.router.add_post("/v1/chat/completions", respond)
     runner = web.AppRunner(app)
     await runner.setup()
     try:
@@ -236,13 +339,23 @@ async def main():
             ):
                 endpoint = HostClient(sock)
                 await endpoint.request("info")
-                for name in ("codex", "pi"):
-                    async with asyncio.timeout(45):
-                        terminal = await exercise(url, root, endpoint, name)
-                        await round_trip(browser, terminal, name, endpoint)
+                for case in cases:
+                    name = case.removesuffix("-stream")
+                    stream = None if case == "codex" else Stream()
+                    try:
+                        async with asyncio.timeout(45):
+                            terminal = await exercise(url, root, endpoint, name, stream)
+                            await round_trip(browser, terminal, name, endpoint, stream)
+                    finally:
+                        if stream:
+                            stream.following.set()
+                            stream.finish.set()
     finally:
         await runner.cleanup()
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--case", choices=CASES)
+    case = parser.parse_args().case
+    asyncio.run(main((case,) if case else CASES))

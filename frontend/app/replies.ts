@@ -8,6 +8,7 @@ import { setMessage, tr } from "./i18n.ts";
 import { displayHost } from "./machines.ts";
 import { inboxExpanded, toggleInboxSize } from "./plannotator.ts";
 import { mountReplyReview } from "./reply-review.ts";
+import { streamReply } from "./reply-stream.ts";
 import { routeName } from "./session-list.ts";
 import { terminalURL } from "./sessions.ts";
 import { active, confirmAction, small } from "./workspace.ts";
@@ -16,6 +17,8 @@ interface Follow {
   terminal: Target;
   session: string;
   cursor: string;
+  version?: string;
+  preview?: Reading;
   owner: AbortController;
   timer?: number;
   waiting: boolean;
@@ -24,6 +27,7 @@ interface Follow {
 const items: Reading[] = [];
 let current: Reading | undefined;
 let frame: AbortController | undefined;
+let paintStream: ((text: string) => void) | undefined;
 let follow: Follow | undefined;
 let status = "";
 let error = false;
@@ -62,7 +66,8 @@ function updateBar() {
   if (!current) return;
   const group = siblings(current);
   const index = group.indexOf(current);
-  $("#readingName").textContent = current.name;
+  $("#readingName").textContent = current === follow?.preview
+    ? tr("生成中，完成后可批注") + " · " + current.name : current.name;
   $("#readingName").title = current.source;
   for (const id of ["#readingPrevious", "#readingNext", "#readingPosition"])
     $(id).hidden = !current.origin;
@@ -86,15 +91,22 @@ function updateBar() {
 
 function siblings(item: Reading) {
   const origin = item.origin;
-  return origin ? items.filter(v => v.origin?.session === origin.session &&
+  const group = follow?.preview ? [...items, follow.preview] : items;
+  return origin ? group.filter(v => v.origin?.session === origin.session &&
     paneKey(v.origin.terminal) === paneKey(origin.terminal)) : [];
 }
 
 function history() {
   const list = $("#readingHistory");
   list.replaceChildren();
-  if (!items.length) return;
+  if (!items.length && !follow?.preview) return;
   setMessage(element("strong", "", list), "本页最近阅读");
+  if (follow?.preview) {
+    const entry = follow.preview;
+    const open = element("button", "", element("div", "", list));
+    open.textContent = tr("生成中，完成后可批注") + " · " + entry.name;
+    open.onclick = () => { if (entry === follow?.preview) display(entry); };
+  }
   for (const item of [...items].reverse()) {
     const row = element("div", "", list);
     const open = element("button", "", row);
@@ -126,6 +138,7 @@ function history() {
 function unmount() {
   frame?.abort();
   frame = undefined;
+  paintStream = undefined;
   $("#readingBody").replaceChildren();
 }
 
@@ -147,11 +160,15 @@ function display(item?: Reading, focus = true) {
   frame = new AbortController();
   const { signal } = frame;
   const origin = item.origin;
-  mountReplyReview($("#readingBody"), item, signal, updateBar, !origin ? undefined : async key => {
-    if (key !== paneKey(origin.terminal)) return false;
-    const batch = await getBatch(origin.terminal, origin.id, signal);
-    return batch.session === origin.session;
-  });
+  if (item === follow?.preview) {
+    paintStream = streamReply($("#readingBody"), item.text, signal);
+  } else {
+    mountReplyReview($("#readingBody"), item, signal, updateBar, !origin ? undefined : async key => {
+      if (key !== paneKey(origin.terminal)) return false;
+      const batch = await getBatch(origin.terminal, origin.id, signal);
+      return batch.session === origin.session;
+    });
+  }
   if (focus) $("#readingBack").focus({ preventScroll: true });
 }
 
@@ -177,7 +194,10 @@ function stopFollowing() {
   if (!follow) return;
   clearTimeout(follow.timer);
   follow.owner.abort();
+  const wasStreaming = current && current === follow.preview;
   follow = undefined;
+  if (wasStreaming) display(undefined, false);
+  else if (!current) history();
 }
 
 export function releaseReading(clear: boolean) {
@@ -219,8 +239,9 @@ export function readSelection(target: Target, text: string) {
   openSnapshot({name: tr("终端选区"), source: tr("终端选区"), text, target: paneKey(target)});
 }
 
-async function getBatch(t: Target, after: string, signal: AbortSignal) {
-  const res = await fetch(terminalURL(t, "terminal/replies", after ? { after } : {}), {
+async function getBatch(t: Target, after: string, signal: AbortSignal, version?: string) {
+  const args = { ...(after ? { after } : {}), ...(version ? { wait: "1", version } : {}) };
+  const res = await fetch(terminalURL(t, "terminal/replies", args), {
     signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]), cache: "no-store", redirect: "error",
   });
   if (res.status === 401 && !signal.aborted) login();
@@ -232,9 +253,10 @@ async function getBatch(t: Target, after: string, signal: AbortSignal) {
 
 async function refresh(job: Follow) {
   if (job !== follow) return;
+  let delay = 3000;
   try {
     if (document.hidden || !$("#reading").getClientRects().length) return;
-    const batch = await getBatch(job.terminal, job.cursor, job.owner.signal);
+    const batch = await getBatch(job.terminal, job.cursor, job.owner.signal, job.version);
     if (job !== follow) return;
     if (job.session && batch.session !== job.session) {
       stopFollowing();
@@ -247,9 +269,18 @@ async function refresh(job: Follow) {
       $("#readingHelp").open = true;
       return;
     }
-    if (job.session && !batch.replies.length) return;
+    // Older execution hosts still serve completed snapshots on a timer.
+    if (batch.version) delay = 16;
+    if (job.session && job.version === batch.version && !batch.replies.length && !batch.preview && !job.preview)
+      return;
+    job.version = batch.version;
     job.session = batch.session;
     const agent = batch.agent === "pi" ? "Pi" : "Codex";
+    const old = job.preview;
+    const advance = current && current.origin?.session === job.session &&
+      paneKey(current.origin.terminal) === paneKey(job.terminal) && !hasNotes(current) &&
+      siblings(current).at(-1) === current && !current.draft.scrollTop &&
+      !$("#readingBody").contains(document.activeElement) && $("#replyDetails")?.hidden;
     let latest: Reading | undefined;
     for (const reply of batch.replies) {
       latest = rememberReading(items, current, {
@@ -265,20 +296,39 @@ async function refresh(job: Follow) {
       }
       job.cursor = reply.id;
     }
-    say(job.cursor ? "正在跟随，新的回复会出现在列表中。" : "等待首条回复…");
-    if (latest && !current) {
-      if (job.waiting && !$("#readingPaste").value && $("#reading").getClientRects().length) {
-        display(latest, document.activeElement === $("#readingFollow"));
-      } else history();
-    }
-    if (latest) job.waiting = false;
+    if (batch.preview && old && old.origin?.id === batch.preview.id) {
+      old.text = batch.preview.text;
+      if (current === old) paintStream?.(old.text);
+      if (!latest) return;
+    } else if (batch.preview) {
+      job.preview = {
+        name: agent + " · " + routeName(job.terminal), source: agent,
+        text: batch.preview.text, draft: { annotations: [], feedback: "", scrollTop: 0 },
+        origin: { session: job.session, terminal: job.terminal, id: batch.preview.id },
+      };
+    } else job.preview = undefined;
+
+    say(job.cursor || job.preview ? "正在跟随，新的回复会出现在列表中。" : "等待首条回复…");
+    const next = job.preview || latest;
+    if (current && current === old && old !== job.preview) {
+      if (latest) latest.draft.scrollTop = $("#replyStream")?.scrollTop || 0;
+      // A cancelled turn (or Pi switching to a tool) can leave no page.
+      // Keep following the next answer unless the user chose to go back.
+      if (!next) job.waiting = true;
+      display(latest || job.preview, false);
+    } else if (advance && job.preview && !old && $("#reading").getClientRects().length) {
+      display(job.preview, false);
+    } else if (next && !current && job.waiting && !$("#readingPaste").value && $("#reading").getClientRects().length) {
+      display(next, document.activeElement === $("#readingFollow"));
+    } else if (!current) history();
+    if (next) job.waiting = false;
   } catch {
     if (job === follow) {
       stopFollowing();
       say("读取失败。请检查主机版本和连接后重新跟随。", true);
     }
   } finally {
-    if (job === follow) job.timer = window.setTimeout(() => refresh(job), 3000);
+    if (job === follow) job.timer = window.setTimeout(() => refresh(job), delay);
   }
 }
 

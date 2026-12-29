@@ -56,6 +56,9 @@ func run(args []string) error {
 		return nil
 	}
 	name := args[0]
+	if name == "codex-bridge" {
+		return codexBridge()
+	}
 	if name == "codex-reply" {
 		// Hooks have no effect on Codex's own output or stop decision.
 		codexReply(os.Stdin, os.Getenv("PORTICO_REPLIES_SOCKET"))

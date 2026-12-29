@@ -10,6 +10,7 @@ import { displayHost } from "./machines.ts";
 import { workInfo } from "./overview.ts";
 import { terminalInput } from "./page-input.ts";
 import { mountReader } from "./reader-frame.ts";
+import { streamReply } from "./reply-stream.ts";
 import { workspaces } from "./tabs.ts";
 import { terminalCache } from "./terminal-cache.ts";
 import { terminalHint, terminalHost } from "./terminal-identity.ts";
@@ -253,8 +254,11 @@ export function mountReplyReview(
   function open(resumePending = false) {
     frame?.abort();
     frame = new AbortController();
-    mountReader(paper, AbortSignal.any([signal, frame.signal]), {
+    const lifetime = AbortSignal.any([signal, frame.signal]);
+    mountReader(paper, lifetime, {
       id: "replyFrame", name: review.name,
+      placeholder: review.origin && !resumePending
+        ? box => streamReply(box, review.text, lifetime, review.draft.scrollTop) : undefined,
       load: async () => ({ text: review.text, draft: review.draft, resumePending }),
       scroll: top => { review.draft.scrollTop = top; },
       update: draft => {

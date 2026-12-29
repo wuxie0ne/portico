@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -18,6 +19,9 @@ import (
 func TestReplyBounds(t *testing.T) {
 	for _, invalid := range []string{
 		`{}`,
+		`{"agent":"pi","session":"s","id":"final","previewID":"preview","text":"ambiguous"}`,
+		`{"agent":"pi","session":"s","previewID":"preview","text":" "}`,
+		`{"agent":"pi","session":"s","previewID":"preview","text":"` + strings.Repeat("x", 256<<10+1) + `"}`,
 		`{"agent":"pi","session":"s","id":"abc"}`,
 		`{"agent":"pi","session":"s","text":"missing id"}`,
 		`{"agent":"sh","session":"s","id":"x","text":"unknown"}`,
@@ -30,24 +34,80 @@ func TestReplyBounds(t *testing.T) {
 	var store replyStore
 	owner := recipient{"pi", 10, "1"}
 	for n := range 40 {
-		store.record("terminal", owner, replyEvent{"pi", "s:branch", fmt.Sprint(n), strings.Repeat("x", 256<<10)})
+		store.record("terminal", owner, replyEvent{Agent: "pi", Session: "s:branch", ID: fmt.Sprint(n), Text: strings.Repeat("x", 256<<10)})
 	}
 	s := store.sessions["terminal"]
 	if len(s.entries) != 4 || s.size != 1<<20 {
 		t.Fatal("reply buffer exceeded byte limit")
 	}
-	store.record("terminal", owner, replyEvent{"pi", "s:other", "", ""})
+	store.record("terminal", owner, replyEvent{Agent: "pi", Session: "s:other", ID: "", Text: ""})
 	if next := store.sessions["terminal"]; next.key == s.key || len(next.entries) != 0 {
 		t.Fatal("branch change reused previous session")
 	}
 	owner.started = "2"
 	for n := range 20 {
-		store.record("terminal", owner, replyEvent{"pi", "s:other", fmt.Sprint(n), "short"})
+		store.record("terminal", owner, replyEvent{Agent: "pi", Session: "s:other", ID: fmt.Sprint(n), Text: "short"})
 	}
-	store.record("terminal", owner, replyEvent{"pi", "s:other", "19", "different"})
+	store.record("terminal", owner, replyEvent{Agent: "pi", Session: "s:other", ID: "19", Text: "different"})
 	entries := store.sessions["terminal"].entries
 	if len(entries) != 16 || entries[14].Text != "short" || entries[15].Text != "different" || entries[14].ID == entries[15].ID {
 		t.Fatal("reply count or immutable ID violated")
+	}
+}
+
+func TestReplyPreview(t *testing.T) {
+	var store replyStore
+	owner := recipient{"pi", 10, "1"}
+	event, ok := readReply(strings.NewReader(`{"agent":"pi","session":"s","previewID":"p","text":"# Draft"}`))
+	if !ok || event.PreviewID != "p" {
+		t.Fatal("missing preview")
+	}
+	store.record("a", owner, event)
+	s := store.sessions["a"]
+	first, version, changed := s.preview.ID, s.version, s.changed
+	if uuid.Validate(first) != nil || uuid.Validate(version) != nil || len(s.entries) != 0 {
+		t.Fatal("preview leaked into history")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if store.wait(ctx, t.Context(), "a", version) != context.Canceled {
+		t.Fatal("cancelled reader did not stop")
+	}
+	store.record("b", owner, event)
+	store.record("a", owner, event)
+	if s.version != version {
+		t.Fatal("unrelated write woke reader")
+	}
+	event.Text += " 世界"
+	store.record("a", owner, event)
+	select {
+	case <-changed:
+	default:
+		t.Fatal("preview did not wake reader")
+	}
+	if s.version == version || s.preview.ID != first || s.preview.Text != event.Text || len(s.entries) != 0 {
+		t.Fatal("preview update replaced identity or added a reply")
+	}
+	if store.wait(ctx, t.Context(), "a", version) != nil {
+		t.Fatal("waited on stale version")
+	}
+	aborted, ok := readReply(strings.NewReader(`{"agent":"pi","session":"s","previewID":"p","text":""}`))
+	if !ok {
+		t.Fatal("could not clear preview")
+	}
+	store.record("a", owner, aborted)
+	if s.preview.ID != "" || len(s.entries) != 0 {
+		t.Fatal("cancelled preview persisted")
+	}
+	event.PreviewID = "new"
+	store.record("a", owner, event)
+	store.record("a", owner, aborted)
+	if s.preview.ID == "" || s.preview.ID == first {
+		t.Fatal("stale cancellation lost preview")
+	}
+	store.record("a", owner, replyEvent{Agent: "pi", Session: "s", ID: "final", Text: "Done"})
+	if len(s.entries) != 1 || s.entries[0].Text != "Done" || s.preview.ID != "" {
+		t.Fatal("final did not replace preview")
 	}
 }
 
@@ -58,7 +118,7 @@ func sendTestReply(socket, text string) bool {
 	}
 	defer c.Close()
 	c.SetDeadline(time.Now().Add(2 * time.Second))
-	if json.NewEncoder(c).Encode(replyEvent{"codex", "private-session", text, "# " + text}) != nil {
+	if json.NewEncoder(c).Encode(replyEvent{Agent: "codex", Session: "private-session", ID: text, Text: "# " + text}) != nil {
 		return false
 	}
 	line, _ := bufio.NewReader(c).ReadString('\n')
@@ -133,6 +193,25 @@ func TestTerminalReplies(t *testing.T) {
 	}
 	if sendTestReply(socket, "outside") || len(f.request(other, nil, 200)["replies"].([]any)) != 0 {
 		t.Fatal("reply not isolated to the originating peer")
+	}
+	version := str(data["version"])
+	if uuid.Validate(version) != nil {
+		t.Fatal("missing version")
+	}
+	f.request(target+"?wait=1&version=wrong", nil, 400)
+	id := strings.Split(target, "/")[1]
+	f.s.replies.mu.Lock()
+	owner := f.s.replies.sessions[id].owner
+	f.s.replies.mu.Unlock()
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		f.s.replies.record(id, owner, replyEvent{Agent: "codex", Session: "private-session", PreviewID: "private-preview", Text: "# Draft"})
+	}()
+	begin := time.Now()
+	next := f.request(target+"?after="+str(rows[1].(object)["id"])+"&wait=1&version="+version, nil, 200)
+	draft, _ := next["preview"].(object)
+	if time.Since(begin) > 2*time.Second || next["version"] == version || draft["text"] != "# Draft" || uuid.Validate(str(draft["id"])) != nil || len(next["replies"].([]any)) != 0 {
+		t.Fatal("preview did not reach the waiting reader")
 	}
 	t.Run("simultaneous readers", func(t *testing.T) {
 		for _, path := range []string{target, second, target, second} {

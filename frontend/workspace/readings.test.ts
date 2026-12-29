@@ -61,3 +61,15 @@ test("restoring a missing reply keeps chronological order and the chosen destina
   assert.deepEqual(items, [first, middle, last]);
   assert.equal(items.at(-1)?.chosenTarget, "other terminal");
 });
+
+test("follow accepts a versioned preview separately from completed replies", () => {
+  const preview = { id: "p", text: "Part one" };
+  const version = "1c977d3c-75e1-41dc-bed4-8c684934c439";
+  const batch = { agent: "codex", session: "s", replies: [], version, preview };
+  assert.ok(validBatch(batch));
+  assert.ok(validBatch({ ...batch, preview: undefined }));
+  for (const change of [{ version: "invalid" }, { preview: null }, { preview: { ...preview, text: " " } },
+    { preview: { ...preview, text: "x".repeat(262145) } }, { agent: "", session: "" }]) {
+    assert.ok(!validBatch({ ...batch, ...change }));
+  }
+});

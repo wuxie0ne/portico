@@ -22,6 +22,7 @@ import (
 // Only the host can associate a local process with a registered live PTY.
 type replyEvent struct {
 	Agent, Session, ID, Text string
+	PreviewID                string `json:"previewID,omitempty"`
 }
 
 func readReply(r io.Reader) (replyEvent, bool) {
@@ -31,11 +32,17 @@ func readReply(r io.Reader) (replyEvent, bool) {
 	if !scan.Scan() || !utf8.Valid(scan.Bytes()) || json.Unmarshal(scan.Bytes(), &event) != nil {
 		return event, false
 	}
-	return event, (event.Agent == "codex" || event.Agent == "pi") &&
-		event.Session != "" && len(event.Session) <= 256 && printable(event.Session) &&
-		((event.ID == "" && event.Text == "") ||
-			(event.ID != "" && len(event.ID) <= 256 && printable(event.ID) &&
-				len(event.Text) <= 256<<10 && strings.TrimSpace(event.Text) != ""))
+	if (event.Agent != "codex" && event.Agent != "pi") || event.Session == "" ||
+		len(event.Session) > 256 || !printable(event.Session) || len(event.Text) > 256<<10 {
+		return event, false
+	}
+	// A separate preview ID makes an old host reject partial text as missing a final ID.
+	if event.PreviewID != "" {
+		return event, event.ID == "" && len(event.PreviewID) <= 256 && printable(event.PreviewID) &&
+			(event.Text == "" || strings.TrimSpace(event.Text) != "")
+	}
+	return event, event.ID == "" && event.Text == "" ||
+		event.ID != "" && len(event.ID) <= 256 && printable(event.ID) && strings.TrimSpace(event.Text) != ""
 }
 
 // A Pi extension runs inside the foreground program. A Codex hook can
@@ -144,24 +151,56 @@ func (s *Service) ListenReplies(l *net.UnixListener) {
 	}()
 }
 
-// Only opaque identifiers and final Markdown leave this host. The ring is
-// transient, bounded globally and per pane, and replaced on session changes.
+// Keep one replaceable preview outside the ring of immutable replies.
+// Only opaque identifiers and Markdown leave this host.
 type reply struct {
 	ID     string `json:"id"`
 	Text   string `json:"text"`
 	source string
 }
 type replySession struct {
-	owner       recipient
-	source, key string
-	entries     []reply
-	size        int
-	updated     time.Time
+	owner                recipient
+	source, key, version string
+	changed              chan struct{}
+	preview              reply
+	entries              []reply
+	size                 int
+	updated              time.Time
 }
 type replyStore struct {
 	listener *net.UnixListener
 	mu       sync.Mutex
 	sessions map[string]*replySession
+}
+
+func (s *replySession) notify() {
+	if s.changed != nil {
+		close(s.changed)
+	}
+	s.changed = make(chan struct{})
+	s.version = uuid.NewString()
+}
+
+// Wait before opening the core connection. The normal read then rechecks
+// terminal membership and foreground ownership, even on timeout.
+func (store *replyStore) wait(ctx, lifetime context.Context, terminal, version string) error {
+	store.mu.Lock()
+	s := store.sessions[terminal]
+	if s == nil || s.version != version {
+		store.mu.Unlock()
+		return nil
+	}
+	changed := s.changed
+	store.mu.Unlock()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-lifetime.Done():
+		return lifetime.Err()
+	case <-changed:
+	case <-time.After(4 * time.Second):
+	}
+	return nil
 }
 
 func (store *replyStore) record(terminal string, owner recipient, event replyEvent) bool {
@@ -172,26 +211,58 @@ func (store *replyStore) record(terminal string, owner recipient, event replyEve
 	}
 	s := store.sessions[terminal]
 	if s == nil || s.owner != owner || s.source != event.Session {
-		if s == nil && len(store.sessions) >= 32 {
+		if event.PreviewID != "" && event.Text == "" {
+			return true // An old cancellation cannot replace the current session.
+		}
+		if s != nil {
+			close(s.changed)
+		} else if len(store.sessions) >= 32 {
 			oldest := ""
 			for id, item := range store.sessions {
 				if oldest == "" || item.updated.Before(store.sessions[oldest].updated) {
 					oldest = id
 				}
 			}
+			close(store.sessions[oldest].changed)
 			delete(store.sessions, oldest)
 		}
 		s = &replySession{owner: owner, source: event.Session, key: uuid.NewString()}
 		store.sessions[terminal] = s
 	}
 	s.updated = time.Now()
-	if event.ID == "" {
+	if s.apply(event) || s.changed == nil {
+		s.notify()
+	}
+	return true
+}
+
+// apply reports whether readers need a new version.
+func (s *replySession) apply(event replyEvent) bool {
+	if id := event.PreviewID; id != "" {
+		if event.Text == "" {
+			if s.preview.source != id {
+				return false
+			}
+			s.preview = reply{}
+		} else {
+			if s.preview.source != id {
+				s.preview = reply{ID: uuid.NewString(), source: id}
+			} else if s.preview.Text == event.Text {
+				return false
+			}
+			s.preview.Text = event.Text
+		}
 		return true
 	}
+	if event.ID == "" {
+		return false
+	}
+	cleared := s.preview.ID != ""
+	s.preview = reply{}
 	// A Stop hook may continue the same turn and publish revised text.
 	for _, e := range s.entries {
 		if e.source == event.ID && e.Text == event.Text {
-			return true
+			return cleared
 		}
 	}
 	s.entries = append(s.entries, reply{uuid.NewString(), event.Text, event.ID})
@@ -216,7 +287,11 @@ func (store *replyStore) read(row record, after string) object {
 					break
 				}
 			}
-			return object{"agent": owner.app, "session": s.key, "replies": append([]reply{}, entries...)}
+			batch := object{"agent": owner.app, "session": s.key, "version": s.version, "replies": append([]reply{}, entries...)}
+			if s.preview.ID != "" {
+				batch["preview"] = s.preview
+			}
+			return batch
 		}
 	}
 	return object{"agent": "", "session": "", "replies": []reply{}}

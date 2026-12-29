@@ -10,6 +10,7 @@ These comparisons document decisions on particular builds. Rerun the same worklo
 | Can I select a terminal while its status changes? | [Quick switch during progress updates](#choosing-a-terminal-during-progress-updates) |
 | Why does text repaint after I stop scrolling? | [Scrollback redraws](#scrollback-redraws) and [terminal motion](#terminal-motion) |
 | Can I type while output or uploads compete for the link? | [Limited links](#limited-network-links) and [uplink pressure](#terminal-uplink-pressure-and-diagnostics--2026-12-26) |
+| How soon can I read a new answer? | [Following terminal replies](#following-terminal-replies) |
 | What loads when a reader opens a Markdown attachment? | [Workspace document review](#workspace-document-review) |
 | What delays the first usable screen? | [Startup](#application-module-startup--2026-12-26) and [first edit](#cold-text-editor--2026-12-26) |
 | What survives a switch or reconnect? | [Input switching](#local-input-switching--2026-12-26) and [copy after reconnect](#copy-after-reconnect) |
@@ -318,3 +319,9 @@ With two idle shells in a 1400 × 860 Chromium window, both Ghostty renderers or
 The [split scenario](../tests/ade_host_e2e.py) also passed in Linux Firefox and WebKit, including title and margin clicks, resizing, typing, search and input locking. Both engines tracked horizontal cursor moves with the hardware cursor hidden.
 
 In disposable offline Pi and Codex TUIs, the input textarea originally stayed at the top left. In Chromium it now followed the prompt during simulated Chinese composition, movement on the same row, resize and cancellation. A raw PTY received no preedit text and one UTF-8 commit. In a separate headful Chrome run on a headless Wayland compositor, the native input protocol reported the expected cursor rectangles after horizontal and vertical movement. The [native checks](testing.md#terminal-focus-and-ime) still need confirmation with a physical macOS input method.
+
+## Following terminal replies
+
+On Linux arm64, the same two-turn [adapter exercise](../tests/reply_adapters_live.py) from `9ddac91` used isolated terminals, local scripted models and Chromium. From clicking send on a reviewed draft through opening the next title, Codex hook mode went from 2.53 s to 0.29 s and Pi from 2.50 s to 0.28 s. The old three-second poll depended on timing. With versioned waits, both cases together took 7.06 s instead of 11.67 s. Peak RSS reported by GNU time was 208,100 KiB versus 206,920 KiB previously. This is a process high-water mark, not aggregate memory.
+
+In a separate run the model withheld the end of each answer until the browser displayed its first part. First text appeared within 80 ms for Codex streaming and 35 ms for Pi. After release the annotation reader appeared within 435 ms and 332 ms respectively. These are individual local samples. They exclude provider latency and public network transit.
