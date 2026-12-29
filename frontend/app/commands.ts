@@ -292,6 +292,8 @@ export function initCommands() {
       const click = (selector: string) => () => $(selector).click();
       const focus = (direction: string) => () => focusPaneDirection(direction);
       const zoomed = $("#panes").classList.contains("zoomed");
+      const agentFind = (!request || request === "find") && inside &&
+        pane?.root.querySelector(".agentFind:not([hidden])");
       const entry = (glyph: string, run: false | (() => void), title?: string, detail = "", aliases = "") =>
         ({ glyph, run, title, detail, aliases });
       return {
@@ -317,7 +319,8 @@ export function initCommands() {
         zoom: entry("zoom", split && click("#zoom"), zoomed ? "还原窗格" : "最大化窗格"),
         composer: entry("pencil", writable && (() => pane.draft.toggle()), "打开输入框"),
         paths: entry("folder", writable && (() => pickPaths(pane)), undefined, writable ? workInfo(target)?.cwd : ""),
-        find: entry("search", inside && !!pane?.term && (() => pane.root.querySelector('[data-part="historyOpen"]').click())),
+        find: agentFind ? entry("search", () => agentFind.click(), "在对话中查找") :
+          entry("search", inside && !!pane?.term && (() => pane.root.querySelector('[data-part="historyOpen"]').click())),
         files: entry("folder", click("#filesButton")),
         fileFinder: entry("search", fileFinder.available() && (() => showQuick("#")), undefined,
           target && routeName(target), "quick open 快速打开文件"),

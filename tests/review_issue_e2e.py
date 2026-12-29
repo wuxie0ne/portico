@@ -5,7 +5,7 @@ import asyncio
 from playwright.async_api import async_playwright, expect
 
 from tests.ade_fixture import web_ade
-from tests.agents_e2e import chat, send, start
+from tests.agents_e2e import chat, end_agent, send, start
 from tests.ui import browser_env, pane_action, sign_in
 
 
@@ -48,9 +48,7 @@ async def review(pg, root):
     await inspect.press("Enter")
     await expect(issue).to_be_focused()
     await expect(draft).to_have_value("Unsent follow-up")
-    await pane.locator(".agentEnd").click()
-    await pg.locator(".confirmation .danger").click()
-    await expect(pane.locator(".agentEnd")).to_have_text("Delete conversation")
+    await end_agent(pg)
     await pg.locator(".attentionRow").press("Enter")
     await expect(issue).to_be_focused()
     read = issue.locator(".agentAcknowledge")

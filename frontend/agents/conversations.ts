@@ -10,12 +10,14 @@ interface AgentRow {
 interface Transcript extends SessionDetails {
   id: string;
   revision?: number;
-  messages: { kind: string; text: string }[];
+  truncated?: boolean;
+  summary_turn?: number;
+  messages: { kind: string; text: string; summary_turn?: number }[];
 }
 
 interface Snapshot {
   agents: AgentRow[];
-  detail?: Transcript | (SessionDetails & { id: string; base: number; append: string }) | null;
+  detail?: Transcript | (SessionDetails & { id: string; base: number; append: string; summary_turn?: number }) | null;
 }
 
 // Share the list poll with newly opened or streaming conversations first.

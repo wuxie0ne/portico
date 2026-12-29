@@ -29,10 +29,12 @@ Use `mise run setup` and `mise run ade-setup` for the clients, server and dispos
 | --- | --- |
 | Shared layout, tab switching and dragging | `mise run check sync tabs drag` |
 | Same-name terminals, live result updates and returning from Overview | `mise run check terminal-names notifications tab-preview` |
-| Native pickers, same-name hosts, focus during launch and connection, keys held across panes | `mise run check choices launch-focus terminal-focus switch-focus` |
+| Native pickers, same-name hosts, focus during launch and connection, keys held across panes | `mise run check choices launch-focus terminal-focus switch-focus reader-focus` |
 | First-time Agent setup, delayed receipts and online wheel traffic | `mise run check agent-setup agent-latency agent-wheel` |
 | ACP session settings, lost configuration receipts, command completion and usage in a split pane | `mise run check agent-controls` |
 | Desktop ACP conversations, streaming Markdown and permission prompts | `mise run check agents` |
+| Moving between Chat and Plannotator during generation, finding a passage and completing file paths | `mise run check agent-reading agent-find agent-paths` |
+| Multi-turn annotations, answers to repeated questions and delivery recovery | `mise run check agent-reader agent-questions agent-draft-recovery` |
 | Markdown files, pasted text and draft isolation | `mise run check reply-reader` |
 | Independent Inbox, terminal input isolation and phone controls | `mise run check plannotator` and the [optional real Inbox exercise](plannotator.md#verification) |
 | Reader position, editor focus and navigating a changing Git list | `mise run check files review-passage inspector` |
@@ -109,4 +111,4 @@ Run `mise run browser-build` first. Run probes one at a time on an idle machine.
 | `mise exec -- python -m tests.ade_weak_link` | Compare compression on a rate-limited terminal. Add `--browser` for Chromium echo and reconnect or `--slowdown` for a 500 ms slowdown at each burst. They can be combined. |
 | `mise exec -- python -m tests.ade_parked` | A hidden full-screen program repaints while a foreground PTY records keys. Counts decoded bytes on loopback. Use `--logs` for regular output or `--history` to leave a scrolled viewer attached. Add `--hold` to the default or `--logs` run to pause reattachment and verify the inert preview. Add `--slow-probes` to delay only foreground pings and observe the background budget. |
 | `mise exec -- python -m tests.ade_agent_stream` | A disposable ACP adapter streams a long reply over a throttled Chromium connection. Add `--split` for two conversations on one host, `--reader` for Plannotator or `--many-hosts` for two additional idle hosts. |
-| `mise exec -- python -m tests.agent_scroll` | Scroll up while long Markdown grows. Add `--follow` to stay at the bottom. Both check offline reading, the final list and the original heading. |
+| `mise exec -- python -m tests.agent_scroll` | Scroll up while long Markdown grows. Add `--reader` for a second reply in Plannotator. Use `--follow` in either view to stay at the bottom, or `--reader --through-end` to scroll for 800 ms past the end of the stream. All modes check offline reading, the final list and the original heading. |

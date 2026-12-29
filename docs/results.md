@@ -395,6 +395,36 @@ Frame gaps measure the browser's animation callbacks. Task time is the change in
 
 The [online wheel test](../tests/agent_wheel_e2e.py) held an ordinary long poll open. Fifteen wheel gestures per view and a jump to **Latest** produced zero additional Agent requests, reader requests, WebSocket connections or outbound frames. One independent idle-lock activity POST occurred. A separate disposable PTY check with the terminal input switch on observed zero input frames for a single wheel event in normal scrollback, three direction-key frames on an alternate screen without mouse tracking and one frame with mouse reporting enabled. Programs can select different terminal modes.
 
+### Finishing a long reply in Plannotator
+
+Run `mise exec -- python -m tests.agent_scroll --reader --through-end` to keep moving for 800 ms after the nominal four-second stream. The [probe](../tests/agent_scroll.py) uses the same 200-section reply in a warm reader and checks the final heading position. Eight alternating Chromium runs per build gave these medians.
+
+| Measurement | Convert immediately | Wait for 160 ms without scrolling |
+| --- | ---: | ---: |
+| Distance before conversion | 5,125 px | 6,000 px |
+| Largest frame gap during motion | 1,250 ms | 42 ms |
+| Stream end to first frame with the reply ready for annotations | 1,341 ms | 2,025 ms |
+| Renderer task time including conversion | 2,818 ms | 2,673 ms |
+
+Immediate conversion interrupted all eight scrolls. Waiting kept the final text readable and preserved the heading within two pixels. The full layout still runs after motion stops. Host load varied substantially. These frame callbacks approximate browser responsiveness, and renderer task time includes scheduling delays.
+
+Only replies of at least 16,384 UTF-16 code units or more than 256 lines use this pause. A range selection begun during the pause survived until release. Automatic scrolling at the bottom added no pause.
+
+For the cold reader check, use the first 100 sections and 250 checklist items as the first reply in Chromium at 1550 × 950 on loopback. End the stream 900 ms after the list and sandbox arrive, with no further items. In two runs per build, loading the Latin fonts while waiting reduced layout time from 326–347 ms to 111–114 ms. Time from release to the second animation callback after reveal dropped from 1,113–1,153 ms to 769–851 ms. Inter reused the workspace response. A cold reader fetches 23,128 bytes of Geist Mono even for plain prose. Ordinary chat never fetched it.
+
+### Typing an annotation in a long reply
+
+Use the [scroll fixture](../tests/fake_acp.py) without the 40 incremental items in a 1550 × 950 Chromium window. Wait until all 200 code fences are highlighted. Select part of the last section's paragraph and type 21 characters into a new comment at 80 ms intervals. The numbers below are medians of five alternating pairs of production builds, starting from `03c202d`. Each run checked the exact text, keyboard focus and a single insertion into the unsent draft.
+
+| Measurement | Before | Reuse unchanged reply blocks |
+| --- | ---: | ---: |
+| Median keydown to second animation callback | 67 ms | 25 ms |
+| p95 keydown to second animation callback | 185 ms | 37 ms |
+| Tasks over 50 ms | 18 | 0 |
+| Renderer task time | 2,013 ms | 376 ms |
+
+The callbacks approximate visual feedback. Task time includes 420 ms of observation after typing. The comment stays editable locally. Only changes to the selected passage's annotations need to update that reply.
+
 ### Waiting for new text
 
 The [transport probe](../tests/ade_agent_stream.py) used Chromium network emulation at 120 ms latency and 250,000 bytes/s in each direction. Two alternating runs per build compared the transport changes in isolation. First text measures scripted send to first assistant DOM change. The gap is the median interval between DOM updates in the observed conversation. GET transfer sizes exclude reader assets. CPU is Python test-driver time.

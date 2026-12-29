@@ -22,6 +22,18 @@ def chat(pg):
     return pg.locator("article.focused .agentChat")
 
 
+async def choose_view(pg, view):
+    await chat(pg).locator(f'.agentView input[value="{view}"]').check()
+
+
+async def end_agent(pg):
+    await pane_action(pg, "End agent")
+    await pg.locator(".confirmation .danger").click()
+    await expect(chat(pg).locator(".agentMeta")).to_have_attribute(
+        "data-state", "ended"
+    )
+
+
 async def start(pg, name, root):
     await pg.locator(".agentAdd").click()
     form = pg.locator(".agentDialog")
@@ -173,9 +185,7 @@ async def lifecycle(pg):
     await row.click()
     await pane.locator(".agentStop").click()
     await expect(pane.locator("[data-kind=status]")).to_have_text("Canceled")
-    await pane.locator(".agentEnd").click()
-    await pg.locator(".confirmation .danger").click()
-    await expect(pane.locator(".agentEnd")).to_have_text("Delete conversation")
+    await end_agent(pg)
     await expect(pane.locator(".agentComposer")).to_be_hidden()
     await expect(pane.locator(".agentTranscript")).to_contain_text("Waiting")
     # The server can reply after the user has moved on. Cleanup must target
@@ -190,7 +200,7 @@ async def lifecycle(pg):
 
     await pg.route(AGENTS, delay_remove)
     try:
-        await pane.locator(".agentEnd").click()
+        await pane_action(pg, "Delete conversation")
         await pg.locator(".confirmation .danger").click()
         await asyncio.wait_for(started.wait(), timeout=5)
         await pg.locator(".agentRow").filter(has_text="Planner").click()
@@ -243,9 +253,9 @@ async def split_and_reload(pg, root):
     # Delete one member of a split while its sibling has unsent work.
     await chat(pg).locator("textarea").fill("keep this draft")
     await pg.locator(".agentRow").filter(has_text="Independent").click()
-    for label in ("End agent", "Delete conversation"):
-        await chat(pg).get_by_role("button", name=label).click()
-        await pg.locator(".confirmation .danger").click()
+    await end_agent(pg)
+    await pane_action(pg, "Delete conversation")
+    await pg.locator(".confirmation .danger").click()
     await expect(pg.locator("article")).to_have_count(1)
     await expect(chat(pg).locator("textarea")).to_have_value("keep this draft")
     assert await pg.evaluate("() => currentWorkspace.members.length === 1")
@@ -570,9 +580,7 @@ async def inbox(browser):
         await pg.click("#tasksOpen")
         await expect(cards.last).to_contain_text("Read")
         await cards.first.locator(".primary").click()
-        await chat(pg).locator(".agentEnd").click()
-        await pg.locator(".confirmation .danger").click()
-        await expect(chat(pg).locator(".agentEnd")).to_have_text("Delete conversation")
+        await end_agent(pg)
         await pg.click("#tasksOpen")
         await expect(cards.first).to_contain_text("Ended")
         await expect(pg.locator("#inboxOpen b")).to_be_hidden()
@@ -626,8 +634,7 @@ async def report_inbox(browser):
         await expect(peer.locator(".taskPending .primary")).to_have_text("打开对话")
         await chat(pg).get_by_role("button", name="Deny").click()
         await expect(row).to_contain_text("报告待审 · 2")
-        await chat(pg).locator(".agentEnd").click()
-        await pg.locator(".confirmation .danger").click()
+        await end_agent(pg)
         await expect(peer.locator(".taskPending")).to_contain_text("已结束")
         await row.press("Enter")
         await expect(peer.locator(".taskReport")).to_be_focused()
@@ -662,7 +669,7 @@ async def markdown_answers(browser, reader=False):
         await pg.click("#splitX")
         await start(pg, "Reviewer", root)
         if reader:
-            await chat(pg).locator(".agentView").select_option("plannotator")
+            await choose_view(pg, "plannotator")
         await send(pg, "Markdown probe")
         pane = chat(pg)
         answer = pane.locator("[data-kind=agent]")
@@ -752,8 +759,7 @@ async def streaming_reader(browser):
             await route.continue_()
 
         await pg.route("**/api/plannotator/reader", delayed_reader, times=1)
-        mode = pane.locator(".agentView")
-        await mode.select_option("plannotator")
+        await choose_view(pg, "plannotator")
         await expect(pane.locator(".agentReading iframe")).to_have_count(0)
         await send(pg, "Reader probe")
         answer = pane.locator("[data-kind=agent]")
@@ -778,11 +784,15 @@ async def streaming_reader(browser):
         await reader.locator("[data-comment-card-submit]").click()
         add = pane.get_by_role("button", name="Append to draft")
         await expect(add).to_be_visible()
-        await mode.select_option("chat")
+        await choose_view(pg, "chat")
         await expect(answer).to_be_visible()
-        await mode.select_option("plannotator")
+        await choose_view(pg, "plannotator")
         await pane.locator(".agentMode").select_option("delegate")
         await add.click()
+        await expect(pg.locator("#undoNotices")).to_contain_text(
+            "Switch the send mode to Message"
+        )
+        await expect(pane.locator(".agentMode")).to_have_value("delegate")
         await expect(pane.locator("textarea")).to_have_value("Keep this")
         await pane.locator(".agentMode").select_option("prompt")
         await add.click()
@@ -793,7 +803,7 @@ async def streaming_reader(browser):
         await expect(reader.locator("#readerScroll")).to_contain_text("Echo:")
         await palette(pg, ">Previous pane")
         await expect(chat(pg).locator("textarea")).to_have_value("Other pane")
-        await expect(chat(pg).locator(".agentView")).to_have_value("chat")
+        await expect(chat(pg).locator('.agentView input[value="chat"]')).to_be_checked()
 
 
 async def main():

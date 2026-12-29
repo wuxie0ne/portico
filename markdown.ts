@@ -60,9 +60,16 @@ export function render(
 // Only resume at a top-level block confirmed by the Markdown parser. A blank
 // line inside a list or fenced example doesn't end the surrounding block.
 // References can change earlier links and CR normalization changes offsets.
-export function renderAnswer(target: HTMLElement, source: string): number {
+export function renderAnswer(target: HTMLElement, source: string, firstLine?: number): number {
   const env = {};
   const tokens = md.parse(source, env);
+  // The conversation reader can swap a streamed paragraph for its final
+  // annotatable block without losing the line under the reader's eyes.
+  if (firstLine !== undefined) {
+    for (const token of tokens)
+      if (token.map && token.tag && token.tag !== "ul" && token.tag !== "ol")
+        token.attrSet("data-source-line", String(firstLine + token.map[0]));
+  }
   target.innerHTML = md.renderer.render(tokens, md.options, env);
   if (source.length < 4096 || source.includes("]:") || source.includes("\r")) return 0;
   const last = tokens.findLast(token => token.level === 0 && token.map);

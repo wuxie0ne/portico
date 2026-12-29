@@ -1,6 +1,8 @@
 import { mapLayout, tabLeaves, type Leaf, type Tab } from "../workspace/layout.ts";
 import { createWorkspaceModel, ensureSelection, reorderTab } from "../workspace/model.ts";
 import { isAgent, isHostTerminal, paneKey, samePane, type Target } from "../workspace/target.ts";
+import { saveAgentPositions } from "./agent-position.ts";
+import { preserveAgentReaders } from "./agent-reader.ts";
 import { arrangeView } from "./arrange.ts";
 import { setCompactLabel } from "./compact-label.ts";
 import { $, element, icon, localKey } from "./dom.ts";
@@ -184,6 +186,8 @@ export function mountTab(tab, { target: requested, focus, closing }: TabOptions 
   const container = $("#terminalPanel");
   // Scroll events can lag a frame. Offsets read as zero once detached.
   const restorePositions = resources?.savePositions();
+  const restoreConversations = saveAgentPositions();
+  const restoreReaders = preserveAgentReaders();
   container.replaceChildren();
   panels.clear();
   for (const p of previous) {
@@ -238,7 +242,9 @@ export function mountTab(tab, { target: requested, focus, closing }: TabOptions 
     return p.root;
   }
   container.append(load(tab.layout));
+  restoreReaders?.();
   restorePositions?.();
+  restoreConversations();
   for (const p of panels) if (p.term) p.term.refresh?.(0, p.term.rows - 1);
   focusPane(next);
   terminalCache.trim(previous.length);

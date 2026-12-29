@@ -5,7 +5,7 @@ import asyncio
 from playwright.async_api import async_playwright, expect
 
 from tests.ade_fixture import web_ade
-from tests.agents_e2e import AGENTS, chat, send, start
+from tests.agents_e2e import AGENTS, chat, choose_view, send, start
 from tests.ui import browser_env, expect_reachable, sign_in
 
 
@@ -65,8 +65,7 @@ async def configure(root, pane, other):
     await expect(effort).to_have_value("low")
 
     # Configuration is not a new turn. Do not unmount the current reading.
-    mode = pane.locator(".agentView")
-    await mode.select_option("plannotator")
+    await choose_view(pane.page, "plannotator")
     frame = pane.locator(".agentReading iframe")
     reader = frame.content_frame.locator("#readerScroll")
     await expect(reader).to_contain_text("Session status", timeout=15000)
@@ -109,7 +108,7 @@ async def configure(root, pane, other):
     await expect(choice(other, "model")).to_have_value("mini")
 
     await field.click()
-    await mode.select_option("chat")
+    await choose_view(pane.page, "chat")
     await model.focus()
     await model.select_option("unavailable")
     error = pane.locator(".agentError")

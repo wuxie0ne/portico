@@ -2,6 +2,7 @@
 @import "@fontsource-variable/geist-mono";
 @import "@plannotator/ui/styles.css";
 @import "@plannotator/ui/comment-card.css";
+@import "../static/conversation-find.css";
 
 /* This sheet and Plannotator's global theme live only in the reader frame. */
 html, body, #root {
@@ -10,6 +11,11 @@ html, body, #root {
   overflow: hidden;
 }
 body {
+  --reader-cjk: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC",
+    "Noto Sans CJK SC", "Source Han Sans SC", "Hiragino Sans GB", "WenQuanYi Micro Hei";
+  --font-sans: "Inter Variable", Inter, var(--reader-cjk), system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", "JetBrains Mono", "Fira Code",
+    var(--reader-cjk), ui-monospace, monospace;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -34,7 +40,7 @@ body {
   border-bottom: 1px solid var(--reader-rule);
   z-index: 3;
 }
-#readerTools button, #readerModes > button, #readerView button {
+#readerTools button:where(:not(#readerActions *)), #readerModes > button, #readerView button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -45,11 +51,11 @@ body {
   cursor: pointer;
   white-space: nowrap;
 }
-#readerTools button:hover, #readerModes > button:hover, #readerView button:hover {
+#readerTools button:where(:not(#readerActions *)):hover, #readerModes > button:hover, #readerView button:hover {
   color: var(--foreground);
   background: var(--muted);
 }
-#readerTools button[aria-expanded="true"], #readerTools button[aria-pressed="true"], #readerView button[aria-pressed="true"] {
+#readerTools button:where(:not(#readerActions *))[aria-expanded="true"], #readerTools button:where(:not(#readerActions *))[aria-pressed="true"], #readerView button[aria-pressed="true"] {
   background: color-mix(in srgb, var(--primary) 10%, transparent);
   color: var(--primary);
 }
@@ -93,6 +99,12 @@ body {
 #readerView { display: none; margin-left: auto; margin-top: 26px; }
 #readerView button + button { border-left: 1px solid var(--reader-rule); }
 #readerScroll [data-doc-text-root] { overflow-wrap: anywhere; }
+#readerScroll mark.annotation-highlight { color: inherit; }
+/* Markup first inserts a plain mark. Avoid the browser's yellow on pale
+   text until Plannotator supplies a comment, label or redline color. */
+:where(#readerScroll mark.annotation-highlight) {
+  background-color: color-mix(in srgb, var(--primary) 30%, transparent);
+}
 #readerScroll [data-doc-text-root] > :last-child { margin-bottom: 12vh; }
 #readerOutline, #readerList {
   min-height: 0;
@@ -103,7 +115,7 @@ body {
 #readerList { width: 288px; border-left: 1px solid var(--reader-rule); }
 @media (min-width: 820px) {
   #readerTools { position: absolute; inset: 0 0 auto; height: 40px; pointer-events: none; background: transparent; border: none; }
-  #readerTools button, #readerOptions { pointer-events: auto; background-color: var(--card); }
+  #readerTools button:where(:not(#readerActions *)), #readerOptions { pointer-events: auto; background-color: var(--card); }
   #readerOutline, #readerList { padding-top: 40px; }
   #readerOutline::before, #readerList::before {
     content: "";
@@ -117,17 +129,17 @@ body {
   #readerList::before { right: 0; }
   #readerScroll { padding: 32px 40px; }
   #readerView { display: flex; }
-  #readerBody:not(:has(#readerOutline)) #readerScroll,
-  #readerBody:has(#readerList[hidden]) #readerScroll { padding-top: 44px; }
-  #readerTools:has(#readerPending) { background: var(--card); }
-  #readerRecovery { margin-top: 40px; }
-  #readerTools:has(#readerPending) ~ #readerBody #readerScroll { padding-top: 44px; }
+  #readerBody:not([data-thread], :has(#readerOutline)) #readerScroll,
+  #readerBody:not([data-thread]):has(#readerList[hidden]) #readerScroll { padding-top: 44px; }
+  #readerTools:not([data-thread]):has(#readerPending) { background: var(--card); }
+  #readerTools:not([data-thread]) ~ #readerRecovery { margin-top: 40px; }
+  #readerTools:not([data-thread]):has(#readerPending) ~ #readerBody #readerScroll { padding-top: 44px; }
 }
 @media (min-width: 1280px) { #readerScroll { padding-inline: 64px; } }
 @media (max-width: 1150px) { #readerModes #readerHelp { display: none; } }
 @media (max-width: 819px) {
   #readerTools { padding: 0 4px; gap: 0; }
-  #readerTools button, #readerScroll [data-viewer-document-header] button {
+  #readerTools button:where(:not(#readerActions *)), #readerScroll [data-viewer-document-header] button {
     min-height: 44px;
     min-width: 44px;
   }
@@ -150,8 +162,8 @@ body {
   #readerScroll [data-viewer-annotation-controls] { width: auto; }
 }
 @media (max-width: 430px) {
-  #readerTools button { padding-inline: 5px; font-size: 11px; gap: 3px; }
-  #readerTools:has(#readerPending) svg { display: none; }
+  #readerTools button:where(:not(#readerActions *)) { padding-inline: 5px; font-size: 11px; gap: 3px; }
+  #readerTools:not([data-thread]):has(#readerPending) svg { display: none; }
 }
 /* AnnotationPanel can open several editors but only restores one. Remove
    this guard when it can keep all pending edits across a remount. */

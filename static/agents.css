@@ -150,22 +150,17 @@ article.agentPane > :not(nav, .agentChat, [data-part="pasteStatus"]) {
   flex: 1;
   min-width: 0;
 }
-.agentEnd {
-  color: var(--sub);
-  font-size: inherit;
-  margin-left: auto;
-}
-.agentEnd:hover {
-  color: var(--danger);
-}
 .agentHistoryView {
   position: relative;
   flex: 1;
   min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
 }
 .agentScroll,
 .agentWelcome {
   position: absolute;
+  grid-area: 1 / 1 / 2 / 2;
   inset: 0;
   overflow: auto;
   scrollbar-width: thin;
@@ -186,6 +181,11 @@ article.agentPane > :not(nav, .agentChat, [data-part="pasteStatus"]) {
 .agentWelcome strong {
   color: var(--fg);
   font-size: 19px;
+}
+.agentWelcome span {
+  max-inline-size: 36em;
+  line-height: 1.6;
+  text-wrap: balance;
 }
 .agentWelcome svg {
   color: var(--accent);
@@ -638,6 +638,7 @@ article.agentPane > :not(nav, .agentChat, [data-part="pasteStatus"]) {
 }
 .agentLatest {
   position: absolute;
+  grid-area: 1 / 1 / 2 / 2;
   bottom: 8px;
   left: 50%;
   transform: translateX(-50%);
@@ -1036,28 +1037,89 @@ article.agentPane > :not(nav, .agentChat, [data-part="pasteStatus"]) {
 }
 
 .agentView {
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
-  border: 1px solid var(--rule);
+  display: inline-flex;
+  align-items: stretch;
+  flex: none;
+  padding: 2px;
+  background: var(--hover);
+  border-radius: 8px;
+  gap: 2px;
+}
+.agentView label {
+  position: relative;
+  display: grid;
+  min-width: 44px;
+}
+.agentView input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.agentView span {
+  display: grid;
+  place-items: center;
+  padding: 3px 10px;
+  min-height: 26px;
   border-radius: 6px;
-  max-width: 32%;
-  min-height: 30px;
+  color: var(--sub);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.agentView input:hover + span { color: var(--fg); }
+.agentView input:checked + span {
+  background: var(--card);
+  color: var(--accent);
+  box-shadow: var(--shade), 0 1px 3px #0001;
+}
+.agentView input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+@container (max-width: 480px) {
+  .agentView span { padding-inline: 7px; }
+}
+@media (forced-colors: active) {
+  .agentView input:checked + span { text-decoration: underline; }
 }
 .agentReadingBar {
-  position: absolute;
-  inset: 0 0 auto;
+  grid-area: 2 / 1;
+  margin-inline: auto;
+  width: var(--chat-width);
   display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
   align-items: center;
-  justify-content: space-between;
-  padding-inline: var(--padding);
-  height: 36px;
+  padding: 2px 6px;
+  min-height: 36px;
   color: var(--sub);
   font-size: 12px;
+}
+.agentReadingBar > span {
+  flex: 1 1 116px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+.agentReadingBar > div {
+  display: flex;
+  gap: 4px;
+  max-width: 100%;
+  margin-inline-start: auto;
 }
 .agentReadingBar button {
   color: var(--accent);
   min-height: 32px;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.agentReadingBar.outdated > span { color: var(--amber); }
+.agentReadingBar button:last-child {
+  background: var(--tint);
+  font-weight: 550;
 }
 .agentReading,
 .agentReading iframe {
@@ -1074,20 +1136,32 @@ article.agentPane > :not(nav, .agentChat, [data-part="pasteStatus"]) {
 .agentReading .reviewLoading {
   display: none;
 }
-.agentHistoryView:has(.agentReadingBar:not([hidden])) :is(.agentReading, .agentScroll) {
-  top: 36px;
-}
+/* Prepare the initially hidden frame at its final height while Chat owns
+   the streaming indicator. Only a visible reader shares space with notes. */
 .readingAnswer .agentReading {
+  grid-area: 1 / 1 / 2 / 2;
   pointer-events: auto;
+}
+@container (min-width: 820px) {
+  .readingAnswer .agentReadingBar,
+  .readingAnswer ~ .agentComposer {
+    --left: var(--reader-left, 0px);
+    --right: var(--reader-right, 0px);
+    --column: calc(100% - var(--left) - var(--right));
+    --form-width: min(760px, var(--column) - 2 * var(--padding));
+    width: var(--form-width);
+    margin-left: calc(var(--left) + (var(--column) - var(--form-width)) / 2);
+  }
 }
 .readingAnswer :is(.agentScroll, .agentLatest, .agentWelcome) {
   visibility: hidden;
 }
 @media (pointer: coarse) {
-  .agentView,
+  .agentView span,
   .agentReadingBar button {
-    min-height: 36px;
+    min-height: 44px;
   }
+  .agentReadingBar { min-height: 44px; }
 }
 .agentMeta[data-state="syncing"] {
   --indicator: var(--accent);

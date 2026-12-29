@@ -3,6 +3,7 @@ import { agentFixedReview } from "./agent-fixed-review.ts";
 import { agentStore } from "./agents-store.ts";
 import { tr } from "./i18n.ts";
 import { displayHost } from "./machines.ts";
+import { confirmAnnotations } from "../workspace/reader-thread.ts";
 
 let agentDelivery;
 
@@ -52,6 +53,8 @@ export function initAgentDelivery() {
   }
 
   function clearDraft(draft) {
+    const toAuthor = draft.mode === "prompt" || draft.mode === "grant";
+    confirmAnnotations(draft.reading, toAuthor ? draft.text : undefined);
     draft.text = "";
     delete draft.quote;
     delete draft.caret;

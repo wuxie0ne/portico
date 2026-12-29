@@ -157,6 +157,8 @@ Clearing site data resets browser preferences and signs you out. The shared layo
 
 ## Review a document
 
+In an **Agents** pane, choose **Plannotator** to [read and mark several replies](plannotator.md#annotate-an-acp-answer) in one conversation. Open **Contents** to return to an earlier question. Use **Append to draft** to review your feedback in the same message field.
+
 Type `>annotate` in Quick switch to [paste Markdown into Plannotator](plannotator.md#annotate-markdown) or open a Markdown file and choose **Annotate in Plannotator**. Drag the divider or expand the reader. Select a passage, choose **Comment** and open **Review feedback**. Copy the result or append it to a terminal draft. You decide when to send. Unsent notes stay on this page.
 
 For an [optional Inbox discussion](plannotator.md#use-the-workspace-inbox), enter `>plannotator` and choose the discussion. Return from the attachment to check all feedback before sending a reply through Inbox.

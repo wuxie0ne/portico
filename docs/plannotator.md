@@ -6,11 +6,18 @@ Read Markdown beside a terminal, mark a passage and review the exact feedback be
 
 ## Annotate an ACP answer
 
-In an [ACP conversation](agents.md#run-and-review), select **Plannotator** in the header. Watch the Markdown arrive while the reader loads. Once the turn finishes, mark the answer in place. If you scrolled up or selected text during generation, choose **Annotate in Plannotator** when you are ready.
+Select **Plannotator** in an [ACP conversation](agents.md#run-and-review). The first reply streams while the reader loads. If you scrolled up, selected text or started searching, choose **Annotate in Plannotator** when ready. Later questions and replies continue below the first. Older answers stay available for annotation while the agent writes.
 
-Finish your comments and choose **Append to draft**. Portico adds the feedback after any existing text in this conversation's message field. Check the result and send it yourself. Switch back to normal message delivery before appending if you were delegating work. The next answer can open in the same pane.
+Use **Contents** to choose a question or a section within its answer. The magnifying glass in the pane header searches this conversation. Choose **Latest** to follow new text again. Switch to **Chat** to inspect tools and agent activity. Approvals and **Stop turn** remain available outside the document.
 
-Unfinished or untransferred comments keep the earlier answer open. Switch to **Chat** to see the live conversation, then return to **Plannotator** to finish or remove the comments. Notes live only on this page. Reloading or signing out clears them. Terminal programs keep their own interface and never feed this view.
+1. Select text in a completed reply, choose **Comment**, write your note and submit the comment. Repeat in any other reply. Use **Annotations** to inspect, edit or delete a note. Use **Resume** or **Continue editing draft** to finish an interrupted comment.
+2. With **Message** selected as the send mode, choose **Append to draft**. Portico places the comments after any text you already wrote. Each passage identifies its source reply. **Nothing has been sent yet.**
+3. Read the draft and add any instructions. After changing a comment, choose **Update annotations in draft** to replace the unedited copy. Editing the copied words yourself makes them independent. Check for duplicates before appending again.
+4. Send the message. Confirmed comments leave the margin and remain in the sent message. New or revised notes stay available for another reply. If delivery is uncertain, check its status before sending again. In an ended conversation choose **Copy feedback**.
+
+The host keeps [limited history](agents.md#limits-and-recovery). If it drops older text while you are reviewing it, your comments stay with the original passage. Use **Show latest chat** to read new messages, or **Load latest** when no notes need the old text. A reader error leaves Chat available. Choose **Retry** to reopen the reader with its last reported draft.
+
+Unsent comments live only on this page. Reloading or signing out clears them. Ordinary terminal programs keep their own interface and never feed this view.
 
 ## Annotate Markdown
 

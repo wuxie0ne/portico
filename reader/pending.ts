@@ -81,7 +81,7 @@ export function usePending(viewer: RefObject<ViewerHandle | null>, initial: unkn
   }
   const resume = useCallback((box: Box | undefined) => {
     if (!box) return;
-    const anchor = document.querySelector<HTMLElement>("[data-sticky-actions] button[data-print-hide]");
+    const anchor = document.querySelector<HTMLElement>("#readerGlobal, [data-sticky-actions] button[data-print-hide]");
     const opened = box.annotation && viewer.current?.reopenComment?.(
       { ...box.annotation, text: box.text }, () => setMissing(box), anchor,
     );

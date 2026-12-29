@@ -1,4 +1,4 @@
-import { isReaderDraft, readerReady, type ReaderDocument, type ReaderDraft } from "../transport/reader.ts";
+import { isReaderDraft, isReaderPosition, readerReady, type ReaderChange, type ReaderDocument, type ReaderDraft, type ReaderPosition } from "../transport/reader.ts";
 import { element } from "./dom.ts";
 import { setMessage } from "./i18n.ts";
 import { idleLock } from "./idle.ts";
@@ -10,12 +10,15 @@ interface ReaderSource {
   waitForAnswer?: boolean;
   mounted?: () => void;
   failed?: () => void;
+  focused?: () => void;
+  replaced?: (accepted: boolean) => void;
+  layout?: (left: number, right: number) => void;
   update?: (draft: ReaderDraft) => void;
-  scroll?: (top: number) => void;
+  scroll?: (top: number, position: ReaderPosition) => void;
 }
 
 // Only the workspace knows the destination. The opaque frame gets one
-// snapshot and a private, revocable channel for annotations and scroll.
+// document or conversation and a private, revocable channel.
 export function mountReader(panel: HTMLElement, signal: AbortSignal, source: ReaderSource) {
   if (signal.aborted) return;
   const note = element("div", "", panel);
@@ -70,14 +73,20 @@ export function mountReader(panel: HTMLElement, signal: AbortSignal, source: Rea
           // Scrolling a reader need not move keyboard focus into the frame.
           window.dispatchEvent(new Event("portico-reader-activity"));
         }
+      } else if (data === "focus") {
+        if (document.activeElement === frame && document.hasFocus() &&
+            frame.getClientRects().length && !document.querySelector(":modal")) source.focused?.();
       } else if (data === "mounted") {
         clearTimeout(timeout);
         note.hidden = true;
         frame.style.visibility = "visible";
         source.mounted?.();
       } else if (data === "failed") failed();
-      else if (data && typeof data === "object" && !("annotations" in data) && Number.isFinite(data.scrollTop)) {
-        source.scroll?.(data.scrollTop);
+      else if (data === "replaced" || data === "retained") source.replaced?.(data === "replaced");
+      else if (data && [data.left, data.right].every(n => Number.isInteger(n) && n >= 0 && n <= 320))
+        source.layout?.(data.left, data.right);
+      else if (isReaderPosition(data) && !("annotations" in data)) {
+        source.scroll?.(data.scrollTop, data);
       } else if (isReaderDraft(data)) source.update?.(data);
     };
     deliver();
@@ -98,4 +107,7 @@ export function mountReader(panel: HTMLElement, signal: AbortSignal, source: Rea
     };
     deliver();
   }, failed);
+  return (change: ReaderChange) => {
+    if (!signal.aborted && frame.isConnected) channel?.postMessage(change);
+  };
 }

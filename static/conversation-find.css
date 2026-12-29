@@ -1,0 +1,66 @@
+/* The workspace and the opaque reader own separate search bars. */
+.conversationFind:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  container-type: inline-size;
+  padding: 5px 8px;
+  color: var(--fg, var(--foreground));
+  background: var(--card);
+  border-bottom: 1px solid var(--rule, var(--reader-rule));
+  font: inherit;
+}
+.conversationFind input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--rule, var(--border));
+  font-size: 13px;
+}
+.conversationFind output {
+  flex: none;
+  padding-inline: 5px;
+  color: var(--sub, var(--muted-foreground));
+  white-space: nowrap;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.conversationFind button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  padding: 0;
+  color: inherit;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.conversationFind svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.conversationFind button:disabled { opacity: 0.45; cursor: default; }
+.conversationFind button:enabled:hover { background: var(--tint, var(--muted)); }
+.conversationFind :is(input, button):focus-visible {
+  outline: 2px solid var(--focus, var(--primary, var(--accent)));
+  outline-offset: -2px;
+}
+::highlight(portico-match) { color: #1d1d15; background: #ffe49d; }
+::highlight(portico-active-match) { color: #1f1807; background: #ffaf47; }
+@container (width < 420px) {
+  .conversationFind output span { display: none; }
+  .conversationFind input { padding-inline: 5px; }
+}
+@media (pointer: coarse) {
+  .conversationFind input { height: 44px; font-size: 16px; }
+  .conversationFind button { width: 44px; height: 44px; }
+}

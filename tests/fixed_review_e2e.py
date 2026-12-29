@@ -7,7 +7,7 @@ from uuid import uuid4
 from playwright.async_api import async_playwright, expect
 
 from tests.ade_fixture import echo_profiles, web_ade
-from tests.agents_e2e import chat, send
+from tests.agents_e2e import chat, end_agent, send
 from tests.git_fixture import git, repository
 from tests.host_client import HostClient
 from tests.task_agent_e2e import new_task, unsent
@@ -91,11 +91,8 @@ def check_receipts(requests, reviewers):
 
 
 async def retire(pg, report, work, reviewer):
-    pane = chat(pg)
     await report.locator(".agentPeer").click()
-    await pane.locator(".agentEnd").click()
-    await pg.locator(".confirmation .danger").click()
-    await expect(pane.locator(".agentEnd")).to_have_text("Delete conversation")
+    await end_agent(pg)
     git(work, "worktree", "remove", reviewer["cwd"])
     assert not Path(reviewer["cwd"]).exists()
     lead = pg.locator(".agentRow").filter(has_text="Author")

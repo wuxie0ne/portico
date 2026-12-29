@@ -162,6 +162,7 @@ export function makePane(root) {
     syncInput: null as (initial?: boolean) => void,
     cancelInput: null as () => void,
     hostAccessChanged: null as () => void,
+    agentAction: null as () => [string, string, (() => void) | false, boolean] | undefined,
     setParked: null as (hidden: boolean) => void,
     root,
     get target() {
@@ -582,6 +583,8 @@ export function makePane(root) {
         isHostTerminal(target) && !panel.missing
           ? [tr("结束终端…"), "x", () => valid() && !panel.missing && endTerminal(target, $("#paneMenu")), true]
           : [tr("关闭视图"), "x", () => valid() && closePane(panel)],
+        null,
+        isAgent(target) && panel.agentAction?.(),
       ];
     },
     $("#paneMenu"),

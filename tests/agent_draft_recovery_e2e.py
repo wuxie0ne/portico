@@ -8,7 +8,7 @@ from pathlib import Path
 from playwright.async_api import async_playwright, expect
 
 from tests.ade_fixture import host_at, studio_workspace
-from tests.agents_e2e import chat, start
+from tests.agents_e2e import chat, end_agent, start
 from tests.hc_fixture import isolated_hc
 from tests.task_agent_e2e import new_task, unsent
 from tests.ui import browser_env, palette, pane_action, sign_in
@@ -78,15 +78,12 @@ async def exercise(pg, root, restart):
 
     # Ending leaves the transcript available. Explicit deletion on this
     # page discards its draft without touching the original owner's notes.
-    end = pane.locator(".agentEnd")
-    await end.click()
-    await pg.locator(".confirmation .danger").click()
-    await expect(end).to_have_text("Delete conversation")
+    await end_agent(pg)
     await pane_action(pg, "Close view")
     await palette(pg, ">Reopen closed view")
-    await expect(end).to_have_text("Delete conversation")
+    await expect(pane.locator(".agentMeta")).to_have_attribute("data-state", "ended")
     await expect(field).to_have_value("replacement draft")
-    await end.click()
+    await pane_action(pg, "Delete conversation")
     await pg.locator(".confirmation .danger").click()
     await pg.wait_for_function("t => !agents.hasDraft(t) && !agents.info(t)", arg=fresh)
     assert await pg.evaluate("t => agents.hasDraft(t)", old)

@@ -1,9 +1,11 @@
-import { agentReader, unplacedNotes } from "./agent-reader.ts";
+import { agentReader } from "./agent-reader.ts";
+import { outdatedNotes, unplacedNotes } from "../workspace/reader-thread.ts";
 import { acceptsDraft, addToDraft } from "./draft-target.ts";
 import { agentAnswer } from "./agent-answer.ts";
 import { agentCompletion } from "./agent-completion.ts";
 import { agentSession } from "./agent-session.ts";
 import { configurationChange } from "../agents/session.ts";
+import { conversationFind } from "../workspace/conversation-find.ts";
 import { matchesSearch, searchTerms } from "../workspace/session-search.ts";
 import { agentTarget, isAgent, paneKey, samePane, validResource } from "../workspace/target.ts";
 import { agentDelivery } from "./agent-delivery.ts";
@@ -12,6 +14,7 @@ import { agentFixedReview } from "./agent-fixed-review.ts";
 import { agentHandoff } from "./agent-handoff.ts";
 import { agentPermission } from "./agent-permission.ts";
 import { agentPlan } from "./agent-plan.ts";
+import { agentPosition, forgetAgentPosition } from "./agent-position.ts";
 import { agentReports } from "./agent-reports.ts";
 import { agentReviewUpdates } from "./agent-review-updates.ts";
 import { agentStore, type AgentView } from "./agents-store.ts";
@@ -224,22 +227,35 @@ export function initAgents() {
     feed.role = "region";
     scroller.tabIndex = 0;
     const latest = action(container, "agentLatest", "", "down", () => {
+      position.cancel();
       scroller.scrollTop = scroller.scrollHeight;
+      updateLatest();
     });
     const following = () =>
       scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 28;
     const unread = node(latest, "span");
     let lastMessage;
+    let lastEnd = 0;
     function updateLatest() {
       const atEnd = following();
+      if (atEnd) lastEnd = scroller.scrollTop;
       if (atEnd !== latest.hidden) latest.hidden = atEnd;
       if (atEnd && unread.textContent) unread.textContent = "";
     }
-    scroller.onscroll = updateLatest;
+    const position = agentPosition(paneKey(panel.target), scroller, feed, following, updateLatest);
+    scroller.onscroll = () => {
+      if (!scroller.clientHeight) return;
+      position.scrolled();
+      // A queued end scroll can fire after the streaming bar shrinks the
+      // viewport but before ResizeObserver follows the new bottom.
+      if (latest.hidden && scroller.scrollTop === lastEnd) return;
+      updateLatest();
+    };
     latest.hidden = true;
     // A permission card, soft keyboard or growing composer changes how much
     // history fits. Follow the end only if the reader was already there.
     const scroll = () => {
+      if (!scroller.clientHeight || position.restoring()) return;
       if (latest.hidden) scroller.scrollTop = scroller.scrollHeight;
       updateLatest();
     };
@@ -302,7 +318,12 @@ export function initAgents() {
       if (id && !row) return undoNotice(tr("原报告已不可用"), null, 4000);
       if (!row) return;
       row.focus({ preventScroll: true });
-      row.scrollIntoView({ block: "start" });
+      reveal(row, "start");
+    }
+    function reveal(row: Element, block: ScrollLogicalPosition = "center") {
+      if (!feed.contains(row)) return;
+      position.cancel();
+      row.scrollIntoView({ block });
       updateLatest();
     }
     function render(detail, canReview, canSummarize) {
@@ -379,7 +400,7 @@ export function initAgents() {
           const body = node(row, "div", m.kind === "report" ? "agentReportBody" : "", m.text);
           if (m.kind === "report") reportActions(row, m, body);
         } else if (m.kind === "agent") {
-          Object.assign(row.message, agentAnswer(row, m.text, scroller, scroll));
+          Object.assign(row.message, agentAnswer(row, m.text, scroller, scroll, () => import("/markdown.bundle.js"), true));
         } else row.append(document.createTextNode(m.text));
       }
       while (feed.childElementCount > messages.length) {
@@ -401,9 +422,12 @@ export function initAgents() {
         button.title = !canSummarize && host.rows.get(panel.target?.block_id)?.manual_pending
           ? tr("请先等待当前协作结束，或打开协作对象停止其本轮。") : "";
       }
+      position.snapshot(detail);
       scroll();
     }
-    return { render, showReport, scroller, dispose() {
+    return { render, showReport, scroller, cancelRestore: position.cancel,
+      readTurn: position.readTurn, goToTurn: position.goToTurn, dispose() {
+      position.dispose();
       for (const row of feed.children) row.message.dispose?.();
       resize.disconnect();
     } };
@@ -497,6 +521,7 @@ export function initAgents() {
       break;
     }
     updateBackgroundTabs(matches);
+    forgetAgentPosition(paneKey(target));
   }
 
   // A permission dialog and the full conversation share a single submission
@@ -510,7 +535,7 @@ export function initAgents() {
     const detach = agentStore.subscribe(host, view);
     function unsubscribe() {
       detach();
-      if (!unplacedNotes(draft.reading) && !draft.text && !draft.error && !draft.pending &&
+      if (!draft.reading?.enabled && !unplacedNotes(draft.reading) && !draft.text && !draft.error && !draft.pending &&
           !awaitingUpdate() && !draft.deliveries?.length &&
           ![...host.views].some((other) => other.id === id) && drafts.get(key) === draft)
         drafts.delete(key);
@@ -623,28 +648,96 @@ export function initAgents() {
     const state = node(top, "strong");
     state.role = "status";
     const location = node(top, "bdi");
-    const end = action(top, "agentEnd", "", "", endSession);
+    panel.agentAction = () => {
+      const agent = host.rows.get(id);
+      if (!agent) return;
+      const remove = finished(agent);
+      const enabled = host.online && !draft.pending && !awaitingUpdate();
+      const connection = host.connection;
+      const turn = agent.turn;
+      const current = () => valid() && panel.target === target && host.online &&
+        connection === host.connection && !draft.pending && !awaitingUpdate() &&
+        host.rows.get(id)?.turn === turn && finished(host.rows.get(id)) === remove;
+      // Opening a menu must not turn End into permanent deletion if the
+      // program exits before the user picks or confirms the action.
+      return [tr(remove ? "删除对话" : "结束 Agent"), remove ? "trash" : "x",
+        enabled && (() => current() && endSession(agent, remove, current)), true];
+    };
     const plan = agentPlan(root, childLabel);
+    const findBar = node(root, "div");
     const history = node(root, "div", "agentHistoryView");
     const conversation = transcript(history, host, panel, reportAction, draft);
-    const reader = agentReader(history, end, draft.reading ??= {}, text => {
+    const openFind = action(panel.root.querySelector("nav"), "agentFind", "", "search", () => {
+      if (active !== panel || !valid() || page !== "panes" || !form.hidden) return;
+      if (reader.showing()) reader.find();
+      else find.open();
+    });
+    panel.root.querySelector('[data-part="historyOpen"]').after(openFind);
+    openFind.onmousedown = event => event.preventDefault();
+    const find = conversationFind({
+      host: findBar, viewport: conversation.scroller,
+      questions: '.agentTranscript > [data-kind="user"]:not([data-child])',
+      answers: '.agentTranscript > [data-kind="agent"]:not([data-child])',
+      zh: () => document.documentElement.lang === "zh-CN",
+      onJump: conversation.cancelRestore,
+      dismiss: () => openFind.focus({ preventScroll: true }),
+    });
+    const reader = agentReader(history, top, draft.reading ??= {}, {
+      revealChat: renderTranscript, hideChat: find.close,
+      readTurn: conversation.readTurn, goToTurn: conversation.goToTurn,
+      ended() {
+        const agent = host.rows.get(id);
+        return agent ? finished(agent) : host.online && view.detail !== undefined;
+      },
+      async copy(text) {
+        try {
+          await navigator.clipboard.writeText(text);
+          if (valid() && active === panel) undoNotice(tr("已复制"), null, 1400);
+        } catch {
+          if (valid() && active === panel) undoNotice(tr("无法写入剪贴板，请检查浏览器权限"), null, 3500);
+        }
+      },
+      focus() {
+        if (active !== panel && page === "panes" && form.hidden && valid() && panel.target === target)
+          focusPane(panel);
+      },
+      append: appendAnnotations,
+    });
+    function appendAnnotations(text: string, previous?: string) {
       if (!valid() || !host.online || panel.target !== target || !form.hidden || page !== "panes" ||
-          draft.mode !== "prompt" || draft.pending || draft.error || draft.deliveries?.length ||
+          draft.pending || draft.error || draft.deliveries?.length ||
           !acceptsDraft(panel)) {
         undoNotice(tr("此对话暂时无法编辑"), null, 3000);
         return false;
       }
-      if (new TextEncoder().encode(input.value ? input.value + "\n" + text : text).length > 32768) {
+      if (!previous && draft.mode !== "prompt") {
+        undoNotice(tr("请将发送方式切回“发消息”，再添加批注"), null, 3500);
+        return false;
+      }
+      // Only replace an unchanged, unambiguous copy on an explicit update.
+      const start = previous ? input.value.indexOf(previous) : -1;
+      const replace = start !== -1 && start === input.value.lastIndexOf(previous);
+      if (previous && !replace) return false;
+      const value = replace ? input.value.slice(0, start) + text + input.value.slice(start + previous.length)
+        : input.value ? input.value + "\n" + text : text;
+      if (new TextEncoder().encode(value).length > 32768) {
         undoNotice(tr("请缩短消息，最多 32 KiB"), null, 3000);
         return false;
       }
       focusPane(panel);
-      return addToDraft(panel, text);
-    });
+      if (replace) input.setSelectionRange(start, start + previous.length);
+      return addToDraft(panel, text, replace);
+    }
     const welcome = node(history, "div", "agentWelcome");
     icon(welcome, "chip");
     const greeting = node(welcome, "strong");
     const hint = node(welcome, "span");
+    function welcomeHint() {
+      if (!welcome.hidden) hint.textContent = tr(draft.reading?.enabled
+        ? "回复完成后，选中文字即可批注。批注先加入草稿，由你发送。"
+        : "发送消息，或把任务交给同一主机上的其他 Agent。");
+    }
+    top.addEventListener("change", welcomeHint);
     const activity = node(root, "div", "agentActivity");
     const jump = action(root, "agentReportJump", "", "up", () => view.showReport());
     const error = node(root, "output", "agentError");
@@ -831,6 +924,12 @@ export function initAgents() {
       return stateLabel(agent);
     }
 
+    function renderTranscript() {
+      const agent = host.rows.get(id);
+      const canReview = host.online && !!agent && !!host.capabilities.report_review && !draft.pending && !awaitingUpdate();
+      conversation.render(view.detail, canReview, canSummarize(agent));
+    }
+
     function render() {
       const agent = host.rows.get(id);
       const online = host.online;
@@ -841,22 +940,24 @@ export function initAgents() {
       if (mode.stamp !== options) {
         mode.stamp = options;
         loadChoices();
+        title(openFind, "在对话中查找");
       }
+      openFind.hidden = !view.detail?.messages.length;
       const accepted = awaitingUpdate();
       const postingPrompt = agent?.state === "idle" && draft.pending === "prompt";
       const label = progressLabel(agent, accepted, postingPrompt);
       if (state.textContent !== label) state.textContent = label;
       top.dataset.state = !online ? "offline" : postingPrompt || accepted ? "syncing" : agent?.state || "";
       const path = agent ? displayName(host, id, agent.profile) + " · " + agent.cwd : "";
-      if (location.textContent !== path) location.title = location.textContent = path;
-      end.hidden = !agent;
-      end.disabled = !online || !!draft.pending || !!accepted;
-      end.textContent = tr(done ? "删除对话" : "结束 Agent");
+      if (location.textContent !== path) {
+        location.title = path;
+        setCompactLabel(location, path, "file");
+      }
       plan(view.detail, agent);
       welcome.hidden = !live || !view.detail || !!view.detail.messages.length || postingPrompt || !!accepted;
       if (!welcome.hidden) {
         greeting.textContent = displayName(host, id);
-        hint.textContent = tr("发送消息，或把任务交给同一主机上的其他 Agent。");
+        welcomeHint();
       }
       if (agentReports.activity(activity, host, agent, peer, stateLabel)) {
         activity.stamp = null;
@@ -909,11 +1010,13 @@ export function initAgents() {
       renderControls();
       if (active === panel && editable !== (!composer.hidden && !input.readOnly))
         updateReviewPermission?.();
-      const canReview = online && !!agent && !!host.capabilities.report_review && !draft.pending && !accepted;
-      conversation.render(view.detail, canReview, canSummarize(agent));
-      reader.render(view.detail?.messages || [], agent?.turn,
-        !!agent && ((!finished(agent) && agent.state !== "idle" && agent.state !== "configuring") ||
-          view.detail?.revision !== agent.revision));
+      // Don't parse and follow a hidden copy of a long answer on each
+      // update. Chat catches up from the same snapshot when revealed.
+      if (!reader.showing()) renderTranscript();
+      if (!agent || !view.detail || view.detail.revision === agent.revision)
+        reader.render(view.detail?.messages || [],
+          !!agent && !finished(agent) && agent.state !== "idle" && agent.state !== "configuring",
+          !!view.detail?.truncated, view.detail?.summary_turn);
       if (picker?.dialog.open) picker.update();
       if (revealReport && view.detail) {
         const { report } = revealReport;
@@ -1054,19 +1157,18 @@ export function initAgents() {
       }))) return;
       await submit("cancel", { turn: agent.turn });
     }
-    async function endSession() {
-      const agent = host.rows.get(id);
-      if (!agent) return;
-      const remove = finished(agent);
+    async function endSession(agent, remove: boolean, current: () => boolean) {
       const accept = tr(remove ? "删除对话" : "结束 Agent");
       const detail = [
         displayHost(host.id), agent.cwd,
         tr(remove ? "从所有设备永久删除此对话。" : "结束这个进程，保留对话记录。"),
+        remove && agents.hasDraft(target) && tr("本页中未发送的草稿和批注也会删除。"),
         agent.delegated_to && tr(agent.manual_pending
           ? "协作对象会继续工作，但不再回报。已收到的报告会保留。"
           : "协作对象将继续工作，结果不再自动发送。"),
       ].filter(Boolean).join(" · ");
-      if (await askConfirm(end, { title: accept + " · " + displayName(host, id), detail, accept, danger: true }))
+      const button = panel.root.querySelector('[data-part="paneMenu"]');
+      if (await askConfirm(button, { title: accept + " · " + displayName(host, id), detail, accept, danger: true }) && current())
         await submit(remove ? "remove" : "end", { turn: agent.turn });
     }
     mode.onchange = () => {
@@ -1090,6 +1192,7 @@ export function initAgents() {
       const changed = draft.quote || draft.error || !!text.trim() !== !!draft.text.trim();
       agentDelivery.edit(draft);
       draft.text = text;
+      reader.edited(text);
       if (!draft.text) delete draft.quote;
       draft.error = "";
       if (changed) renderControls();
@@ -1124,8 +1227,29 @@ export function initAgents() {
       if (draft.quote && quotedDraft.reason(draft, host, target)) return reviewQuote();
       deliver();
     };
-    function deliver() {
+    let checkingCopy = false;
+    async function deliver() {
+      if (checkingCopy || !canSend()) return;
       const turn = host.rows.get(id).turn;
+      if (outdatedNotes(draft.reading)) {
+        const { text, mode, peer, peerTurn } = draft;
+        const connection = host.connection;
+        const copy = draft.reading.snapshot?.draft;
+        checkingCopy = true;
+        const ok = await askConfirm(send, {
+          title: tr("草稿仍含旧批注"),
+          detail: tr("批注已修改或删除。发送时将使用输入框中的文字。"),
+          accept: tr("仍发送当前草稿"),
+        });
+        checkingCopy = false;
+        if (!ok) return;
+        if (!canSend() || connection !== host.connection || turn !== host.rows.get(id)?.turn ||
+            text !== draft.text || mode !== draft.mode || peer !== draft.peer || peerTurn !== draft.peerTurn ||
+            copy !== draft.reading.snapshot?.draft) {
+          undoNotice(tr("草稿或目标已变化，请返回重新核对。"), null, 3000);
+          return;
+        }
+      }
       const peerId = draft.mode !== "prompt" && draft.peer;
       return submit(draft.mode === "grant" ? "prompt" : draft.mode, {
         text: draft.text, turn, ...(peerId && { target: peerId, target_turn: draft.peerTurn }),
@@ -1144,6 +1268,9 @@ export function initAgents() {
       session.dispose();
       completion.dispose();
       unsubscribe();
+      find.dispose();
+      openFind.remove();
+      panel.agentAction = null;
       reader.dispose();
       conversation.dispose();
       root.remove();

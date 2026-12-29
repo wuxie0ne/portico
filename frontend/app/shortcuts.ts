@@ -11,6 +11,7 @@ const storageKey = "portico.shortcuts." + (mac ? "mac" : "pc");
 const base = defaults(mac);
 let config = restore(null, mac);
 export const hint = (id: Action) => label(config.keys[id]);
+export const findKey = () => config.keys.find;
 
 export function shortcut(e: KeyboardEvent) {
   if (e.defaultPrevented || !(e.ctrlKey || e.metaKey || e.altKey)) return;

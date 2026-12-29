@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from playwright.async_api import async_playwright, expect
 
 from tests.ade_fixture import web_ade
-from tests.agents_e2e import chat, send, start
+from tests.agents_e2e import chat, choose_view, send, start
 from tests.ui import browser_env, delayed, sign_in
 
 
@@ -78,11 +78,10 @@ async def main():
         end = pane.locator("[data-kind=agent] li").last
         await expect(end).to_be_in_viewport()
         await expect(pane.locator(".agentMeta strong")).to_have_text("Idle")
-        mode = pane.locator(".agentView")
-        await mode.select_option("plannotator")
+        await choose_view(pg, "plannotator")
         reader = pane.frame_locator(".agentReading iframe").locator("#readerScroll")
         await expect(reader).to_contain_text("Section 159", timeout=15000)
-        await mode.select_option("chat")
+        await choose_view(pg, "chat")
         scroll = pane.locator(".agentScroll")
         await scroll.hover()
         # Keep the browser online. Hold the reply to the regular agent poll so
@@ -100,11 +99,15 @@ async def main():
             await pane.locator(".agentLatest").click()
             await expect(end).to_be_in_viewport()
             check("Latest")
-            await mode.select_option("plannotator")
+            await choose_view(pg, "plannotator")
             await reader.hover()
-            await wheel(pg, reader, 1)
-            await wheel(pg, reader, 1)
+            # We switched while following the end in Chat.
+            await expect(
+                reader.get_by_text("Section 159", exact=False).last
+            ).to_be_in_viewport()
             await wheel(pg, reader, -1)
+            await wheel(pg, reader, -1)
+            await wheel(pg, reader, 1)
             check("Reader")
 
 

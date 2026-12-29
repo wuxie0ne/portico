@@ -55,7 +55,7 @@ async def main(split, reader, many_hosts):
             await start(pg, "Reviewer", root)
         if reader:
             for mode in await pg.locator(".agentView").all():
-                await mode.select_option("plannotator")
+                await mode.locator('input[value="plannotator"]').check()
         cdp = await pg.context.new_cdp_session(pg)
         await cdp.send("Network.enable")
         await cdp.send(

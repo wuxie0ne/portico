@@ -39,5 +39,8 @@ export function addToDraft(pane, text, insert = false) {
     insert ? input.selectionEnd : end, "end");
   input.dispatchEvent(new Event("input", { bubbles: true }));
   input.focus({ preventScroll: true });
+  // preventScroll keeps the workspace still, but can also strand the
+  // caret below the visible lines after appending several annotations.
+  if (input.selectionEnd === input.value.length) input.scrollTop = input.scrollHeight;
   return true;
 }
