@@ -305,6 +305,7 @@ export const messages = Object.freeze({
   "请选择有提交记录的 Git 仓库": "Choose a Git repository with at least one commit.",
   "编辑任务": "Edit task",
   "正在启动，关闭窗口后可在任务列表查看进度": "Starting… You can close this window and check progress in Tasks.",
+  "正在启动，关闭窗口后可在智能体列表查看进度": "Starting… You can close this window and check progress in Agents.",
   "启动已中止，请核对工作目录": "Start interrupted. Check the working directory.",
   "工作树创建未确认，请检查分支和目录。未启动终端。": "Worktree creation unconfirmed. Check the branch and path. No terminal was started.",
   "启动结果未确认，请检查会话列表与目录，避免重复启动。": "Start unconfirmed. Check the session list and directory before starting again.",

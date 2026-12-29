@@ -41,11 +41,13 @@ async def pending_paste(pg, target):
 
 
 @asynccontextmanager
-async def delayed(pg, pattern):
+async def delayed(pg, pattern, *, method=None):
     """Hold one real response until the user has switched panes."""
     held, release = asyncio.Event(), asyncio.Event()
 
     async def delay(route):
+        if method and route.request.method != method:
+            return await route.continue_()
         response = await route.fetch()
         held.set()
         await release.wait()

@@ -14,7 +14,7 @@ import {
   assignSession,
   currentWorkspace,
   openNewTab,
-  saveLayout,
+  placeNewSession,
   selectTab,
   selectedTab,
   tabForTarget,
@@ -158,6 +158,23 @@ function nextTerminalLabel() {
 export async function createShell(host, key, cwd, label?) {
   return sessionRequest(host, { action: "create", label, key, cwd });
 }
+
+// The user can resume typing in the same pane before the host replies.
+// Cancel only the automatic switch. A submitted creation still has a result.
+function watchLaunch() {
+  const intent = new AbortController();
+  const leave = (event: Event) => {
+    if (event instanceof KeyboardEvent && event.repeat && event.defaultPrevented) return;
+    intent.abort();
+  };
+  const options = { capture: true, passive: true, signal: intent.signal };
+  for (const type of ["pointerdown", "keydown", "input", "compositionstart", "paste", "drop", "wheel", "portico-reader-activity"])
+    window.addEventListener(type, leave, options);
+  window.addEventListener("blur", leave, { signal: intent.signal });
+  document.addEventListener("visibilitychange", leave, options);
+  return intent;
+}
+
 export async function createSession(
   host = lastHost,
   {
@@ -202,17 +219,14 @@ export async function createSession(
     '#newSession,#addTab,#hosts h3 button,[data-part="start"],.startHere',
   );
   for (const b of controls) b.disabled = true;
+  const intent = watchLaunch();
 
   try {
     if (target && !cwd) cwd = await terminalDirectory(target);
     if (!unchanged()) return;
     const { cwd_verified, ...item } = await createShell(host, key, cwd, label);
     if (!form.hidden || !machine(host)?.available) return;
-    if (workspaces.includes(group)) {
-      assignSession(group, { host, ...item });
-      saveLayout();
-    }
-    const opened = unchanged();
+    const opened = placeNewSession(group, { host, ...item }) && unchanged() && !intent.signal.aborted;
     if (opened) {
       $("#search").value = "";
       if (split) splitPane(pane, split, false, false, ratio);
@@ -236,17 +250,23 @@ export async function createSession(
     updateActivity();
     if (opened && cwd_verified !== false) return { host, ...item };
   } catch (e) {
-    if (!unchanged()) return;
+    if (!form.hidden || !machine(host)?.available || deniedHosts.has(host)) return;
+    const message = e instanceof TypeError || e instanceof SyntaxError ? tr("结果未确认，请先刷新会话列表") : e.message;
+    if (!unchanged() || intent.signal.aborted) {
+      undoNotice(displayHost(host) + " / " + label + " · " + message, null, 6500);
+      return;
+    }
     const anchor =
       [...controls].find((b) => b.getClientRects().length) ||
       document.querySelector("main");
     confirmAction(anchor, {
       title: tr("新建失败 · ") + displayHost(host),
-      detail: e.message,
+      detail: message,
       accept: tr("重试"),
       run: () => createSession(host, { target, cwd, split, ratio, newTab, key, label }),
     });
   } finally {
+    intent.abort();
     creating = false;
     for (const b of controls) b.disabled = false;
   }

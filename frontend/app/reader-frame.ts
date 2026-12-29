@@ -65,7 +65,11 @@ export function mountReader(panel: HTMLElement, signal: AbortSignal, source: Rea
     channel.onmessage = ({ data }) => {
       if (signal.aborted || !frame.isConnected) return;
       if (data === "activity") {
-        if (!document.hidden && frame.getClientRects().length && !document.querySelector(":modal")) idleLock?.readerActivity();
+        if (!document.hidden && frame.getClientRects().length && !document.querySelector(":modal")) {
+          idleLock?.readerActivity();
+          // Scrolling a reader need not move keyboard focus into the frame.
+          window.dispatchEvent(new Event("portico-reader-activity"));
+        }
       } else if (data === "mounted") {
         clearTimeout(timeout);
         note.hidden = true;

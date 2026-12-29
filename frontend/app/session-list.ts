@@ -144,7 +144,7 @@ export async function list(host) {
     if (!res.ok) throw Error();
     const rows = await res.json();
     if (!h.isConnected) return;
-    h.firstChild.textContent = JSON.parse(res.headers.get("X-Host-Label"));
+    h.firstChild.textContent = displayHost(host, JSON.parse(res.headers.get("X-Host-Label")) || undefined);
     renderSessionTree(host, rows, header);
     paintActivity?.(host);
   } catch {

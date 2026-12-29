@@ -40,6 +40,8 @@ For a reliable copy, drag to select and check that **Copy** is enabled in the pa
 | Paste on a phone | Use **Write a message**, long-press in the text box and choose the system paste action. Review before inserting or sending. The terminal key bar’s **Paste** button goes directly to the terminal. Its Ctrl+C and Ctrl+V buttons send control characters to the program. |
 | Copy or paste in a draft or editor | Use the usual text field shortcuts. A draft holds pasted files until you confirm. Vim and tmux use their own registers or buffers for internal copy and paste. |
 
+Keep focus on the destination while the browser reads the clipboard. If you switch away, Portico cancels the pending paste even if you return to the same pane. Release a held key before typing in a new pane. This prevents the Enter used to open a session from also submitting a command there.
+
 Browser permissions can block menu clipboard access. Use the system paste shortcut if reading the clipboard is denied. Text from the active, focused, writable terminal can also reach the clipboard through OSC 52, for example from a configured editor, a shell tool or Pi. Portico ignores OSC 52 read requests. Inspect clipboard contents before pasting into a shell.
 
 ## Paste screenshots

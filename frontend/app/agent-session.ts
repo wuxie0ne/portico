@@ -4,7 +4,8 @@ import {
   choiceLabel, currentLabel, sessionUsage, windowLabel,
   type Category, type SessionDetails, type SessionOption,
 } from "../agents/session.ts";
-import { addSelectedContent, element, icon, inSelectPicker, localKey } from "./dom.ts";
+import { inSelectPicker } from "../keyboard/repeats.ts";
+import { addSelectedContent, element, icon, localKey } from "./dom.ts";
 import { tr } from "./i18n.ts";
 import { showPopup } from "./workspace.ts";
 

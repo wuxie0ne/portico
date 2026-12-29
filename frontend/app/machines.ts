@@ -45,8 +45,7 @@ const hostSection = (id) => document.querySelector<HTMLElement>(
 );
 // Keep the operator's name in Settings. Every destination, including a
 // permission card, must distinguish machines with the same visible name.
-function displayHost(id: string) {
-  const label = machine(id)?.label;
+function displayHost(id: string, label = machine(id)?.label) {
   if (!label) return tr("已移除");
   return fleet.hosts.some(other => other.id !== id && other.label === label)
     ? label + " · " + id : label;

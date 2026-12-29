@@ -113,6 +113,12 @@ async def settings(pg):
     await field.press("Space")
     await pg.keyboard.press("End")
     await expect(field.locator("option").last).to_be_focused()
+    # Native customizable selects give each option real keyboard focus.
+    # Holding an arrow still navigates inside the opened picker.
+    await pg.keyboard.down("ArrowUp")
+    await pg.keyboard.down("ArrowUp")
+    await pg.keyboard.up("ArrowUp")
+    await expect(field.locator("option").nth(-3)).to_be_focused()
     await pg.keyboard.press("Escape")
     await expect(field).to_be_focused()
     await expect(field).to_have_value(original)
@@ -170,6 +176,20 @@ async def same_names(pg, peer, root):
     await start(pg, "Review", root)
     await send(pg, "permission")
     labels = ["Studio · studio", "Studio · build"]
+    for key, label in zip(("studio", "build"), labels, strict=True):
+        header = pg.locator(f'#hosts section[data-host="{key}"] h3')
+        await header.click(button="right")
+        async with pg.expect_response(f"**/api/{key}/sessions"):
+            await pg.locator("#contextActions").get_by_text("Refresh sessions").click()
+        await expect(header.locator(".online")).to_have_count(1)
+        await expect(header).to_contain_text(label)
+    await pg.click("#quickOpen")
+    await pg.fill("#quickQuery", ">New session")
+    details = pg.locator("#quickResults [role=option] small")
+    await expect(details).to_have_text(labels)
+    await pg.fill("#quickQuery", ">New session build")
+    await expect(details).to_have_text([labels[1]])
+    await pg.keyboard.press("Escape")
     scope = chat(pg).locator(".agentScope")
     await expect(scope).to_have_text(f"{labels[0]} · {root}")
     await pg.locator(".agentAdd").click()

@@ -12,6 +12,8 @@ After signing in, select a running session in the sidebar or choose **New termin
 
 The sidebar lists sessions on each host. A **pane** shows one terminal or another view. Each **tab** holds up to four panes. A **workspace** groups related tabs and sessions across hosts. You can use **Unassigned** indefinitely.
 
+If you resume work while a new terminal is starting, it opens in the background. Look for the confirmation and select the session in the sidebar when ready. If the result is uncertain, refresh the host's session list before creating another terminal.
+
 | What you want | What to do |
 | --- | --- |
 | Leave a build running | Choose **−** or **Hide and keep running**. Reopen the terminal from its host or workspace. |
@@ -37,7 +39,7 @@ Portico saves a name such as **Terminal 1** on the host using the first unused n
 
 Click the terminal or the empty part of its title bar to type there. Dragging a divider keeps keyboard focus. Only the focused writable Ghostty terminal shows a cursor. An application can still hide it or choose a steady cursor. Opening search, drafting a message or leaving the browser hides the terminal cursor until focus returns.
 
-When two [managed conversations](agents.md) on a host have the same name, a short ID distinguishes them in the sidebar, pane, quick switcher and recipient list. You can search by that ID. Switching to a file or agent never requests terminal input.
+When two hosts share a name, check the host ID beside the label. When two [managed conversations](agents.md) on a host have the same name, a short ID distinguishes them in the sidebar, pane, quick switcher and recipient list. You can search by that ID. Switching to a file or agent never requests terminal input.
 
 ### Find and organize sessions
 
@@ -58,7 +60,7 @@ While you choose a session, live updates keep surviving results in place. If the
 
 | Mode | Prefix | What to look for |
 | --- | --- | --- |
-| Sessions | Leave blank | A name, workspace, tab, host, conversation title, folder or program |
+| Sessions or All | Leave blank | A name, workspace, tab, host, conversation title, folder, program or [open file](files.md#browse-and-edit-files) |
 | Commands | `>` | Actions available for the current pane, including **Keyboard shortcuts** |
 | Blocked | `!` | Sessions waiting for a response or reporting an error |
 | Programs | `@` | Foreground programs |

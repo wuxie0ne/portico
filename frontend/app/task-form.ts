@@ -9,12 +9,9 @@ import { activeHosts, displayHost, machine } from "./machines.ts";
 import { allActivity, workInfo } from "./overview.ts";
 import { terminalDirectory, undoNotice } from "./sessions.ts";
 import {
-  assignSession,
   currentWorkspace,
   layoutReady,
-  saveLayout,
-  tabForTarget,
-  unassigned,
+  placeNewSession,
   workspaceOf,
   workspaces,
 } from "./tabs.ts";
@@ -520,15 +517,7 @@ export function initTaskForm() {
           return;
         }
       }
-      if (
-        linked &&
-        workspaces.includes(group) &&
-        workspaceOf(started) === unassigned &&
-        !tabForTarget(started, unassigned)
-      ) {
-        assignSession(group, started);
-        saveLayout();
-      }
+      if (linked) placeNewSession(group, started);
       if (!dialog.open || original !== entry) return;
       const view = source;
       dialog.close();

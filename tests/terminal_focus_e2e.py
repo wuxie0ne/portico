@@ -82,6 +82,60 @@ async def resume_login(pg):
     await assert_page_input(pg, True, 2)
 
 
+async def repeats(pg, root):
+    host = HostClient(root / "host.sock")
+    left, right = root / "left", root / "right"
+    first, second = await launch(host, left), await launch(host, right)
+    for path in (left, right):
+        (path / "go").touch()
+    await sign_in(pg, "en")
+    await session_button(pg, first).press("Enter")
+    await ready(pg, first, False)
+    await pg.click("#splitX")
+    await session_button(pg, second).focus()
+    key = pg.keyboard
+    await key.down("Enter")
+    await ready(pg, second, False)
+    active = pg.locator("article.focused .terminalInput")
+    await expect(active).to_be_focused()
+    await key.down("Enter")
+    await key.up("Enter")
+    await key.press("r")
+    await received(right, b"r")
+
+    # Repetition is normal input in one PTY, even for Enter. Moving across
+    # a split, or leaving the original control and returning, ends it.
+    screens = pg.locator('article [data-part="screen"]')
+    await screens.first.click(position={"x": 40, "y": 40})
+    await key.down("Enter")
+    await key.down("Enter")
+    await received(left, b"\r\r")
+    await screens.last.click(position={"x": 40, "y": 40})
+    await key.down("Enter")
+    await key.up("Enter")
+    await key.down("a")
+    search = pg.locator("#search")
+    await search.focus()
+    await key.down("a")
+    await expect(search).to_have_value("")
+    await screens.last.click(position={"x": 40, "y": 40})
+    await key.down("a")
+    await key.up("a")
+    await key.press("Enter")
+    await received(right, b"ra\r")
+    await received(left, b"\r\r")
+
+    toggle = pg.locator("#terminalInputToggle")
+    await toggle.focus()
+    for _ in range(3):
+        await key.down("Enter")
+    await key.up("Enter")
+    await assert_page_input(pg, False, 2)
+    await toggle.press("Space")
+    await assert_page_input(pg, True, 2)
+    await received(right, b"ra\r")
+
+
 async def exercise(pg, root, enabled):
     host = HostClient(root / "host.sock")
     left, right = root / "left", root / "right"
@@ -182,6 +236,11 @@ async def main():
         async_playwright() as p,
         await p.chromium.launch(env=browser_env()) as browser,
     ):
+        async with (
+            web_ade({}) as (root, _),
+            await browser.new_page(viewport={"width": 1366, "height": 840}) as pg,
+        ):
+            await repeats(pg, root)
         for enabled in (True, False):
             async with (
                 web_ade({}) as (root, _),

@@ -1,5 +1,6 @@
 import { displayPath, parentPath, pathHint } from "../files/paths.ts";
 import { actions as actionTitles, ids, type Action } from "../keyboard/bindings.ts";
+import { guardRepeatedKeys } from "../keyboard/repeats.ts";
 import { messages } from "../i18n/messages.ts";
 import { matchesSearch, searchable, searchTerms } from "../workspace/session-search.ts";
 import { isAgent, isResource, isTerminal, paneKey, samePane } from "../workspace/target.ts";
@@ -485,7 +486,7 @@ export function initCommands() {
         }
       }
       for (const h of activeHosts())
-        add("新建会话", "plus", () => createSession(h.id), h.label, "", "", h);
+        add("新建会话", "plus", () => createSession(h.id), displayHost(h.id), "", "", h);
       if (!small.matches)
         add("工作区布局预设", "split", () => openPresetDialog?.());
       add("活动总览", "activity", () => $("#overviewOpen").click());
@@ -690,7 +691,8 @@ export function initCommands() {
         const detail = apps ? row.programDetail : row.detail;
         if (detail) {
           const sub = name.nextElementSibling || element("small", "", label);
-          if (sub.textContent !== detail) sub.textContent = detail;
+          if (row.command === "新建会话") setCompactLabel(sub, detail);
+          else if (sub.textContent !== detail) sub.textContent = detail;
         } else name.nextElementSibling?.remove();
         option.title = [title, detail, row.pathDetail].filter(Boolean).join("\n");
         const check = option.lastElementChild.tagName === "I" ? option.lastElementChild : null;
@@ -835,37 +837,28 @@ export function initCommands() {
       else if (e.key === "Enter" && (!e.shiftKey || rows[selection]?.path)) {
         if (!e.repeat) {
           // Auto-repeat still belongs to this dialog after focus has moved.
-          held.add(e.code);
+          consumeRepeats(e);
           accept(e.shiftKey);
         }
       } else return;
       e.preventDefault();
     };
 
-    // A held key can outlive a focus change. Consume its repeats until release,
-    // even if a new pane, dialog or terminal now receives keyboard events.
-    const held = new Set<string>();
-    window.addEventListener("keyup", e => held.delete(e.code), true);
-    window.addEventListener("blur", () => held.clear());
+    const consumeRepeats = guardRepeatedKeys(surface =>
+      !!active?.term && !active.term.options.disableStdin && active.root.contains(surface));
     window.addEventListener("keydown", e => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (e.repeat && held.has(e.code)) {
-        e.preventDefault();
-        e.stopPropagation();
-        return;
-      }
-      if (!e.repeat) held.delete(e.code);
+      const target = e.target instanceof Element ? e.target : null;
       const action = shortcut(e);
       if (!action || !form.hidden || $("main").hidden ||
           document.querySelector("dialog[open]:not(.terminalDraft),:popover-open") ||
           !$("#contextActions").hidden) return;
-      const target = e.target instanceof Element ? e.target : null;
       const local = target?.closest(".cm-editor, input, select, textarea:not(.terminalInput), [contenteditable]:not(.terminalSurface)");
       if (local && !(action === "composer" && target.closest(".terminalDraft")) &&
           !(action === "find" && target.closest(".terminalFind, .conversationFind"))) return;
       // A binding belongs to the workspace even when its target is temporarily
       // unavailable. Never leak it to a running program as a fallback.
-      held.add(e.code);
+      consumeRepeats(e);
       e.preventDefault();
       e.stopPropagation();
       if (e.repeat) return;

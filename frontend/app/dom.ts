@@ -1,14 +1,7 @@
+import { inSelectPicker } from "../keyboard/repeats.ts";
 import { setMessage } from "./i18n.ts";
 
 export const $ = (s) => document.querySelector(s);
-
-// Customizable select pickers focus their options. Some system pickers
-// instead deliver keystrokes to the open select itself.
-export function inSelectPicker(event: Event) {
-  const target = event.target;
-  return target instanceof HTMLOptionElement ||
-    (target instanceof HTMLSelectElement && target.matches(":is(:open)"));
-}
 
 // A modified keystroke must not fall through to a widget's plain-key action.
 export function localKey(e: KeyboardEvent, modifier?: "Shift" | "Ctrl" | "Meta" | "Alt" | "Ctrl+Meta") {

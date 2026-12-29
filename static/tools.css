@@ -238,7 +238,7 @@ kbd {
   font-size: 14px;
   font-weight: 550;
 }
-#quickResults b.compactLabel,
+#quickResults :is(b, small).compactLabel,
 .attentionRow small.compactLabel {
   display: flex;
 }

@@ -8,7 +8,7 @@ import { tr } from "./i18n.ts";
 import { displayHost } from "./machines.ts";
 import { workInfo } from "./overview.ts";
 import { undoNotice } from "./sessions.ts";
-import { assignSession, currentWorkspace, saveLayout, workspaces } from "./tabs.ts";
+import { currentWorkspace, placeNewSession } from "./tabs.ts";
 import { active, currentTarget, small, visitPane } from "./workspace.ts";
 
 let agentUI;
@@ -69,7 +69,7 @@ export function initAgentDialog() {
     const form = node(dialog, "form");
     const header = node(form, "header");
     const label = node(header, "h2", "", tr(heading));
-    title(action(header, "", "", "x", () => dialog.close()), "取消");
+    const close = action(header, "", "", "x", () => dialog.close());
     const fields = node(form, "fieldset");
     const field = (name, tag = "input") =>
       node(node(fields, "label", "", tr(name)), tag);
@@ -143,6 +143,7 @@ export function initAgentDialog() {
       const caption = recovering ? "找回对话" : heading;
       label.textContent = tr(caption);
       title(dialog, caption);
+      title(close, fields.disabled ? "后台继续" : "取消");
       dialog.classList.toggle("recovering", recovering);
       cwd.placeholder = tr(recovering ? "输入绝对路径或 ~" : "留空使用主目录");
       changeMode.hidden = !!setupOpen || (!recovering && (selectPeer || !enabled || !host.capabilities.recovery));
@@ -153,7 +154,8 @@ export function initAgentDialog() {
       submit.disabled = fields.disabled || !enabled || !!query ||
         (recovering && (page ? !token : !cwd.value.trim() || !host.capabilities.recovery));
       effect.textContent = tr(
-        !host || host.online === false ? "主机暂时不可用，请检查连接或切换主机。"
+        fields.disabled ? "正在启动，关闭窗口后可在智能体列表查看进度"
+          : !host || host.online === false ? "主机暂时不可用，请检查连接或切换主机。"
           : !host.online ? "加载中…"
           : !profile.value ? "请选择 Agent 程序"
             : recovering && !host.capabilities.recovery ? "此主机不支持找回对话。"
@@ -309,6 +311,11 @@ export function initAgentDialog() {
           ...(recovering && { token }), ...(nickname && { name: nickname }),
         });
       } catch (error) {
+        if (host.lifetime.signal.aborted) return;
+        if (!dialog.open) {
+          undoNotice(displayHost(host.id) + " · " + (nickname || profile.value) + " · " + failure(error.message), null, 8000);
+          return;
+        }
         fields.disabled = false;
         changed(false);
         reset(error.message);
@@ -316,13 +323,10 @@ export function initAgentDialog() {
       }
       if (host.lifetime.signal.aborted) return;
       const target = destination(host, started);
-      if (workspaces.includes(group)) {
-        assignSession(group, target);
-        saveLayout();
-      }
-      if (!dialog.open) return;
-      dialog.close();
-      if (currentWorkspace !== group || active !== origin ||
+      const placed = placeNewSession(group, target);
+      const waiting = dialog.open;
+      if (waiting) dialog.close();
+      if (!waiting || !placed || document.hidden || currentWorkspace !== group || active !== origin ||
           origin?.generation !== generation) {
         undoNotice(tr("已新建会话 · ") + displayHost(host.id) + " / " +
           displayName(host, started.id, started.name), null, 5000);

@@ -93,6 +93,16 @@ export function tabForTarget(target, group = currentWorkspace) {
   return locatePane(target, group)?.tab;
 }
 
+// The session feed can arrive before the create response. A tab opened or
+// moved in the meantime already has an owner, even in Unassigned.
+export function placeNewSession(group, target) {
+  if (!workspaces.includes(group) || workspaceOf(target) !== unassigned ||
+      tabForTarget(target, unassigned)) return false;
+  assignSession(group, target);
+  saveLayout();
+  return true;
+}
+
 // Session actions can target an unmounted tab even after cache eviction.
 export function updateBackgroundTabs(matches, label?) {
   if (label == null) terminalCache.invalidate(matches);

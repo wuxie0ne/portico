@@ -26,6 +26,8 @@ One local switch gates keyboard, paste and draft submission across the page. The
 
 The gateway derives the stream’s required `local_input` selector from the terminal ID. A ready stream permits typing on the focused pane if the page switch is on. Switching tabs or locking a page does not send an access request. A disconnected stream can never hold input for a replacement connection.
 
+Creating a terminal and opening it are independent. The host can publish the session before acknowledging creation. [Keep an existing placement](../../frontend/app/tabs.ts) and let the user continue in the current pane if they resumed work while waiting. The [launch checks](../../tests/launch_focus_e2e.py) hold a real reply during typing and a manual workspace move. The [focus checks](../../tests/terminal_focus_e2e.py) cover late input grants and keys held across controls.
+
 Parking a viewer sends a one-way visibility update. The hidden viewer releases size control and stops answering device queries. Returning does not wait for a response. Multiple active clients may type concurrently, so user input can interleave. A single renderer answers automatic terminal queries. Revisit coordination if the product adds shared operator roles or exclusive writers.
 
 With latency display enabled, two high RTT samples or a persistent send queue highlight local drafting. A short underline marks local input dispatch. Traffic and pongs can come from unrelated output, so the mark expires on a timer and conveys no delivery guarantee. Mobile quick choices briefly disable only the tapped button. Interrupts, Escape and physical keys remain repeatable.

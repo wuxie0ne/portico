@@ -1,3 +1,4 @@
+import { guardRepeatedKeys } from "../frontend/keyboard/repeats.ts";
 import { readerReady, type ReaderDocument, type ReaderDraft } from "../frontend/transport/reader.ts";
 export type { ReaderDraft } from "../frontend/transport/reader.ts";
 
@@ -9,6 +10,7 @@ interface Review extends ReaderDocument {
 // host never has to post a private snapshot to a wildcard target.
 export function connectReader(mount: (review: Review) => void) {
   if (window.parent === window.self) return;
+  guardRepeatedKeys();
   const { port1, port2 } = new MessageChannel();
   const post = (message: unknown) => port1.postMessage(message);
   port1.onmessage = ({ data }: MessageEvent<ReaderDocument>) => {
