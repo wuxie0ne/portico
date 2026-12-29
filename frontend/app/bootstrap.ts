@@ -7,6 +7,7 @@ import { idleLock } from "./idle.ts";
 import { layoutSync } from "./layout-sync.ts";
 import { fleet, setFleet } from "./machines.ts";
 import { paintActivity } from "./overview.ts";
+import { configureInboxes } from "./plannotator.ts";
 import { makePane } from "./pane.ts";
 import { refresh } from "./session-list.ts";
 import { createSession, updateNewSession } from "./sessions.ts";
@@ -71,6 +72,7 @@ export async function bootstrap(attempt = 0) {
   if (!form.hidden) return;
   $("main").hidden = false;
   prepareTerminalFonts();
+  configureInboxes(initial.plannotator);
   setFleet(initial.fleet);
   const layout = layoutSync.load(initial.layout);
   const restored = restoreLayout(layout);

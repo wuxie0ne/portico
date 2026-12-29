@@ -82,6 +82,12 @@ A user should be able to follow a report from a phone through the same accelerat
 
 A sandbox that runs scripts without same-origin access can lose the strict login cookie on subrequests. Keep the main login unchanged. Require an explicit trust decision for the selected directory and use a separate read-only cookie scoped to one preview. Some browsers may block that cookie. Revisit the approach if [multi-page report tests](../tests/documents_e2e.py) fail on supported devices. Never grant both scripts and same-origin access to a report.
 
+## Keep Inbox independent of a terminal
+
+A reader can return to a design after its authoring session ends. Open [Plannotator](plannotator.md) on demand in the existing inspector or a separate tab. Keep the frame local to the page and allow only operator-configured origins. Closing an inspector never ends a harness session. A thread can outlive that session.
+
+[Upstream framing](https://github.com/backnotprop/plannotator/issues/3299) preserves the original review and delivery controls. A [hosted browser](https://github.com/pingdotgg/t3code/blob/main/docs/user/browser.md) would add a browser runtime and an input and image stream to the execution host. Direct access requires separate authentication and cannot expose the frame's selection or idle activity to Portico. Revisit this trade-off if trusted browser access proves impractical across devices or upstream offers a supported thread handoff. Keep review feedback out of the terminal input path.
+
 ## Recording the next decision
 
 When a real workflow changes, update the relevant section in the same change. State the user constraint, what was chosen, the cost someone pays and the evidence that would justify reconsideration. Link the implementation and a test or measurement. Put a decision affecting only one subsystem in its own design note. Keep proposed work in [direction](direction.md) and superseded implementation details in Git.

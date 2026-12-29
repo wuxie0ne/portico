@@ -1,5 +1,9 @@
 // Only UI labels are translated. Keep host data out of this dictionary.
 export const messages = Object.freeze({
+  "打开 Plannotator": "Open Plannotator",
+  "在面板中打开": "Open in panel",
+  "在新标签页打开": "Open in new tab",
+  "展开或还原面板": "Expand or restore panel",
   "PDF 页码": "PDF page number",
   "放大": "Zoom in",
   "缩小": "Zoom out",

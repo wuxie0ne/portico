@@ -28,13 +28,12 @@ Follow the [workspace guide](guide.md) to open a terminal, switch sessions, arra
 | Inspect a change, edit a file or copy between machines | [Files and Git](files.md) |
 | Reach a TCP service on an execution host | [Port forwarding](guide.md#forward-a-tcp-port) |
 | Track a goal, run checks and review a result | [Tasks](tasks.md) |
+| Review an Inbox with or without a running agent | [Plannotator](plannotator.md) |
 | Configure a local agent program and manage conversations and approvals | [Optional agents](agents.md) |
 
 ## Understand and change Portico
 
 For a browser UI change, consult the [page design review](page-design.md).
-
-For an independent review workflow under evaluation, see the [Plannotator Inbox experiment](plannotator.md).
 
 1. Start with [product priorities](direction.md) and [the reasons behind major choices](decisions.md).
 2. Trace ownership and failure boundaries in the [architecture](architecture.md). Follow its subsystem links for implementation details or read the [protocol](protocol.md) for the gateway and host contract.

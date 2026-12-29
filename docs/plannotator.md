@@ -1,17 +1,71 @@
-# Plannotator Inbox workspace experiment
+# Review work in Plannotator
 
-[Product direction](direction.md) · [Page design](page-design.md) · [Upstream Inbox](https://plannotator.ai/docs/reference/inbox/)
+[User guide](guide.md) · [Gateway configuration](setup.md#configuration) · [Upstream Inbox](https://plannotator.ai/docs/reference/inbox/)
 
-Can someone review a document, ask for a revision and inspect the result without returning to the terminal between turns? Can they reopen it after the agent exits? A local experiment demonstrated both paths with synthetic data. Portico does not yet ship an Inbox pane.
+Open a document or resume a review without launching a terminal or agent. Plannotator owns its Inbox, history, drafts and connections to coding tools. Portico opens the configured destination in your browser. The feature is off until the gateway operator adds an entry.
 
-## What to try
+## Open an Inbox
 
-1. Run [Plannotator 0.29.60](https://github.com/backnotprop/plannotator/releases/tag/v0.29.60) in a private home with a disposable project. Use a clean environment without account credentials or inherited session IDs. Set `PLANNOTATOR_INBOX_CONNECT=0`, `PLANNOTATOR_INBOX_NOTES=0`, `PLANNOTATOR_BROWSER=none` and `PLANNOTATOR_SHARE=disabled`. Start `plannotator inbox --no-open` and open the printed loopback address. Keep this instance separate from existing profiles.
-2. From that project, use `plannotator inbox call send_message` with a JSON object containing a subject, body and Markdown attachment. Select a sentence and add a comment. Check the draft in another browser context before pressing Send. Read it back with `plannotator inbox call read_thread` and the returned `thread_id`. Script messages need an explicit read.
-3. Revise the file and attach it again using the person's message ID as `reply_to`. Include a [choice](https://plannotator.ai/docs/guides/questions/) to implement or keep discussing. Check the answer before implementing. Send the tested change back to the same thread. Restart Inbox and reopen the thread without an agent.
-4. For active delivery, run an interactive Codex TUI with a disposable local Responses fixture and a session-only stdio MCP server running `plannotator inbox mcp`. Inbox must find the same Codex executable and profile. Keep the TUI idle after its first message. Reply in the browser, have the fixture request another attachment in the same thread, then annotate it. Check both new user turns at the fixture. A browser delivery label alone cannot establish that a turn ran.
+Choose **Settings → Hosts and gateway → Plannotator**, type `>plannotator` in Quick switch or choose the Plannotator tab in the inspector. Check the name and address before opening a destination. Switching terminals never redirects an open Inbox.
 
-## Observations
+- **Open in panel** loads the Inbox alongside your work. Use the inspector controls to dock or float it, drag the divider to resize it, or expand it to read a long document. Hiding the panel or switching inspector tabs keeps this browser page's frame alive.
+- **Open in new tab** opens the configured root. Use it for an independently authenticated site, for a longer review or when embedding is blocked. In the panel, the reload control returns to the root and the back arrow closes the view. Neither control stops Inbox or an agent.
+- **Lock and recovery**. A cross-origin frame's keyboard and pointer events do not reset Portico's idle timer. Locking Portico, signing out or reloading the page unloads the frame. Recovery of unsent work depends on Plannotator. Sign out of any separate Inbox window independently.
+
+If you see a blank or refused frame, open the address in a separate tab. Check the instance, sign-in and both frame policies. Portico cannot read a cross-origin page's status or current thread. Do not resubmit a reply until you have checked the original thread.
+
+## Configure a local instance
+
+1. Start the [official Inbox](https://plannotator.ai/docs/reference/inbox/) on the browser computer. For a trial, set `PLANNOTATOR_INBOX_CONNECT=0` and `PLANNOTATOR_INBOX_NOTES=0` before the first start to opt out of automatic harness registration and instruction-file updates. Run `plannotator inbox --no-open` and note its address.
+2. Merge the following entry into the [gateway configuration](setup.md#configuration). Substitute the printed port. Keep the Portico address on `127.0.0.1` and the Inbox address on `localhost` so they have different cookie hosts.
+
+   ```json
+   {
+     "ade_plannotator": [
+       {"name": "Studio", "origin": "http://localhost:39015", "embed": true}
+     ]
+   }
+   ```
+
+3. In the corresponding Plannotator profile's `~/.plannotator/config.json`, merge the exact **Portico** origin into the trusted parents. Substitute your gateway port.
+
+   ```json
+   {"inboxFrameAncestors": ["http://127.0.0.1:17835"]}
+   ```
+
+4. Restart that Inbox and gateway when convenient, sign in again and check the displayed host before sending feedback. If the Inbox port changes, update the gateway entry. Remove both entries and restart to withdraw the integration.
+
+Only allow a parent you trust to display controls honestly. Keep the origins separate even when the services run on the same machine. A port number alone does not isolate cookies.
+
+## Reach it from another device
+
+A local address always refers to the browser machine. Portico omits local entries on the private HTTPS gateway. If you access a loopback gateway through an SSH tunnel, check the browser-side mapping before opening a local Inbox.
+
+For another device, add a dedicated HTTPS address that the browser can reach and authenticate independently. For example, a link-only destination can use `{"name":"Studio remote","origin":"https://inbox.example.net"}`. Portico does not proxy requests, start listeners or pass your login to Inbox. [TCP forwarding](guide.md#forward-a-tcp-port) alone does not authenticate clients.
+
+- Keep the default link-only mode for the official tailnet and device endpoints. They do not accept the local frame allowlist. Use a different hostname from the Portico gateway.
+- For an existing independently authenticated HTTPS deployment serving the local Inbox window, check [upstream framing support](https://github.com/backnotprop/plannotator/issues/3597). Allow the exact HTTPS Portico parent with `inboxFrameAncestorsRemote` on the Inbox side, then set `embed` to true on the corresponding gateway entry. Confirm the proxy enforces authentication, preserves the upstream security checks and supports browser sessions in a frame. Keep a standalone link when third-party cookie policies or the identity provider prevent this.
+
+The gateway accepts up to 16 unique names and origins. Use a bare HTTPS DNS origin or an explicit local `http://localhost:port`. Omit credentials, paths, query parameters and fragments. No entry is opened automatically on login.
+
+## Work with an agent
+
+Use the [Codex MCP](https://plannotator.ai/inbox/agents/codex/) or [Pi extension](https://plannotator.ai/inbox/agents/pi/) integration separately if you want live replies. Keep one thread per task and attach revised files in that thread. When a terminal conversation changes the plan, reconcile previous annotations and retire outdated questions. A reply can start another turn. Keep execution approvals in the harness and distinguish discussion from authorization to change files.
+
+## Verification
+
+Run `mise run check plannotator` for an isolated browser test with a real terminal and a simulated Inbox origin. It checks explicit opening, keyboard isolation at the PTY, selection, draft continuity, phone controls and logout.
+
+For the optional real round trip after [test setup](testing.md#browser-and-protocol-scenarios), use a downloaded Plannotator binary. The test creates temporary gateway, host, core and Inbox state. It selects text, sends a Chinese comment, reads it through the CLI and posts a follow-up in the same thread.
+
+```sh
+mise run browser-build
+PLANNOTATOR_TEST_BIN=/absolute/path/to/plannotator mise exec -- python -m tests.plannotator_live
+```
+
+Append `--explore` for a manual local trial. Follow the printed sign-in instructions in another terminal. The sample thread has no agent. Stopping the trial discards its temporary state. Do not use it for work you want to keep.
+
+## Earlier delivery experiment
 
 | Exercise | Observed on Linux arm64 with headless Chromium |
 | --- | --- |
@@ -21,13 +75,3 @@ Can someone review a document, ask for a revision and inspect the result without
 | Cross-origin frame | A disposable local parent on another port failed by default. After allowing its exact origin in `inboxFrameAncestors` and restarting Inbox, an in-frame reply appeared once in the script thread. A parent fetch could not read the Inbox page. The test origin was removed. |
 
 One short launcher check ended after handoff before a model request was observed. A repeat with a fresh profile and a longer wait confirmed delivery. This is insufficient evidence for a latency guarantee. Test busy and closed sessions, interrupted delivery, competing TUI edits, real devices and [Pi](https://plannotator.ai/inbox/agents/pi/) separately.
-
-## Proposed workspace behavior
-
-Give Inbox its own optional workspace pane, reachable through Quick switch by host even with zero terminals or agents. Show the host and project with the thread. Keep the original terminal available for commands, permissions and recovery. Closing the pane should leave the Inbox and harness running. An unavailable instance should show its identity and a retry or independent open action. Never launch an agent as a side effect of reading.
-
-Keep documents in the project and discussion in Inbox. Tie each review to a revision. When the TUI changes the plan, retire stale questions and reconcile older annotations before editing. A reply can start a turn. Treat discussion, permission to revise a document and permission to run a change separately. Preserve harness approval checks. Never inject replies into a terminal or automatically retry uncertain delivery.
-
-Start with an independent tab. The [gateway browser policy](../server/internal/web/auth.go) currently excludes external frames. [Upstream framing](https://github.com/backnotprop/plannotator/blob/v0.29.60/docs/agent-guides/inbox-phones-and-security.md) requires explicit trust in the embedding origin and applies only on the local window port. It grants no parent API access. An allowed parent can visually cover controls. A remote browser's loopback may reach a different machine, and [TCP forwarding](guide.md#forward-a-tcp-port) does not inherit Portico login.
-
-Revisit embedding when we can verify the instance on the intended host from a second device, restrict both origins, and restore the same thread without exposing an unauthenticated listener. Reject a prototype if switching hosts redirects a reply, a remount loses a draft, or frame focus sends a key to the terminal. Until then, keep the independent page available and leave the ADE agent protocol unchanged.

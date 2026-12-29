@@ -212,3 +212,64 @@
     box-shadow: 0 1px var(--rule);
   }
 }
+
+/* Inbox keeps its own browsing context while another inspector is visible. */
+#plannotatorPane {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+#plannotatorList {
+  overflow: auto;
+  padding: 0 16px;
+}
+#plannotatorList > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-block: 16px;
+  border-bottom: 1px solid var(--rule);
+}
+#plannotatorPane :is(bdi, small) {
+  display: block;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+#plannotatorPane bdi { font-weight: 600; }
+#plannotatorPane small { color: var(--sub); }
+#plannotatorList small { margin-bottom: 6px; }
+#plannotatorBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 13px;
+}
+#plannotatorBar div {
+  flex: 1;
+  min-width: 0;
+}
+#plannotatorPane iframe {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: none;
+}
+@container inspector (width < 530px) {
+  #plannotatorTab span { display: none; }
+  #inspectorHead:has(#plannotatorTab:not([hidden])) { flex-wrap: wrap; }
+  #inspectorTabs:has(#plannotatorTab:not([hidden])) { flex-basis: auto; }
+}
+@media (max-width: 760px), (pointer: coarse) and (max-width: 960px) {
+  #filesDialog[data-inspector="plannotator"] #inspectorHead { display: flex !important; }
+  #filesDialog[data-inspector="plannotator"] :is(#inspectorDock, #inspectorTabs [data-tab="details"]) { display: none; }
+  #plannotatorOpen, #plannotatorPane button,
+  #filesDialog[data-inspector="plannotator"] #inspectorHead button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

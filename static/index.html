@@ -428,11 +428,22 @@
                 <button role="tab" data-tab="files" aria-selected="true">文件</button>
                 <button role="tab" data-tab="changes" aria-selected="false">变更</button>
                 <button role="tab" data-tab="details" aria-selected="false">详情</button>
+                <button id="plannotatorTab" role="tab" data-tab="plannotator" aria-selected="false" aria-controls="plannotatorPane" data-icon="inbox" title="Plannotator" hidden><span>Plannotator</span></button>
               </div>
               <bdi id="inspectorOrigin" hidden></bdi>
               <button id="inspectorPane" data-icon="split" title="在独立窗格中打开" hidden></button>
               <button id="inspectorDock" data-icon="pin" title="停靠在窗格旁"></button>
               <button id="inspectorClose" data-icon="x" title="收起面板"></button>
+            </div>
+            <div id="plannotatorPane" hidden>
+              <div id="plannotatorList"></div>
+              <div id="plannotatorBar" hidden>
+                <button id="plannotatorBack" data-icon="back" title="关闭视图"></button>
+                <div><bdi id="plannotatorIdentity"></bdi><small id="plannotatorOrigin"></small></div>
+                <button id="plannotatorReload" data-icon="refresh" title="重新打开入口页"></button>
+                <button id="plannotatorExternal" data-icon="external" title="在新标签页打开"></button>
+                <button id="plannotatorExpand" class="desktop" data-icon="zoom" aria-pressed="false" title="展开或还原面板"></button>
+              </div>
             </div>
             <div id="filesPane">
               <div id="fileDock">
@@ -660,6 +671,7 @@
                 <button id="portsOpen" data-icon="network" aria-controls="ports">
                   <span>端口转发</span><i data-icon="right"></i>
                 </button>
+                <button id="plannotatorOpen" data-icon="inbox" aria-controls="plannotatorPane" hidden>Plannotator</button>
                 <button id="pairOpen" data-icon="plus" hidden>添加 ADE 主机</button>
               </div>
               <div id="machineBody">

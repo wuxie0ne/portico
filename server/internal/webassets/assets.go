@@ -196,7 +196,7 @@ func (a *assets) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.Set("Content-Type", "text/plain; charset=utf-8")
 	}
 	if ext == ".html" || ext == ".js" || ext == ".css" || ext == ".wasm" {
-		h.Set("Vary", "Accept-Encoding")
+		h.Add("Vary", "Accept-Encoding")
 		if r.Header.Get("Range") == "" {
 			header := r.Header.Get("Accept-Encoding")
 			switch {

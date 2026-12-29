@@ -9,6 +9,7 @@ import { countLabel, setMessage, tr } from "./i18n.ts";
 import { inspectorLayout } from "./inspector.ts";
 import { activeHosts, displayHost, machine } from "./machines.ts";
 import { draggablePath, fileReference, pathActions } from "./paths.ts";
+import { inboxExpanded } from "./plannotator.ts";
 import { resources } from "./resources.ts";
 import { createSession, terminalDirectory } from "./sessions.ts";
 import { layoutReady } from "./tabs.ts";
@@ -1420,7 +1421,7 @@ export function initFiles() {
       folder = "";
       host = null;
       tree.replaceChildren();
-      if (shown) openPath(null, picker.value);
+      if (shown && activeInspector === "files") openPath(null, picker.value);
     }
     drawTabs();
     if (tab) show(tab);
@@ -1431,12 +1432,14 @@ export function initFiles() {
   const filesPane = $("#filesPane"),
     changesPane = $("#changesPane"),
     detailsPane = $("#detailsPane");
+  let wideInspector = false;
   inspectorTab = () => activeInspector;
   function focusInspectorTab() {
     inspectorTabs.find((button) => button.dataset.tab === activeInspector)?.focus({ preventScroll: true });
   }
   openInspector = (tabName = "files") => {
     const opening = panel.hidden;
+    if (opening) wideInspector = tabName === "plannotator";
     // Explicit opens must give the inspector focus before navigate's frame
     // can route the next keystroke to a terminal or an unsent ACP draft.
     inspector.start();
@@ -1452,16 +1455,17 @@ export function initFiles() {
     // Returning to the same pane should keep the folder the user browsed to.
     if (tabName === "files") followFiles((opening && !inspector.floating) || !folder);
   };
-  for (const [index, btn] of inspectorTabs.entries()) {
+  for (const btn of inspectorTabs) {
     btn.onclick = () => openInspector(btn.dataset.tab);
     btn.onkeydown = (event) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
-      const count = inspectorTabs.length;
+      const visible = inspectorTabs.filter((tab) => tab.getClientRects().length);
+      const count = visible.length, index = visible.indexOf(btn);
       const next = { ArrowLeft: (index + count - 1) % count, ArrowRight: (index + 1) % count,
         Home: 0, End: count - 1 }[event.key];
       if (next === undefined) return;
       event.preventDefault();
-      inspectorTabs[next].click();
+      visible[next].click();
     };
   }
   function openInPane(kind, path, id, base?, line?) {
@@ -1525,9 +1529,11 @@ export function initFiles() {
     filesPane.hidden = tabKey !== "files";
     changesPane.hidden = tabKey !== "changes";
     detailsPane.hidden = tabKey !== "details";
+    const inbox = tabKey === "plannotator";
+    $("#plannotatorPane").hidden = !inbox;
     dock.hidden = !visible || tabKey !== "files" || (phone && reading);
     // Keep the inspector's footprint across tabs so switching never resizes the PTY.
-    panel.classList.toggle("paired", !phone && reading);
+    panel.classList.toggle("paired", !phone && (reading || wideInspector));
     panel.hidden = !visible;
     panel.classList.toggle("showReader", tabKey === "files" && reading);
     panel.dataset.inspector = tabKey;
@@ -1543,7 +1549,7 @@ export function initFiles() {
       darkMode = dark;
       for (const t of tabs) t.cm?.dark(dark);
     }
-    inspector.sync(full && reading);
+    inspector.sync(inbox ? inboxExpanded : full && reading);
     syncDocument();
     if (focused && visible && !phone &&
         (!panel.contains(document.activeElement) || !document.activeElement.getClientRects().length))
@@ -1551,6 +1557,7 @@ export function initFiles() {
     highlightFile();
   };
   followFiles = (force = false) => {
+    if (shown && activeInspector === "plannotator") return;
     if (inspector.moved()) return closeFiles();
     syncTerminalDetails?.();
     if (!shown) return;
@@ -1574,6 +1581,7 @@ export function initFiles() {
   function closeFiles() {
     fileRequest++;
     shown = false;
+    wideInspector = false;
     full = false;
     if (small.matches) {
       if (activeInspector === "changes" && currentTarget()) navigate("panes");

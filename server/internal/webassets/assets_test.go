@@ -21,6 +21,12 @@ func TestBundleAndCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	page := httptest.NewRecorder()
+	page.Header().Set("Vary", "Cookie")
+	h.ServeHTTP(page, httptest.NewRequest("GET", "/", nil))
+	if strings.Join(page.Header().Values("Vary"), ",") != "Cookie,Accept-Encoding" {
+		t.Fatal("lost login-dependent page policy")
+	}
 	get := func(url, key, value string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest("GET", url, nil)

@@ -210,6 +210,10 @@ func (l *layouts) register(mux *http.ServeMux, hosts *Registry) {
 	})
 	mux.HandleFunc("GET /api/bootstrap", func(w http.ResponseWriter, r *http.Request) {
 		loginHeaders(w, r)
-		writeJSON(w, 200, object{"layout": snapshot(), "fleet": hosts.View()})
+		data := object{"layout": snapshot(), "fleet": hosts.View()}
+		if entries := requestLogin(r).owner.browserInboxes(r.Host); len(entries) > 0 {
+			data["plannotator"] = entries
+		}
+		writeJSON(w, 200, data)
 	})
 }

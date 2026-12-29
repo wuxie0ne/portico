@@ -25,6 +25,7 @@ type browserSite struct {
 }
 
 type auth struct {
+	inboxes  []Inbox
 	sites    map[string]browserSite
 	password webPassword
 	mu       sync.Mutex
@@ -203,6 +204,17 @@ func (b *browserRead) Write(p []byte) (int, error) {
 	return b.ResponseWriter.Write(p)
 }
 
+func (a *auth) lookupLogin(r *http.Request, site browserSite) (*browserLogin, bool) {
+	cookie, err := r.Cookie(site.cookie)
+	if err != nil {
+		return nil, false
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	l := a.sessions[cookie.Value]
+	return l, l.activeLocked() && l.host == r.Host
+}
+
 func (a *auth) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", browserPolicy)
@@ -213,6 +225,12 @@ func (a *auth) guard(next http.Handler) http.Handler {
 		}
 		path := r.URL.Path
 		if !strings.HasPrefix(path, "/api/") {
+			if len(a.inboxes) > 0 && (path == "/" || path == "/index.html") {
+				w.Header().Add("Vary", "Cookie")
+				if _, valid := a.lookupLogin(r, site); valid {
+					w.Header().Set("Content-Security-Policy", a.inboxPolicy(r.Host))
+				}
+			}
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -229,15 +247,7 @@ func (a *auth) guard(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		cookie, err := r.Cookie(site.cookie)
-		if err != nil {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
-		a.mu.Lock()
-		l := a.sessions[cookie.Value]
-		valid := l.activeLocked() && l.host == r.Host
-		a.mu.Unlock()
+		l, valid := a.lookupLogin(r, site)
 		if !valid {
 			w.WriteHeader(http.StatusUnauthorized)
 			return

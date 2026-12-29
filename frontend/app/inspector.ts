@@ -92,7 +92,7 @@ export function inspectorLayout(panel, close) {
       origin = pane;
     }
     target = origin?.target;
-    caption.hidden = !target;
+    caption.hidden = !target || panel.dataset.inspector === "plannotator";
     if (target) {
       caption.textContent = [displayHost(target.host), target.label].filter(Boolean).join(" / ");
       caption.title = tr("来源窗格") + " · " + caption.textContent;

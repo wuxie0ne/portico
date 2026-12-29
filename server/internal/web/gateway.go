@@ -20,6 +20,7 @@ import (
 )
 
 type Config struct {
+	Inboxes []Inbox     `json:"ade_plannotator"`
 	Port    int         `json:"ade_web_port"`
 	Origin  string      `json:"ade_web_origin"`
 	Hosts   HostConfigs `json:"ade_hosts"`
@@ -54,7 +55,7 @@ func ReadConfig(path string) (Config, error) {
 			return cfg, errors.New("invalid ade_web_origin")
 		}
 	}
-	return cfg, nil
+	return cfg, validateInboxes(cfg.Inboxes, cfg.Origin)
 }
 
 func (c Config) Doctor(ctx context.Context, dir string, out io.Writer) error {
@@ -109,6 +110,7 @@ func (c Config) Serve(ctx context.Context, dir, socket string, ui http.Handler, 
 	defer ln.Close()
 	origin := "http://" + strings.TrimSuffix(ln.Addr().String(), ":80")
 	a := newAuth(dir, origin, c.Origin)
+	a.inboxes = c.Inboxes
 	defer a.close()
 	broker, err := a.listen(socket)
 	if err != nil {

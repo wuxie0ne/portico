@@ -466,6 +466,8 @@ export function initCommands() {
       if (!small.matches)
         add("工作区布局预设", "split", () => openPresetDialog?.());
       add("活动总览", "activity", () => $("#overviewOpen").click());
+      if (!$("#plannotatorOpen").hidden)
+        add("打开 Plannotator", "inbox", () => $("#plannotatorOpen").click(), "", "", "批注 inbox review");
       add("端口转发", "network", () => $("#portsOpen").click(), tr("设置"), "", "ports TCP forward 映射");
       add("刷新会话", "refresh", () => refresh());
       add("切换明暗主题", "theme", () => {
