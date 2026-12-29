@@ -16,6 +16,8 @@ A task can launch an ACP profile directly. The gateway validates the profile on 
 
 ## Conversation updates
 
+The [browser](../../frontend/app/agent-answer.ts) formats assistant messages only. Plain text appears immediately. The lazy Markdown renderer accepts no raw HTML or remote images and the view removes navigation before attaching the result. Keep tool and permission data separate. Preserve unchanged leading blocks, pause reformatting a selection and dispose pending work with its message. Check [two desktop panes](../../tests/agents_e2e.py) for independent drafts, local overflow and the return to the newest answer.
+
 The execution server publishes [immutable agent summaries](../../server/internal/agent/list.go) under the service lock. Mutations invalidate the affected conversation, including leads whose summary depends on a removed worker. The list can then be encoded outside the lock. Mutable transcript detail still needs a consistent snapshot. Each listener can reuse gzip writers, with a fresh compression stream and the previous response detached on every use.
 
 An active conversation can request just the text appended since a known revision. The host retains the last 16 served offsets for the current message. Trimming history, switching speakers, changing permissions or any other non-append update invalidates all offsets. Unknown revisions and clients without explicit opt-in receive complete messages. Clients reconstruct the transcript against the exact requested revision before publishing a poll. Streaming polls count elapsed request time toward their minimum interval to avoid an extra delay on slow links.

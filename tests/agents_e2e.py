@@ -650,11 +650,53 @@ async def report_inbox(browser):
     assert not errors, errors
 
 
+async def markdown_answers(browser):
+    async with (
+        web_ade() as (root, _),
+        await browser.new_page(viewport={"width": 1440, "height": 900}) as pg,
+    ):
+        pg.set_default_timeout(8000)
+        await sign_in(pg, "en")
+        await start(pg, "Author", root)
+        await chat(pg).locator("textarea").fill("Keep this draft")
+        await pg.click("#splitX")
+        await start(pg, "Reviewer", root)
+        await send(pg, "Markdown probe")
+        pane = chat(pg)
+        answer = pane.locator("[data-kind=agent]")
+        await expect(answer.locator("h2")).to_have_text("Review 中文")
+        await expect(answer.locator("li").last).to_have_text("item 39")
+        assert await answer.locator("img, a").count() == 0
+        await expect(answer).to_contain_text("./plan.md")
+        for selector in ("pre", "table"):
+            assert await answer.locator(selector).evaluate(
+                "el => el.scrollWidth > el.clientWidth"
+            )
+        scroll = pane.locator(".agentScroll")
+        assert await scroll.evaluate("el => el.scrollWidth === el.clientWidth")
+        await scroll.evaluate("el => el.scrollTop = 0")
+        await expect(pane.locator(".agentLatest")).to_be_visible()
+        await answer.locator("strong").first.evaluate(
+            "el => getSelection().selectAllChildren(el)"
+        )
+        (root / "finish-answer").touch()
+        await expect(pane.locator(".agentMeta strong")).to_have_text("Idle")
+        assert await pg.evaluate("getSelection().toString()") == "Keep"
+        await pg.evaluate("getSelection().removeAllRanges()")
+        await expect(answer.locator("strong").last).to_have_text("Done")
+        assert await scroll.evaluate("el => el.scrollTop") == 0
+        await pane.locator(".agentLatest").click()
+        await expect(answer.locator("strong").last).to_be_in_viewport()
+        await palette(pg, ">Previous pane")
+        await expect(chat(pg).locator("textarea")).to_have_value("Keep this draft")
+
+
 async def main():
     async with (
         async_playwright() as p,
         await p.chromium.launch(env=browser_env()) as browser,
     ):
+        await markdown_answers(browser)
         await conversations(browser)
         await tasks(browser)
         await inbox(browser)

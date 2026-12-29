@@ -1,3 +1,4 @@
+import { agentAnswer } from "./agent-answer.ts";
 import { agentTarget, isAgent, paneKey, samePane, validResource } from "../workspace/target.ts";
 import { agentDelivery } from "./agent-delivery.ts";
 import { agentUI } from "./agent-dialog.ts";
@@ -289,7 +290,8 @@ export function initAgents() {
         if (old?.stamp === stamp && old.detail === m.detail) {
           if (old.text === m.text) continue;
           if (["user", "agent"].includes(m.kind)) {
-            if (m.text.startsWith(old.text))
+            if (m.kind === "agent") old.update(m.text);
+            else if (m.text.startsWith(old.text))
               row.lastChild.appendData(m.text.slice(old.text.length));
             else row.lastChild.data = m.text;
             old.source = m;
@@ -339,6 +341,8 @@ export function initAgents() {
           node(head, "small", "", tr(messageStates[m.status] || ""));
           const body = node(row, "div", m.kind === "report" ? "agentReportBody" : "", m.text);
           if (m.kind === "report") reportActions(row, m, body);
+        } else if (m.kind === "agent") {
+          Object.assign(row.message, agentAnswer(row, m.text, scroll));
         } else row.append(document.createTextNode(m.text));
       }
       while (feed.childElementCount > messages.length) {

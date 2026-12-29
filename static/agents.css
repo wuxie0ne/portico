@@ -202,6 +202,22 @@ article.agentPane > :not(nav, .agentChat, [data-part="pasteStatus"]) {
   white-space: pre-wrap;
   unicode-bidi: plaintext;
 }
+.agentTranscript .agentAnswer {
+  white-space: normal;
+  line-height: 1.65;
+}
+.agentAnswer.markdown h1 { font-size: 1.35em; }
+.agentAnswer.markdown h2 { font-size: 1.2em; }
+.agentAnswer.markdown > div > :last-child { margin-bottom: 0; }
+.agentAnswer.markdown pre {
+  white-space: pre;
+  tab-size: 4;
+}
+.agentAnswer.markdown :is(pre, table) {
+  overflow-wrap: normal;
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+}
 .agentTranscript [data-kind="user"]:not([data-child]) {
   align-self: flex-end;
   max-width: 90%;

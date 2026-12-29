@@ -36,6 +36,8 @@ For a checkout, start the host with `mise run ade-host`. For a managed installat
 
 ## Run and review
 
+On desktop, split the workspace to keep a shell or another conversation beside the active agent. Assistant answers display Markdown as text arrives. Wide tables and code blocks scroll inside the answer. Select text to copy it, then release the selection to catch up with formatting. Scroll up to read earlier messages and use **Latest** to return to the end. Links in ordinary answers are shown as text. Tool details and permission requests remain separate.
+
 <img src="assets/ade-agent-phone.png" alt="A simulated phone displays the Echo agent's pending file edit, target and one-time decision buttons" width="260">
 
 1. In **Agents → New agent**, choose the host, profile and directory. An empty directory uses the host account's home. An optional name helps distinguish roles. To start from a [task](tasks.md#manage-development-tasks), choose an ACP profile and an absolute directory. You can create a separate Git worktree at the inspected commit. Check the prefilled goal and tailor it to the role before sending.
@@ -70,6 +72,8 @@ These events stay inside the parent conversation. Portico omits child messages f
 After a host restart, or to pick up a past conversation, open **Agents → New agent → From history**. Choose the original host, profile and directory. Enter an absolute path or `~` and choose **Find conversations**. This runs the configured program. It may show sessions created in other clients in that directory. Only programs advertising both ACP v1 [session listing](https://agentclientprotocol.com/protocol/v1/session-list) and [session loading](https://agentclientprotocol.com/protocol/v1/session-setup) are supported.
 
 Select a session and choose **Restore conversation**. A session already open through the same program on this host is disabled. Check other clients first. The program may take over work still active elsewhere. Choose a new name if useful. Portico leaves the program's history title out of the workspace. If a selection expires, search again.
+
+For a [sequential handoff](results.md#desktop-acp-adapters), finish the turn and exit the first client before restoring in the same directory. For Codex CLI 0.180.0, start the original interactive session with `codex --no-daemon` if you plan to switch clients. The default background server can retain write access after you exit. A conversation may then be listed but unavailable to restore. Leave the lock intact. To return to the CLI, end the Agent in Portico first and resume the original session.
 
 The new pane shows the available text and tool summaries followed by **Conversation restored from the program**. Check the replay and the current worktree before continuing. The host sends no prompt, grants no permissions and restores no delegation. Old task links stay with their original pane. Use **Edit → Link more panes** on a task to link the new conversation.
 

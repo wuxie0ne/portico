@@ -10,6 +10,7 @@ These comparisons document decisions on particular builds. Rerun the same worklo
 | Can I select a terminal while its status changes? | [Quick switch during progress updates](#choosing-a-terminal-during-progress-updates) |
 | Why does text repaint after I stop scrolling? | [Scrollback redraws](#scrollback-redraws) and [terminal motion](#terminal-motion) |
 | Can I type while output or uploads compete for the link? | [Limited links](#limited-network-links) and [uplink pressure](#terminal-uplink-pressure-and-diagnostics--2026-12-26) |
+| Which desktop conversations can I reopen? | [Desktop ACP adapters](#desktop-acp-adapters) |
 | What loads when a reader opens a Markdown attachment? | [Workspace document review](#workspace-document-review) |
 | What delays the first usable screen? | [Startup](#application-module-startup--2026-12-26) and [first edit](#cold-text-editor--2026-12-26) |
 | What survives a switch or reconnect? | [Input switching](#local-input-switching--2026-12-26) and [copy after reconnect](#copy-after-reconnect) |
@@ -318,3 +319,17 @@ With two idle shells in a 1400 × 860 Chromium window, both Ghostty renderers or
 The [split scenario](../tests/ade_host_e2e.py) also passed in Linux Firefox and WebKit, including title and margin clicks, resizing, typing, search and input locking. Both engines tracked horizontal cursor moves with the hardware cursor hidden.
 
 In disposable offline Pi and Codex TUIs, the input textarea originally stayed at the top left. In Chromium it now followed the prompt during simulated Chinese composition, movement on the same row, resize and cancellation. A raw PTY received no preedit text and one UTF-8 commit. In a separate headful Chrome run on a headless Wayland compositor, the native input protocol reported the expected cursor rectangles after horizontal and vertical movement. The [native checks](testing.md#terminal-focus-and-ime) still need confirmation with a physical macOS input method.
+
+## Desktop ACP adapters
+
+On Linux arm64 we ran disposable Portico execution hosts with separate home directories, working directories and loopback scripted models. Each model sent a Markdown answer in parts, holding back the end until the host exposed the first text. We sent another prompt, ended the conversation, listed the same directory, restored the two turns and checked the context sent to the model on a third prompt. These observations cover the host API. Browser timing, paid providers, approvals and concurrent writers were outside this check.
+
+| Adapter | Observed result |
+| --- | --- |
+| Codex ACP 2.18.0 | Streaming and restored context worked with its bundled runtime and with `CODEX_PATH` pointing at Codex CLI 0.180.0. Cancelling a turn allowed another prompt. |
+| pi-acp 0.0.36 with Pi CLI 1.12.0 | Streaming, restored context and cancellation worked. A separate run started with `pi --print`, continued in Portico and returned to `pi --continue --print`. The last prompt included the two preceding exchanges and the listing still contained one session. |
+| @openma/pi-acp 0.1.9 with Pi SDK 1.12.0 | Streaming and restored context worked across a host restart. The experiment did not establish an advantage that required changing the default Pi example. |
+
+For a separate Codex handoff check, start an interactive TUI in a disposable directory, send one prompt and exit normally. With the same CLI and home, [restore the conversation](agents.md#reopen-history-saved-by-a-program) through ACP, send another prompt and end the agent. Resume the original session ID in the TUI and inspect the local model's third request for both previous exchanges. This worked with `--no-daemon` and one session file. In two separate default-mode runs the TUI exited normally. After 3 s and 10 s respectively the session appeared in the list, but the adapter rejected `session/load` with `thread_active_writer`. Portico reported `history_unavailable`. Treat listing and ownership as separate observations. A noninteractive `codex exec` run did not appear in the adapter's listing.
+
+In the [desktop conversation check](../tests/agents_e2e.py), a 1440 × 900 browser showed a heading, table and code before the fixture released the end of the answer. A selection and the other pane's draft survived the update. In separate [two-pane plain text runs](../tests/ade_agent_stream.py) the original and updated views recorded 6 and 7 visible updates, 416 and 338 ms median update gaps, 65,567 and 68,966 GET bytes and 31 and 32 ms of Python CPU time. The machine was under variable load. These samples exercise the plain text path and establish no speedup or Markdown rendering benchmark.

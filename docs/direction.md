@@ -6,7 +6,7 @@ Portico helps one person pick up development work from any trusted device with a
 
 ## The experience to protect
 
-Imagine a build running on a remote machine while you edit on a laptop. Leave the desk, check progress from a phone and answer a question. Back on the laptop, the original panes should still point to the right hosts, the build should still be running if its process is alive, and typing should go exactly where you expect.
+Imagine spending an afternoon at a PC with a remote build in one pane and a code review in another. Read an earlier answer while a new one arrives, check the diff, then switch back to a half-written reply. The original panes should still point to the right hosts, the build should still be running if its process is alive, and typing should go exactly where you expect.
 
 This is the test for a new feature. Which part of that trip becomes easier, faster or safer? What does the change cost someone who only wants to open a shell?
 
@@ -20,7 +20,7 @@ This is the test for a new feature. Which part of that trip becomes easier, fast
 | Work directly with an agent | A native [Agent Client Protocol (ACP) conversation](agents.md) is a first-class workspace view alongside the terminal. Read the answer as it arrives, inspect tool actions and respond to permission requests without opening a shell. |
 | Keep the workspace lightweight | Common actions need few steps and work without a model, a repository or a task. Loading an editor, opening a review or configuring an agent is a deliberate choice. |
 
-The primary surface is an ordinary desktop browser. Give it full keyboard navigation, simultaneous panes and precise editing. On a 6–7 inch phone, prioritize progress, target switching, short replies and approvals. Preserve the desktop arrangement. Reuse controls where they fit and leave precision work to a larger screen.
+Make desktop work the first priority. Optimize the browser for long sessions with keyboard navigation, simultaneous panes and precise editing. Phone use is secondary. Keep progress, target switching, short replies and approvals usable on a 6–7 inch screen. Preserve the desktop arrangement. Reuse controls where they fit and leave precision work to a larger screen.
 
 Make the path back to work part of the design of each [page and interaction](page-design.md). A control should be discoverable without learning a command. Opening a tool, receiving an update or changing the window size should preserve the user's target, draft and place in the task. Protect that continuity before adding visual detail or saving space.
 
@@ -41,7 +41,7 @@ A user can reach a service on a connected machine by [forwarding a TCP port](gui
 - **Time to resume.** When a link stalls during a transfer, how long until the focused terminal displays correct output again? Measure recovery, queued input and resource use alongside throughput.
 - **Machine identity.** Can a returning host or a new process with the same label ever inherit a pending action intended for its predecessor? Exercise this with separate disposable hosts and interrupted operations.
 - **Small-screen continuity.** Can someone find a blocked target, reply once and return to their desktop without displacing the active pane or losing a draft? Verify on real touch devices as well as simulated viewports.
-- **ACP continuity.** Can someone start a conversation on desktop, check the host, directory and proposed action on a phone, grant one-time permission and return to the original desktop draft and reading position? Can they tell whether the approved action succeeded? Test with a live host and distinguish reconnecting from [reopening provider history](agents.md#reopen-history-saved-by-a-program).
+- **ACP continuity.** Can someone run Codex and Pi side by side on a PC, inspect the proposed action in one pane and return to the same draft and reading position in the other? Can they tell whether an approved action succeeded? Test with a live host and distinguish reconnecting from [reopening provider history](agents.md#reopen-history-saved-by-a-program).
 - **Review continuity.** When a file changes while a user reads a diff, can they return to the original passage or see why it is stale? Avoid presenting a plausible line number for the wrong revision.
 
 These are evaluation questions. Confirm a product commitment here when it changes priorities. Decisions about retaining conversation transcripts, storing SSH credentials or delegating across hosts remain open. Each changes what data Portico holds or who can act and needs an explicit user decision.

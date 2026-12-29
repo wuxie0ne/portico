@@ -213,6 +213,19 @@ def main():
                 say(mcp(servers[0], turn, text.removeprefix("delegate ")))
             elif text == "malformed":
                 say({"wrong": 1})
+            elif text == "Markdown probe":
+                say("## Review 中文\n\n**Keep** this passage.\n\n")
+                say("| Field | Value |\n| --- | --- |\n| id | " + "a" * 200 + " |\n\n")
+                say("~~~ts\nconst id = '" + "b" * 200 + "';\n~~~\n\n")
+                say(
+                    "<img src=x> [local](./plan.md) ![image](https://invalid.test/x)\n\n"
+                )
+                say("\n".join(f"- item {i}" for i in range(40)))
+                for _ in range(300):
+                    if (Path.cwd() / "finish-answer").exists():
+                        break
+                    time.sleep(0.05)
+                say("\n\n**Done**")
             elif text == "stream probe":
                 say(random.Random(1).randbytes(12000).hex())
                 for _ in range(24):

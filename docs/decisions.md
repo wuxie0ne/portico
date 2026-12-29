@@ -84,9 +84,9 @@ A sandbox that runs scripts without same-origin access can lose the strict login
 
 ## Give ACP conversations their own workspace view
 
-Use the existing [ACP service](internals/agents.md) for Portico’s native conversation interface. Keep the terminal responsible for a CLI’s own UI. Terminal output mixes answers, progress and tool output. Capturing answers separately previously required program-specific launchers. ACP already provides structured conversation events, tool actions and permission requests with an identifiable owner. This lets a user inspect an action from another device while the execution host keeps the conversation alive.
+Use the existing [ACP service](internals/agents.md) for Portico’s native conversation interface. Keep the terminal responsible for a CLI’s own UI. Terminal output mixes answers, progress and tool output. Capturing answers separately previously required program-specific launchers. ACP already provides structured conversation events, tool actions and permission requests with an identifiable owner. On a desktop this lets someone read a long answer, inspect an action and keep a second pane available for a terminal or another conversation.
 
-The native view depends on each provider’s ACP support. Expose capabilities as available and preserve ordinary terminal access. Exercise the [approval and return path](agents.md#try-without-a-model) before expanding provider-specific controls. Revisit the boundary if a common interaction cannot be expressed through ACP across supported providers.
+Prioritize Codex and Pi through the existing ACP client. Compare [actual adapter behavior](results.md#desktop-acp-adapters) before introducing a dedicated driver. A separate driver would make Portico responsible for tracking another protocol and its permission semantics. The native view depends on each provider’s ACP support. Expose capabilities as available and preserve ordinary terminal access. Exercise the [approval and return path](agents.md#try-without-a-model) before expanding provider-specific controls. Revisit the boundary if a common interaction cannot be expressed through ACP across supported providers.
 
 ## Keep Inbox independent of a terminal
 
