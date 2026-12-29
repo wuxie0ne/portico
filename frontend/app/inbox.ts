@@ -108,7 +108,7 @@ function open(id: string) {
       };
       badges.push(count);
       count();
-      attachment.onclick = () => openReview(review, group, signal, () => {
+      attachment.onclick = () => openReview(attachment, review, group, signal, () => {
         drafts.set(id, draft);
         for (const refreshBadge of badges) refreshBadge();
         sync();

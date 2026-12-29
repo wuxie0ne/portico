@@ -29,7 +29,7 @@ Terminals and multi-machine continuity take priority over breadth of tooling. A 
 
 AI tools are optional participants. Keep existing [terminal and managed agent workflows](agents.md) reliable, preserve permission boundaries and protect drafts. Expanding agent orchestration is **deferred**. The product must remain useful without an agent service, model subscription or credentials. ADE means *Agentic Development Environment* and remains in host names and commands.
 
-Keep document review available even when no agent is running. [Plannotator](plannotator.md) is optional. A user can read in the workspace and continue discussing the same task in a terminal without enrolling that terminal in managed agent workflows. Give a document the full reading area when reviewing it. Keep the discussion, terminal and unsent notes available on return. Let the reader inspect the collected feedback before sending it.
+Keep document review available even when no agent is running. [Plannotator](plannotator.md) is optional. A user can read in the workspace and continue discussing the same task in a terminal without enrolling that terminal in managed agent workflows. Let people annotate a document beside the terminal and expand it for uninterrupted reading. Keep the discussion, terminal and unsent notes available on return. Let the reader inspect the collected feedback before sending it.
 
 Open saved HTML reports and PDFs inside the existing file views, including on a phone. A static site with relative links should use the same gateway connection as the terminal. Leave running web applications to the user's development server and port forwarding.
 

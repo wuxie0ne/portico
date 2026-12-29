@@ -8,6 +8,8 @@ export const messages = Object.freeze({
   "待完成": "Unfinished",
   "还有未完成的批注，请打开文档继续或取消": "Reopen the document to finish or cancel your comment.",
   "返回讨论": "Back to discussion",
+  "展开审阅面板": "Expand review panel",
+  "还原审阅面板": "Restore review panel",
   "查看反馈": "Review feedback",
   "批注反馈": "Annotations",
   "正在打开审阅器…": "Opening document…",

@@ -12,7 +12,7 @@ from tests.hc_fixture import isolated_hc
 from tests.host_client import HostClient
 from tests.idle_checks import advance
 from tests.terminal_journey_e2e import launch, received
-from tests.ui import browser_env, palette, phone_back, select_session, sign_in
+from tests.ui import browser_env, palette, part, phone_back, select_session, sign_in
 
 
 async def exercise(browser, url, root):
@@ -123,7 +123,7 @@ async def reader_session(browser, root):
         "last_at": "2026-12-01T00:00:00Z",
         "message_count": 2,
     }
-    source = "# First draft\n\n## Design\n\nKeep the tab open.\n\n## Next steps\n\nCheck the terminal."
+    source = "# First draft\n\n## Design\n\nKeep the tab open.\n\n## Next steps\n\nCheck `git status`."
     file = {
         "id": "att_one",
         "name": "plan.md",
@@ -175,13 +175,72 @@ async def reader_session(browser, root):
     await pg.click("#reviewClose")
     attachment = pg.locator(".inboxAttachment")
     await attachment.click()
+    grip = pg.locator("#readerGrip")
+    await expect(grip).to_be_visible()
+    bounds = await grip.bounding_box()
+    x, y = bounds["x"] + 3, bounds["y"] + 40
+    await pg.mouse.move(x, y)
+    await pg.mouse.down()
+    await pg.mouse.move(x - 110, y, steps=6)
+    await pg.mouse.up()
+    assert (await grip.bounding_box())["x"] < x - 60
+    await pg.click("#reviewExpand")
+    await expect(grip).to_be_hidden()
     await expect(reader.locator("#readerOutline")).to_be_visible()
-    await reader.locator("#readerGlobal").click()
+    await expect(reader.locator("#readerList")).to_be_visible()
+    frame = await pg.locator("#reviewFrame").bounding_box()
+    assert frame["x"] <= 1 and frame["width"] >= pg.viewport_size["width"] - 2, frame
+    # A CSS family alone silently falls back if sandboxed font requests fail.
+    for element, family in (("h1", "Inter Variable"), ("code", "Geist Mono Variable")):
+        assert await reader.locator("#readerScroll " + element).first.evaluate(
+            """async (el, family) => {
+              await document.fonts.ready;
+              return getComputedStyle(el).fontFamily.includes(family) &&
+                [...document.fonts].some(f => f.family.includes(family) && f.status === "loaded");
+            }""",
+            family,
+        ), family
+    modes = reader.locator("#readerModes, [data-viewer-annotation-controls]")
+    for name in ("Select", "Pinpoint", "Markup", "Comment", "Redline", "Label"):
+        await expect(modes.get_by_role("button", name=name, exact=True)).to_be_visible()
+    await expect(modes.get_by_role("button", name="Markup")).to_have_attribute(
+        "aria-pressed", "true"
+    )
+    await reader.locator("#readerMenu").click()
+    options = reader.locator("#readerOptions")
+    grid = options.get_by_role("button", name="Grid")
+    await grid.click()
+    await expect(reader.locator("#readerScroll")).to_have_attribute("data-grid", "true")
+    await grid.click()
+    await pg.keyboard.press("Escape")
+    await expect(options).to_be_hidden()
+    focus = modes.get_by_role("button", name="Focus")
+    await focus.click()
+    await expect(reader.locator("#readerList")).to_be_hidden()
+    await expect(reader.locator("#readerOutline")).to_be_hidden()
+    await focus.click()
+    await expect(reader.locator("#readerOutline")).to_be_visible()
+    await pg.click("#reviewExpand")
+    await expect(grip).to_be_visible()
+    # In Comment mode, selecting a passage skips the floating markup menu.
+    await modes.get_by_role("button", name="Comment", exact=True).click()
+    passage = reader.locator("#readerScroll").get_by_text("Keep the tab open.")
+    box = await passage.bounding_box()
+    x, y = box["x"] + 1, box["y"] + box["height"] / 2
+    await pg.mouse.move(x, y)
+    await pg.mouse.down()
+    await pg.mouse.move(x + 180, y, steps=12)
+    await pg.mouse.up()
     comment = reader.locator("[data-comment-popover] textarea")
     await comment.click()
     await pg.keyboard.type("No automatic save")
     await reader.locator("[data-comment-card-submit]").click()
     await expect(pg.locator("#reviewFeedback")).to_be_enabled()
+    await part(pg, "screen").click(position={"x": 100, "y": 90})
+    await pg.keyboard.type("x")
+    await received(keys, b"x")
+    await pg.click("#reviewExpand")
+    await expect(reader.locator("#readerList")).to_contain_text("No automatic save")
     await advance(pg, 61)
     await expect(pg.locator("#login")).to_be_visible()
     await expect(pg.locator("#reviewFrame")).to_have_count(0)
@@ -193,8 +252,9 @@ async def reader_session(browser, root):
     await expect(reader.locator("#readerList")).to_contain_text("No automatic save")
     await pg.click("#reviewFeedback")
     await expect(pg.locator(".inboxFeedback")).to_contain_text("No automatic save")
+    await expect(pg.locator(".inboxFeedback")).to_contain_text("Keep the tab open.")
     assert not posts
-    assert not (keys / "keys").exists(), "Review input leaked to the PTY"
+    await received(keys, b"x")
     await pg.close()
 
 

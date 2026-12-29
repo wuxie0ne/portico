@@ -11,15 +11,17 @@ interface Inbox {
 
 export let inboxExpanded = false;
 
+export function toggleInboxSize() {
+  inboxExpanded = !inboxExpanded;
+  $("#plannotatorExpand").setAttribute("aria-pressed", String(inboxExpanded));
+  syncFiles();
+}
+
 // A single live frame belongs to this browser page. Never derive its URL
 // from the focused terminal, a restored layout or a message from the frame.
 export function initPlannotator() {
   $("#plannotatorOpen").onclick = () => openInspector("plannotator");
-  $("#plannotatorExpand").onclick = () => {
-    inboxExpanded = !inboxExpanded;
-    $("#plannotatorExpand").setAttribute("aria-pressed", String(inboxExpanded));
-    syncFiles();
-  };
+  $("#plannotatorExpand").onclick = toggleInboxSize;
 }
 
 export function releaseInbox(clear = true) {

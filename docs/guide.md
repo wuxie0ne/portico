@@ -155,7 +155,7 @@ Clearing site data resets browser preferences and signs you out. The shared layo
 
 ## Review a document
 
-With [Plannotator](plannotator.md) configured, enter `>plannotator` in Quick switch and select a discussion. Open a Markdown attachment to read, annotate or compare versions. Return to the discussion to check all feedback before sending one reply. Unsent notes remain in this browser page only.
+With [Plannotator](plannotator.md) configured, enter `>plannotator` in Quick switch and select a discussion. Open a Markdown attachment beside the terminal. Drag the divider or expand the reader. Select a passage and choose **Comment** to annotate it. Return to the discussion to check all feedback before sending one reply. Unsent notes remain in this browser page only.
 
 ## Settings and return paths
 

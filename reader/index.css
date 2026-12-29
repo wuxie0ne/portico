@@ -1,3 +1,5 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/geist-mono";
 @import "@plannotator/ui/styles.css";
 @import "@plannotator/ui/comment-card.css";
 
@@ -8,7 +10,9 @@ html, body, #root {
   overflow: hidden;
 }
 body {
-  font-family: Inter, system-ui, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   background: var(--card);
   color: var(--foreground);
 }
@@ -20,54 +24,74 @@ body {
 #readerTools {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 5px 10px;
-  border-bottom: 1px solid var(--reader-rule);
-  font-size: 13px;
+  gap: 6px;
+  padding-inline: 8px;
+  height: 44px;
+  background: var(--card);
   color: var(--muted-foreground);
-}
-#readerTools > span {
-  margin-inline: auto;
   font-size: 12px;
+  font-weight: 500;
+  border-bottom: 1px solid var(--reader-rule);
+  z-index: 3;
 }
-#readerTools button {
-  cursor: pointer;
+#readerTools button, #readerModes > button, #readerView button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  border-radius: 7px;
-  padding: 6px 10px;
-  min-height: 32px;
-  font-weight: 500;
+  gap: 5px;
+  min-height: 24px;
+  padding-inline: 8px;
+  border-radius: 5px;
+  cursor: pointer;
   white-space: nowrap;
 }
-#readerTools button:hover,
-#readerTools [aria-expanded="true"] {
-  background: var(--surface-1, var(--muted));
+#readerTools button:hover, #readerModes > button:hover, #readerView button:hover {
   color: var(--foreground);
+  background: var(--muted);
 }
-#readerTools button:focus-visible,
-#readerOutline button:focus-visible {
+#readerTools button[aria-expanded="true"], #readerTools button[aria-pressed="true"], #readerView button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  color: var(--primary);
+}
+#readerComments { margin-inline-start: auto; }
+#readerTools button:focus-visible, #readerOutline button:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: -2px;
 }
-#readerBody {
-  position: relative;
-  display: flex;
-  min-height: 0;
-  flex: 1;
+#readerOptions, #readerHelpText {
+  padding: 6px;
+  background: var(--card);
+  color: var(--foreground);
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px #0003;
 }
+#readerOptions { margin: 0; inset: 40px 8px auto auto; min-width: 160px; }
+#readerOptions button { width: 100%; justify-content: start; min-height: 34px; }
+#readerOptions button[aria-pressed="true"]::after { content: '✓'; margin-left: auto; }
+#readerHelpText { margin: auto; max-width: min(90vw, 340px); padding: 16px; font-size: 13px; }
+#readerHelpText p + p { margin-top: 8px; }
+#readerBody { position: relative; display: flex; min-height: 0; flex: 1; }
 #readerScroll {
   flex: 1;
   min-width: 0;
   isolation: isolate;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  padding-inline: clamp(18px, 4vw, 56px);
+  padding: 12px clamp(8px, 4vw, 24px);
 }
-#readerScroll > div { margin-inline: auto; }
+#readerPage { max-width: 832px; margin-inline: auto; }
+#readerScroll[data-wide="true"] #readerPage { max-width: none; }
+#readerScroll[data-grid="true"] {
+  background-color: var(--background);
+  background-image: linear-gradient(var(--reader-rule) 1px, transparent 1px), linear-gradient(90deg, var(--reader-rule) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+#readerModes { display: flex; align-items: flex-start; gap: 6px; min-height: 50px; }
+#readerModes #readerHelp, #readerView { color: var(--muted-foreground); opacity: .7; font-size: 11px; }
+#readerHelp { margin-top: 5px; }
+#readerView { display: none; margin-left: auto; margin-top: 26px; }
+#readerView button + button { border-left: 1px solid var(--reader-rule); }
 #readerScroll [data-doc-text-root] { overflow-wrap: anywhere; }
 #readerScroll [data-doc-text-root] > :last-child { margin-bottom: 12vh; }
 #readerOutline, #readerList {
@@ -75,25 +99,38 @@ body {
   flex-shrink: 0;
   background: var(--card);
 }
-#readerOutline {
-  width: clamp(190px, 20vw, 268px);
-  overflow: auto;
-  padding: 10px 4px;
-  border-right: 1px solid var(--reader-rule);
+#readerOutline { width: 240px; overflow: auto; padding: 6px 0; border-right: 1px solid var(--border); }
+#readerList { width: 288px; border-left: 1px solid var(--reader-rule); }
+@media (min-width: 820px) {
+  #readerTools { position: absolute; inset: 0 0 auto; height: 40px; pointer-events: none; background: transparent; border: none; }
+  #readerTools button, #readerOptions { pointer-events: auto; background-color: var(--card); }
+  #readerOutline, #readerList { padding-top: 40px; }
+  #readerOutline::before, #readerList::before {
+    content: "";
+    position: absolute;
+    top: 39px;
+    height: 1px;
+    width: inherit;
+    background: var(--reader-rule);
+  }
+  #readerOutline::before { left: 0; }
+  #readerList::before { right: 0; }
+  #readerScroll { padding: 32px 40px; }
+  #readerView { display: flex; }
+  #readerBody:not(:has(#readerOutline)) #readerScroll,
+  #readerBody:has(#readerList[hidden]) #readerScroll { padding-top: 44px; }
+  #readerTools:has(#readerPending) { background: var(--card); }
+  #readerRecovery { margin-top: 40px; }
+  #readerTools:has(#readerPending) ~ #readerBody #readerScroll { padding-top: 44px; }
 }
-#readerList {
-  width: clamp(264px, 27vw, 356px);
-  border-left: 1px solid var(--reader-rule);
-}
-/* AnnotationPanel can open several editors but only restores one. Remove
-   this guard when it can keep all pending edits across a remount. */
-#readerList:is(:has([data-annotation-id] textarea), [data-resume-edit]) button[title="Edit annotation"] {
-  display: none;
-}
+@media (min-width: 1280px) { #readerScroll { padding-inline: 64px; } }
+@media (max-width: 1150px) { #readerModes #readerHelp { display: none; } }
 @media (max-width: 819px) {
-  #readerTools { padding: 2px 4px; }
-  #readerTools button { min-height: 44px; min-width: 44px; padding-inline: 8px; }
-  #readerTools > span { font-size: 0; }
+  #readerTools { padding: 0 4px; gap: 0; }
+  #readerTools button, #readerScroll [data-viewer-document-header] button {
+    min-height: 44px;
+    min-width: 44px;
+  }
   #readerOutline, #readerList {
     position: absolute;
     inset: 0;
@@ -103,10 +140,23 @@ body {
   }
   #readerList { left: auto; }
   #readerOutline button { min-height: 44px; }
-  #readerScroll { scrollbar-gutter: auto; }
+  #readerScroll [data-doc-source-root] { padding-block-start: 0; }
+  #readerScroll [data-viewer-document-header] { top: 0; }
+  #readerScroll [data-viewer-annotation-controls] > div { max-width: 100%; }
 }
-@media (max-width: 380px) {
-  #readerTools button { gap: 4px; font-size: 12px; padding-inline: 6px; }
+@media (min-width: 480px) and (max-width: 819px) and (pointer: fine) {
+  #readerScroll [data-viewer-document-header] button { min-width: 32px; min-height: 32px; }
+  #readerScroll [data-header-layout="narrow"] > div { flex-flow: row wrap; justify-content: space-between; }
+  #readerScroll [data-viewer-annotation-controls] { width: auto; }
+}
+@media (max-width: 430px) {
+  #readerTools button { padding-inline: 5px; font-size: 11px; gap: 3px; }
+  #readerTools:has(#readerPending) svg { display: none; }
+}
+/* AnnotationPanel can open several editors but only restores one. Remove
+   this guard when it can keep all pending edits across a remount. */
+#readerList:is(:has([data-annotation-id] textarea), [data-resume-edit]) button[title="Edit annotation"] {
+  display: none;
 }
 #readerPending {
   margin-inline: auto;
@@ -124,17 +174,6 @@ body:has([data-comment-popover]) #readerPending,
 }
 #readerRecovery textarea { flex: 1; min-width: 0; }
 #readerRecovery button { min-height: 44px; cursor: pointer; }
-@media (max-width: 550px) {
-  #readerTools:has(#readerPending) button span { display: none; }
-}
-@media (max-width: 400px) {
-  #readerGlobal svg { display: none; }
-  #readerTools:has(#readerPending) #readerGlobal svg { display: block; }
-}
-@media (max-width: 350px) {
-  #readerTools button span { display: none; }
-  #readerGlobal svg { display: block; }
-}
 #readerVersions {
   background: var(--card);
   border-bottom: 1px solid var(--reader-rule);

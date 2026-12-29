@@ -169,6 +169,11 @@ async def review_document(pg):
     await pg.mouse.down()
     await pg.mouse.move(x + 180, y, steps=12)
     await pg.mouse.up()
+    toolbar = reader.locator("[data-pn-annotation-toolbar-row]")
+    for label in ("Copy", "Delete", "Comment", "Quick label", "Looks good", "Cancel"):
+        await expect(toolbar.get_by_title(label, exact=True)).to_be_visible()
+    await expect(pg.locator("#reviewFeedback")).to_be_disabled()
+    await toolbar.get_by_title("Comment", exact=True).click()
     # A half-written comment isn't part of a reply. Keep it with its anchor
     # even if the reviewer returns to the thread to check the context.
     pending = reader.locator("[data-comment-popover] textarea")
@@ -216,7 +221,7 @@ async def edit_comments(pg):
     field = cards.locator("textarea")
     await attachment.click()
     for words in ("Draft one", "Draft two"):
-        await reader.locator("#readerGlobal").click()
+        await reader.get_by_title("添加总体批注").click()
         await reader.locator("[data-comment-popover] textarea").fill(words)
         await reader.locator("[data-comment-card-submit]").click()
     await expect(cards).to_have_count(2)
@@ -369,8 +374,13 @@ async def phone_review(phone):
     reader = phone.frame_locator("#reviewFrame")
     await expect(reader.get_by_text("Preserve all unsaved edits.")).to_be_visible()
     await touch_targets(phone.locator("#inboxReview :is(button, select):visible"))
-    await touch_targets(reader.locator("#readerTools button:visible"))
-    await reader.locator("#readerGlobal").tap()
+    for group in (
+        "#readerTools",
+        "[data-viewer-annotation-controls]",
+        "[data-sticky-actions]",
+    ):
+        await touch_targets(reader.locator(group + " button:visible"))
+    await reader.get_by_title("添加总体批注").tap()
     await reader.locator("[data-comment-popover] textarea").fill("手机批注")
     await reader.locator("[data-comment-card-submit]").tap()
     await phone.tap("#reviewFeedback")

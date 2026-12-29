@@ -1,9 +1,10 @@
 import { snapshot } from "../transport/inbox.ts";
 import { isReaderDraft, readerReady, type ReaderDocument } from "../transport/reader.ts";
 import type { Review } from "../workspace/inbox-review.ts";
-import { element, icon } from "./dom.ts";
+import { $, element, icon, localKey } from "./dom.ts";
 import { setMessage, tr } from "./i18n.ts";
 import { idleLock } from "./idle.ts";
+import { inboxExpanded, toggleInboxSize } from "./plannotator.ts";
 
 function load(review: Review, signal: AbortSignal) {
   const { source } = review;
@@ -11,23 +12,27 @@ function load(review: Review, signal: AbortSignal) {
 }
 
 export function openReview(
-  review: Review, versions: Review[], owner: AbortSignal, changed: () => void, preview: () => void,
-  compare = false,
+  trigger: HTMLButtonElement, review: Review, versions: Review[], owner: AbortSignal,
+  changed: () => void, preview: () => void, compare = false,
 ) {
   if (owner.aborted || document.querySelector("#inboxReview")) return;
   const { source } = review;
   const session = new AbortController();
   const { signal } = session;
-  const dialog = document.createElement("dialog");
-  dialog.id = "inboxReview";
-  dialog.setAttribute("aria-labelledby", "reviewName");
-  const bar = element("div", "", dialog);
+  const panel = document.createElement("div");
+  panel.setAttribute("role", "region");
+  panel.id = "inboxReview";
+  panel.setAttribute("aria-labelledby", "reviewName");
+  const bar = element("div", "", panel);
   bar.className = "reviewTop";
   const back = element("button", "", bar);
   back.id = "reviewClose";
   back.title = tr("返回讨论");
   icon(back, "back");
-  element("bdi", source.name, bar).id = "reviewName";
+  element("strong", "Plannotator", bar);
+  const name = element("bdi", source.name, bar);
+  name.id = "reviewName";
+  name.title = source.name;
   const index = versions.indexOf(review);
   const previous = versions[index - 1];
   if (versions.length > 1) {
@@ -46,7 +51,7 @@ export function openReview(
       setMessage(button, compare ? "返回审阅" : "对比上版");
       button.onclick = () => {
         close();
-        openReview(review, versions, owner, changed, preview, !compare);
+        openReview(trigger, review, versions, owner, changed, preview, !compare);
         document.getElementById("reviewCompare")?.focus();
       };
     }
@@ -54,7 +59,7 @@ export function openReview(
       const next = versions[picker.selectedIndex];
       if (!next || owner.aborted || signal.aborted) return;
       close();
-      openReview(next, versions, owner, changed, preview);
+      openReview(trigger, next, versions, owner, changed, preview);
       document.getElementById("reviewVersion")?.focus();
     };
   }
@@ -63,9 +68,21 @@ export function openReview(
   }
   const feedback = element("button", "", bar);
   feedback.id = "reviewFeedback";
-  feedback.className = "primary";
   feedback.hidden = compare;
-  const note = element("div", "", dialog);
+  const expand = element("button", "", bar);
+  expand.id = "reviewExpand";
+  expand.className = "desktop";
+  function syncSize() {
+    expand.title = tr(inboxExpanded ? "还原审阅面板" : "展开审阅面板");
+    expand.replaceChildren();
+    icon(expand, inboxExpanded ? "restore" : "zoom");
+  }
+  syncSize();
+  expand.onclick = () => {
+    toggleInboxSize();
+    syncSize();
+  };
+  const note = element("div", "", panel);
   note.className = "reviewLoading";
   note.setAttribute("role", "status");
   setMessage(note, "正在打开审阅器…");
@@ -75,6 +92,7 @@ export function openReview(
     const editing = review.draft.pending;
     feedback.textContent = editing ? tr("待完成") : tr("查看反馈") + (count ? " · " + count : "");
     feedback.disabled = !!editing || !count || !review.draft.feedback.trim();
+    feedback.classList.toggle("primary", !feedback.disabled);
   }
   sync();
   const frame = document.createElement("iframe");
@@ -90,12 +108,19 @@ export function openReview(
     if (signal.aborted) return;
     session.abort();
     channel?.close();
-    dialog.close();
-    dialog.remove();
+    panel.remove();
   }
   owner.addEventListener("abort", close, { once: true, signal });
-  dialog.onclose = close;
-  back.onclick = close;
+  back.onclick = () => {
+    close();
+    trigger.focus({ preventScroll: true });
+  };
+  panel.onkeydown = event => {
+    if (event.key !== "Escape" || !localKey(event) || event.target instanceof HTMLSelectElement) return;
+    event.preventDefault();
+    event.stopPropagation();
+    back.click();
+  };
   feedback.onclick = () => {
     close();
     if (!owner.aborted) preview();
@@ -123,9 +148,9 @@ export function openReview(
         e.data !== readerReady || e.ports.length !== 1) return;
     channel = e.ports[0];
     channel.onmessage = ({ data }) => {
-      if (signal.aborted || !dialog.open) return;
+      if (signal.aborted || !panel.isConnected) return;
       if (data === "activity") {
-        if (!document.hidden && dialog.matches(":modal")) idleLock?.readerActivity();
+        if (!document.hidden && frame.getClientRects().length && !document.querySelector(":modal")) idleLock?.readerActivity();
       } else if (data === "mounted") {
         clearTimeout(timeout);
         note.hidden = true;
@@ -143,10 +168,12 @@ export function openReview(
     deliver();
   }, { signal });
 
-  document.body.append(dialog);
-  dialog.showModal();
+  // Resize the inspector in place. Reparenting the sandbox would reload
+  // the document, and a modal would make the adjacent terminal inert.
+  $("#plannotatorPane").append(panel);
+  back.focus({ preventScroll: true });
   frame.src = "/api/plannotator/reader";
-  dialog.append(frame);
+  panel.append(frame);
   Promise.all([
     load(review, signal),
     compare && previous ? load(previous, signal) : undefined,
