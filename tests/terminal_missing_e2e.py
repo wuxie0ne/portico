@@ -49,6 +49,9 @@ async def open_split(pg, endpoints, studio, build):
     await received(editor, b"a")
     await part(pg, "draftOpen").click()
     await draft(pg).locator("textarea").fill(DRAFT)
+    # Opening the draft fits the PTY to a shorter viewport. Compare the
+    # disconnected frame with that acknowledged grid, even on a busy host.
+    await split_grid(pg, (editor, monitor))
     return first, second
 
 
