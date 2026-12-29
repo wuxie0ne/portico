@@ -82,6 +82,12 @@ A user should be able to follow a report from a phone through the same accelerat
 
 A sandbox that runs scripts without same-origin access can lose the strict login cookie on subrequests. Keep the main login unchanged. Require an explicit trust decision for the selected directory and use a separate read-only cookie scoped to one preview. Some browsers may block that cookie. Revisit the approach if [multi-page report tests](../tests/documents_e2e.py) fail on supported devices. Never grant both scripts and same-origin access to a report.
 
+## Give ACP conversations their own workspace view
+
+Use the existing [ACP service](internals/agents.md) for Portico’s native conversation interface. Keep the terminal responsible for a CLI’s own UI. Terminal output mixes answers, progress and tool output. Capturing answers separately previously required program-specific launchers. ACP already provides structured conversation events, tool actions and permission requests with an identifiable owner. This lets a user inspect an action from another device while the execution host keeps the conversation alive.
+
+The native view depends on each provider’s ACP support. Expose capabilities as available and preserve ordinary terminal access. Exercise the [approval and return path](agents.md#try-without-a-model) before expanding provider-specific controls. Revisit the boundary if a common interaction cannot be expressed through ACP across supported providers.
+
 ## Keep Inbox independent of a terminal
 
 A reader can return to a design after its authoring session ends. Prefer [Plannotator in the workspace](plannotator.md) on the existing HTTPS connection. Direct access from remote devices proved slow and required independent connectivity. Keep explicitly configured [external frames](https://github.com/backnotprop/plannotator/issues/3299) available for installations that need the complete upstream controls.
