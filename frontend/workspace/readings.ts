@@ -1,13 +1,9 @@
 import type { ReaderDraft } from "../transport/reader.ts";
-import type { Target } from "./target.ts";
 
 export interface Reading {
   name: string;
   text: string;
   source: string;
-  origin?: { terminal: Target; session: string; id: string };
-  target?: string;
-  // Keep a manual choice separate from the source, including a cleared picker.
   chosenTarget?: string;
   file?: { host: string; path: string };
   words?: string;
@@ -24,14 +20,8 @@ export function rememberReading(
   items: Reading[], open: Reading | undefined, entry: Omit<Reading, "draft">,
 ): Reading | undefined {
   const existing = items.find(item => item.source === entry.source && item.text === entry.text &&
-    item.file?.host === entry.file?.host && item.file?.path === entry.file?.path &&
-    item.target === entry.target &&
-    item.origin?.session === entry.origin?.session && item.origin?.id === entry.origin?.id &&
-    item.origin?.terminal.host === entry.origin?.terminal.host &&
-    item.origin?.terminal.block_id === entry.origin?.terminal.block_id);
+    item.file?.host === entry.file?.host && item.file?.path === entry.file?.path);
   if (existing) {
-    // A fresh follow replays the host's chronological batch. Move even known
-    // entries forward so a recovered gap cannot become the newest message.
     items.splice(items.indexOf(existing), 1);
     items.push(existing);
     return existing;

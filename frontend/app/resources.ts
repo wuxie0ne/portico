@@ -11,7 +11,7 @@ import { openFileAt } from "./files.ts";
 import { setMessage, tr } from "./i18n.ts";
 import { deniedHosts, displayHost, machine } from "./machines.ts";
 import { draggablePath } from "./paths.ts";
-import { reviewMarkdown } from "./replies.ts";
+import { reviewMarkdown } from "./reading.ts";
 import { reportLocations } from "./report-locations.ts";
 import { mac } from "./shortcuts.ts";
 import { sourcePreview } from "./source-preview.ts";

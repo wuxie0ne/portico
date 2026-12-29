@@ -49,15 +49,12 @@ const modes: readonly Mode[] = [
 ];
 // Finish imports before allocating a view so the caller can abandon a
 // closed tab or a superseded preview without leaving an editor behind.
-// Read-only previews can skip the Markdown editor grammar.
-export const loadMarkdown = () => import("./markdown.ts");
-
 export async function load(path: string) {
   const mode = modes.find(([re]) => re.test(path));
   const language = mode?.[1] ?? "文本";
   const [extension, preview] = await Promise.all([
     mode ? mode[2](path) : [],
-    language === "Markdown" ? loadMarkdown() : null,
+    language === "Markdown" ? import("./markdown.ts") : null,
   ]);
   return {
     render: preview?.render,

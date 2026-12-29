@@ -8,7 +8,6 @@ test("local feedback includes the reviewed source and published annotations, nev
     name: "plan.md",
     source: "",
     text: "contents",
-    target: "host-session-block",
     draft: { annotations: [], feedback: "old", scrollTop: 8 },
   };
   assert.equal(annotationReply(review), "");
@@ -21,12 +20,12 @@ test("local feedback includes the reviewed source and published annotations, nev
   assert.equal(annotationReply(review), "");
 });
 
-test("copying a marked passage does not repeat the conversation title or lose quoted separators", () => {
+test("copying a marked passage does not repeat the document title or lose quoted separators", () => {
   const block = '## 1. (line 7) Feedback on: "One"\n> Two\n---\nThree';
-  const title = "Codex · Private title";
+  const title = "Draft plan";
   const intro = "I've reviewed this document and have 1 piece of feedback:";
   const review: Reading = {
-    name: title, source: "Codex · abcdef12", text: "One",
+    name: title, source: "plans/draft.md", text: "One",
     draft: { annotations: [{}], feedback: '# ' + title + '\n\n' + intro + '\n\n' + block + '\n\n---\n', scrollTop: 0 },
   };
   assert.equal(annotationReply(review), review.source + "\n\n" + block);

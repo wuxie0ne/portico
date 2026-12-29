@@ -1,4 +1,3 @@
-import { readSelection } from "./replies.ts";
 import { InputReview } from "../terminal/input-review.ts";
 import { TerminalTraffic } from "../terminal/network.ts";
 import { scheduleReconnect } from "../transport/reconnect.ts";
@@ -481,10 +480,6 @@ export function makePane(root) {
           selection && (() => terminal === term && $("#copy").click()),
           false,
           selection ? (appleClipboard ? "⌘C" : "Ctrl+C") : tr("按住 Shift 拖选"),
-        ],
-        clipboard && selection && [
-          tr("用 Plannotator 批注"), "inbox",
-          () => valid() && terminal === term && readSelection(target, selection),
         ],
         clipboard && [
           tr("粘贴"),

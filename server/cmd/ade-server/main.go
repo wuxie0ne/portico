@@ -29,12 +29,6 @@ func register(m *http.ServeMux, c host.Config) (func(), error) {
 		t.Close()
 		return nil, err
 	}
-	// A missing optional reader bridge must not prevent normal terminal use.
-	if l, err := host.ListenPrivate(c.SocketPath("replies")); err == nil {
-		t.ListenReplies(l)
-	} else {
-		fmt.Fprintln(os.Stderr, "ade-server: local reply bridge unavailable")
-	}
 	t.Register(m)
 	a.Register(m)
 	disk.Register(m, c.Git, t, a)
@@ -52,18 +46,10 @@ func main() {
 }
 func run(args []string) error {
 	if len(args) == 0 || args[0] == "--help" {
-		fmt.Println("ade-server install | update | rollback | uninstall | serve | pair | devices | revoke | status | doctor | version | read-with")
+		fmt.Println("ade-server install | update | rollback | uninstall | serve | pair | devices | revoke | status | doctor | version")
 		return nil
 	}
 	name := args[0]
-	if name == "codex-bridge" {
-		return codexBridge()
-	}
-	if name == "codex-reply" {
-		// Hooks have no effect on Codex's own output or stop decision.
-		codexReply(os.Stdin, os.Getenv("PORTICO_REPLIES_SOCKET"))
-		return nil
-	}
 	if name == "version" || name == "--version" {
 		fmt.Println(host.Version)
 		return nil
@@ -73,7 +59,7 @@ func run(args []string) error {
 	var remote, tail bool
 	switch name {
 	case "install", "update", "rollback", "uninstall":
-	case "serve", "pair", "devices", "revoke", "doctor", "status", "read-with":
+	case "serve", "pair", "devices", "revoke", "doctor", "status":
 		flags.StringVar(&path, "config", "", "host configuration file")
 	default:
 		return errors.New("unknown command")
@@ -88,7 +74,7 @@ func run(args []string) error {
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 && name != "revoke" && name != "read-with" {
+	if flags.NArg() != 0 && name != "revoke" {
 		return errors.New("unexpected arguments")
 	}
 	var invalid error
@@ -117,8 +103,6 @@ func run(args []string) error {
 		return err
 	}
 	switch name {
-	case "read-with":
-		return readWith(c, flags.Args())
 	case "install", "update", "rollback", "uninstall":
 		if (name == "install" || name == "update") && c.Socket == "" && c.Core == "" && !bundle.Embedded() {
 			return errors.New("install a distribution build with an embedded core")

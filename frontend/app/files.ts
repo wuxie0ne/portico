@@ -11,7 +11,7 @@ import { inspectorLayout } from "./inspector.ts";
 import { activeHosts, displayHost, machine } from "./machines.ts";
 import { draggablePath, fileReference, pathActions } from "./paths.ts";
 import { inboxExpanded } from "./plannotator.ts";
-import { hasReadingWork, reviewMarkdown, showReading, syncReadingTarget } from "./replies.ts";
+import { hasReadingWork, reviewMarkdown, showReading } from "./reading.ts";
 import { resources } from "./resources.ts";
 import { createSession, terminalDirectory } from "./sessions.ts";
 import { layoutReady } from "./tabs.ts";
@@ -1569,7 +1569,7 @@ export function initFiles() {
     highlightFile();
   };
   followFiles = (force = false) => {
-    if (shown && activeInspector === "plannotator") return syncReadingTarget();
+    if (shown && activeInspector === "plannotator") return;
     if (inspector.moved()) return closeFiles();
     syncTerminalDetails?.();
     if (!shown) return;

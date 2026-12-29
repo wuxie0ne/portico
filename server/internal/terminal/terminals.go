@@ -99,7 +99,6 @@ type Service struct {
 	hubs                     map[string]*hub
 	lifetime                 context.Context
 	cancel                   context.CancelFunc
-	replies                  replyStore
 }
 
 func New(stateDir, hcSocket, instance string) (*Service, error) {
@@ -117,10 +116,6 @@ func New(stateDir, hcSocket, instance string) (*Service, error) {
 }
 func (s *Service) Close() {
 	s.cancel()
-	// Unlink the socket before the host lock passes to another instance.
-	if l := s.replies.listener; l != nil {
-		l.Close()
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, h := range s.hubs {
@@ -225,19 +220,6 @@ func (s *Service) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	if r.PathValue("op") == "replies" {
-		q := r.URL.Query()
-		if q.Has("wait") || q.Has("version") {
-			if q.Get("wait") != "1" || uuid.Validate(q.Get("version")) != nil {
-				respond(w, nil, invalid)
-				return
-			}
-			if err := s.replies.wait(ctx, s.lifetime, r.PathValue("id"), q.Get("version")); err != nil {
-				respond(w, nil, err)
-				return
-			}
-		}
-	}
 	c, err := dial(ctx, s.socket)
 	if err != nil {
 		respond(w, nil, err)
@@ -260,12 +242,6 @@ func (s *Service) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch op {
-	case "replies":
-		if s.replies.listener == nil {
-			api.Error(w, 503, "replies_unavailable")
-			return
-		}
-		respond(w, s.replies.read(row, r.URL.Query().Get("after")), ctx.Err())
 	case "snapshot":
 		// Any positive history count can scroll a live full-screen app in hc
 		// 0.1.23. Read history only after this exact terminal has exited.

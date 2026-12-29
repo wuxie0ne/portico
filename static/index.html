@@ -437,7 +437,7 @@
               <button id="inspectorClose" data-icon="x" title="收起面板"></button>
             </div>
             <div id="plannotatorPane" hidden>
-              <button id="readingLaunch" data-icon="document" hidden>批注回复或 Markdown</button>
+              <button id="readingLaunch" data-icon="document" hidden>批注 Markdown</button>
               <section id="reading" hidden>
                 <div id="readingStart" tabindex="-1">
                   <header>
@@ -445,20 +445,9 @@
                     <button id="readingInbox" data-icon="inbox" hidden>返回讨论</button>
                   </header>
                   <div class="readingSources">
-                    <div class="readingAgent">
-                      <div><strong>Agent 回复</strong><bdi id="readingTarget"></bdi></div>
-                      <button id="readingFollow" data-icon="terminal">跟随终端</button>
-                    </div>
                     <p id="readingStatus" role="status"></p>
-                    <details id="readingHelp">
-                      <summary>如何接入 Codex 或 Pi？</summary>
-                      <p>启动新会话后点击「跟随终端」。生成时可阅读，完成后可批注。</p>
-                      <code>~/.local/bin/ade-server read-with codex --stream</code>
-                      <code>~/.local/bin/ade-server read-with pi</code>
-                      <p>Codex 流式模式使用独立的本地应用服务器。去掉 --stream 可使用原来的钩子模式。已有会话可用 /copy 复制回复。</p>
-                    </details>
                     <label for="readingPaste">Markdown</label>
-                    <textarea id="readingPaste" aria-label="粘贴的 Markdown" spellcheck="false" placeholder="在这里粘贴回复或 Markdown…"></textarea>
+                    <textarea id="readingPaste" aria-label="粘贴的 Markdown" spellcheck="false" placeholder="在这里粘贴 Markdown…"></textarea>
                     <div class="readingActions">
                       <small>也可从文件预览中直接批注 .md</small>
                       <button class="primary" id="readingOpen" aria-keyshortcuts="Control+Enter Meta+Enter" title="Ctrl / ⌘ + Enter" disabled>打开批注</button>
@@ -470,12 +459,8 @@
                   <div class="reviewTop">
                     <button id="readingBack" data-icon="left" title="返回阅读列表"></button>
                     <bdi id="readingName"></bdi>
-                    <button id="readingPrevious" data-icon="back" title="上一条回复"></button>
-                    <span id="readingPosition" aria-live="polite"></span>
-                    <button id="readingNext" data-icon="right" title="下一条回复"></button>
                     <button id="readingExpand" class="desktop" data-icon="zoom" title="展开或还原面板"></button>
                   </div>
-                  <div id="readingAlert" role="status" hidden></div>
                   <div id="readingBody"></div>
                 </div>
               </section>

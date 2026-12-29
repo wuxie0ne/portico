@@ -3,7 +3,7 @@ import { stopReview } from "./changes.ts";
 import { $ } from "./dom.ts";
 import { hasFileWork, revalidateDrafts, syncFiles } from "./files.ts";
 import { setMessage, tr } from "./i18n.ts";
-import { releaseReading } from "./replies.ts";
+import { releaseReading } from "./reading.ts";
 import { releaseInbox } from "./plannotator.ts";
 import { idleLock } from "./idle.ts";
 import { layoutSync } from "./layout-sync.ts";

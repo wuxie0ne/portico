@@ -2,7 +2,7 @@ import type { Reading } from "./readings.ts";
 
 // Keep Plannotator's document order, line references, answers and labels.
 // The local draft identifies its source once and doesn't need a second
-// heading (which may include the terminal's private conversation title).
+// heading with the same document name.
 function comments({ name, draft }: Reading) {
   if (!draft.annotations.length) return "";
   const heading = "# " + name + "\n\n";

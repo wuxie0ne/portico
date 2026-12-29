@@ -1,4 +1,4 @@
-import { configureReading } from "./replies.ts";
+import { configureReading } from "./reading.ts";
 import { configureNativeInbox, stopInbox } from "./inbox.ts";
 import { $, element, icon } from "./dom.ts";
 import { openInspector, syncFiles } from "./files.ts";

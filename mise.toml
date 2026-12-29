@@ -53,7 +53,7 @@ CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o ../dist/portico ./cmd/porti
 
 [tasks.server-build]
 description = "Build the development host for isolated checks"
-sources = ["server/**/*.go", "server/cmd/ade-server/pi-reader.ts", "server/go.mod", "server/go.sum", "server/internal/bundle/core.payload"]
+sources = ["server/**/*.go", "server/go.mod", "server/go.sum", "server/internal/bundle/core.payload"]
 outputs = ["dist/ade-server"]
 run = "cd server && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o ../dist/ade-server ./cmd/ade-server"
 

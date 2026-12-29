@@ -466,7 +466,7 @@
   flex: 1;
 }
 #readingStart { overflow: auto; overscroll-behavior: contain; }
-#readingStart header, .readingAgent, .readingActions, #readingHistory > div {
+#readingStart header, .readingActions, #readingHistory > div {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -483,21 +483,16 @@
   padding: clamp(16px, 4cqw, 32px);
 }
 .readingSources label, #readingHistory > strong { display: block; font-weight: 600; margin: 26px 0 10px; }
+.readingSources label { margin-top: 0; }
 .readingSources button { flex-shrink: 0; }
-#readingTarget, #readingStatus, #readingHelp { font-size: 13px; color: var(--sub); }
-#readingTarget { margin-top: 3px; }
 #readingStatus:empty { display: none; }
-#readingStatus.error, #readingAlert { color: var(--amber); }
-#readingAlert { padding: 6px 12px; font-size: 12px; }
-#readingHelp { margin-top: 12px; }
-#readingHelp summary { cursor: pointer; }
-#readingHelp code { display: block; color: var(--text); user-select: all; overflow-wrap: anywhere; }
+#readingStatus { font-size: 13px; color: var(--amber); }
 #readingPaste {
   width: 100%;
   display: block;
   resize: vertical;
   min-height: 100px;
-  height: clamp(120px, 21vh, 250px);
+  height: clamp(150px, 30vh, 320px);
   background: var(--bg);
   color: var(--fg);
   border: 1px solid var(--rule);
@@ -514,19 +509,6 @@
   text-overflow: ellipsis;
 }
 #readingName { min-width: 0; flex: 1; }
-#readingPosition { white-space: nowrap; color: var(--sub); font-size: 12px; }
-#readingName.following::before {
-  content: "";
-  display: inline-block;
-  margin-inline-end: 6px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--green);
-  vertical-align: 1px;
-}
-#readingFollow:not(:disabled) { background: var(--tint); color: var(--accent); }
-#readingFollow[aria-pressed="true"] { color: var(--green); }
 #readingStart:focus-visible { outline-offset: -2px; }
 @media (max-width: 760px), (pointer: coarse) and (max-width: 960px) {
   #readingPaste { font-size: 16px; }
