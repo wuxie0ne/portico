@@ -83,7 +83,15 @@ When the program reports usage, the ring shows the share of context **remaining*
 
 Type `/` at the start of a message to filter the agent's commands. For example, try `/status` in Codex or `/session` in Pi if listed. Type `$` for named Codex skills when available. Click a result or press Tab to complete the draft. Arrow keys followed by Enter also complete the selected item. Escape dismisses the list. With no item selected, Enter keeps its usual send behavior. Check the completed command and its arguments before sending. Some commands can start work or change the account. A command from the terminal UI may be unavailable or treated as plain text by the adapter.
 
-Older execution hosts need an [update](host.md#upgrade-roll-back-or-uninstall) for these controls. An adapter may expose only some of them.
+Older execution hosts need an [update](host.md#upgrade-roll-back-or-uninstall) for session settings and commands. An adapter may expose only some of them.
+
+### Refer to a file
+
+In **New agent**, focus **Working directory** to choose a directory already known to the workspace on that host. You can also type a path. Check the host and directory before launching.
+
+With file access enabled, type `@` at the start of a word in **Message**. For example, type `@src/` to look inside that conversation's `src` directory. Type a dot to include hidden names. Click a result, press Tab, or use the arrow keys and Enter to insert a path. Escape closes the list. Enter without a selection dismisses the path list and leaves your message in the input.
+
+Portico reads directory listings on the conversation's host and puts a relative path in the draft. It skips symbolic links and `.git`. The file contents stay on the host during completion. The agent decides how to handle the reference once you send it.
 
 ### Follow a plan
 

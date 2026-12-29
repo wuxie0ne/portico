@@ -140,6 +140,16 @@
   width: 100%;
   min-height: 38px;
 }
+.agentDirectory {
+  position: relative;
+  min-width: 0;
+}
+.agentDirectory .agentCompletion {
+  max-height: min(144px, 30dvh);
+}
+.agentDirectory .agentCompletion:not(:has([aria-selected="true"])) button:first-child::after {
+  content: none;
+}
 .agentStart fieldset > small {
   line-height: 1.55;
 }

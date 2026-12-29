@@ -90,3 +90,33 @@
     min-height: 44px;
   }
 }
+.agentCompletion .agentPath {
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  text-align: left;
+}
+.agentCompletion .agentPath span {
+  grid-column: 2;
+  white-space: nowrap;
+  color: inherit;
+  font: 400 13px/1.4 "JetBrains Mono", monospace;
+}
+.agentDirectory .agentPath span {
+  direction: rtl;
+  text-align: left;
+}
+.agentCompletion .agentPath::after {
+  grid-column: 3;
+}
+.agentPathLoading {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 0;
+  z-index: 3;
+  font-size: 12px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--rule);
+  background: var(--card);
+  color: var(--sub);
+}

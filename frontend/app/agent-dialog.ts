@@ -1,5 +1,6 @@
 import { agentDisplayName } from "../agents/conversations.ts";
 import { agentTarget } from "../workspace/target.ts";
+import { agentDirectories } from "./agent-paths.ts";
 import { agentSetup } from "./agent-setup.ts";
 import { agentStore } from "./agents-store.ts";
 import { $, addSelectedContent, element, icon } from "./dom.ts";
@@ -84,7 +85,8 @@ export function initAgentDialog() {
     const name = field("名称（可选）");
     name.maxLength = 80;
     name.autocomplete = "off";
-    const cwd = field("工作目录");
+    const folder = node(fields, "div", "agentDirectory");
+    const cwd = node(node(folder, "label", "", tr("工作目录")), "input");
     cwd.spellcheck = false;
     cwd.autocomplete = "off";
     const effect = node(fields, "small");
@@ -118,6 +120,9 @@ export function initAgentDialog() {
     const submit = node(footer, "button", "primary", tr("启动 Agent"));
     let configuring = false;
     let recovering = false, query, page, token;
+    const hideDirectories = agentDirectories(folder, cwd, group, () =>
+      !selectPeer && !recovering && !configuring && dialog.open && !folder.hidden
+        ? server.value : undefined);
 
     function controls() {
       const host = hosts.get(server.value);
@@ -131,7 +136,7 @@ export function initAgentDialog() {
       configure.disabled = fields.disabled;
       configure.textContent = tr(configuring ? "返回新建对话" : "设置程序");
       profile.parentElement.hidden = !available || setupOpen;
-      cwd.parentElement.hidden = name.parentElement.hidden = !available || setupOpen;
+      folder.hidden = name.parentElement.hidden = !available || setupOpen;
       effect.hidden = !!setupOpen;
       footer.hidden = !available;
       submit.hidden = !!setupOpen;
@@ -231,6 +236,7 @@ export function initAgentDialog() {
       const programs = JSON.stringify([host?.online, host?.profiles, host?.capabilities.recovery]);
       if (!switchHost && lastHost === host && connection === host?.connection && programs === lastPrograms)
         return;
+      hideDirectories();
       const hadFocus = fields.contains(document.activeElement);
       if (switchHost) {
         selected = "";
@@ -273,7 +279,7 @@ export function initAgentDialog() {
     };
     window.addEventListener("ade-agents-changed", update);
     server.onchange = () => changed(true);
-    profile.onchange = () => { selected = profile.value; reset(); };
+    profile.onchange = () => { hideDirectories(); selected = profile.value; reset(); };
     cwd.oninput = () => reset();
     changed(true);
     if (directory && hostId === server.value) cwd.value = directory;

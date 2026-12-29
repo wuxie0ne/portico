@@ -670,7 +670,15 @@ export function initAgents() {
       input.setSelectionRange(start, end, direction);
     }
     delete draft.caret;
-    const completion = agentCompletion(composer, input);
+    const pathSource = () => {
+      const agent = host.rows.get(id);
+      if (!host.online || !valid() || panel.target !== target ||
+          draft.mode !== "prompt" || !machine(host.id)?.files || deniedHosts.has(host.id) ||
+          !validResource("files", agent?.cwd)) return;
+      return { host: host.id, cwd: agent.cwd, connection: host.connection, generation: panel.generation };
+    };
+    const completion = agentCompletion(composer, input, () =>
+      page === "panes" && form.hidden && active === panel ? pathSource() : undefined);
     const controls = node(composer, "div", "agentControls");
     const session = agentSession(controls, (revision, option, value) => {
       const agent = host.rows.get(id);
@@ -944,12 +952,15 @@ export function initAgents() {
       quotedDraft.render(origin, draft, host, target);
       input.readOnly = (!!draft.pending && draft.pending !== "configure") || (host.online && !live) ||
         (!agent && view.detail === null);
+      const editable = live && !sharing && view.detail && !input.readOnly && !permissions.childElementCount &&
+        !draft.deliveries?.length && !draft.error && !agent?.error;
       const detail = live && !sharing && host.capabilities.session_config ? view.detail : undefined;
-      const commands = !detail || input.readOnly || permissions.childElementCount ||
-        draft.deliveries?.length || draft.error || agent?.error ? null : detail.available_commands;
-      completion.update(commands);
+      const commands = editable && detail ? detail.available_commands : null;
+      const files = !!editable && !!pathSource();
+      completion.update(commands, files);
       input.placeholder = tr(direct ? "描述要委派的工作"
         : accepted === "prompt" || working || busy ? "可先写下一条消息"
+        : files ? commands?.length ? "输入消息，/ 命令 · @ 路径" : "输入消息，按 @ 插入路径"
         : commands?.length ? "输入消息，按 / 查看命令" : "输入消息");
       if (!small.matches) input.title = tr(fixed ? "选择评审者" : "按 Enter 发送，Shift+Enter 换行");
       effect.hidden = !sharing;

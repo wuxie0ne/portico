@@ -62,6 +62,7 @@ INDEPENDENT = {
     "choices": "choices_e2e",
     "terminal-focus": "terminal_focus_e2e",
     "switch-focus": "switch_focus_e2e",
+    "agent-paths": "agent_paths_e2e",
     "agent-wheel": "agent_wheel_e2e",
     "prompt-receipt": "prompt_receipt_e2e",
     "permission-peek": "permission_peek_e2e",

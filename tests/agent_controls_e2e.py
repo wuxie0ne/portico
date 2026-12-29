@@ -17,7 +17,7 @@ async def commands(pane):
     field = pane.locator("textarea")
     popup = pane.locator(".agentCompletion")
     await expect(field).to_have_attribute(
-        "placeholder", "Message or type / for commands"
+        "placeholder", "Message · / commands · @ paths"
     )
     await field.fill("$in")
     await expect(popup).to_contain_text("Inspect a change")
@@ -211,7 +211,7 @@ async def main():
         await original.press("Escape")
         hold.unlink()
         await expect(original).to_have_attribute(
-            "placeholder", "Message or type / for commands"
+            "placeholder", "Message · / commands · @ paths"
         )
         await expect(chat(pg).locator(".agentCompletion")).to_be_hidden()
         await original.fill("Other draft")
