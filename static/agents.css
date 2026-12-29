@@ -77,6 +77,23 @@
   margin-left: auto;
   max-width: 46%;
 }
+.agentRow:has(.agentOrigin) {
+  display: grid;
+  grid-template-columns: 7px minmax(0, 1fr) auto;
+  row-gap: 2px;
+  padding-block: 6px;
+}
+.agentRow:has(.agentOrigin) small {
+  max-width: 94px;
+}
+.agentOrigin {
+  grid-column: 2 / -1;
+  color: var(--sub);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .agentRow i,
 .agentMeta strong::before {
   content: "";

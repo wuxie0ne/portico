@@ -6,7 +6,7 @@ import { updateQuick } from "./commands.ts";
 import { $ } from "./dom.ts";
 import { openFileAt } from "./files.ts";
 import { tr } from "./i18n.ts";
-import { deniedHosts, machine, setHostDenied } from "./machines.ts";
+import { deniedHosts, displayHost, machine, setHostDenied } from "./machines.ts";
 import { workInfo } from "./overview.ts";
 import { resources } from "./resources.ts";
 import { terminalDirectory, undoNotice } from "./sessions.ts";
@@ -113,9 +113,9 @@ export function initFileFinder() {
       job.note = "窗格或目录已变化，请重新查找";
     }
     folder.hidden = false;
-    folder.firstElementChild.textContent = job.host.label;
+    folder.firstElementChild.textContent = displayHost(job.host.id);
     folder.lastElementChild.textContent = displayPath(job.root || job.path || job.origin || job.target.label);
-    folder.title = job.host.label + " · " + folder.lastElementChild.textContent;
+    folder.title = folder.firstElementChild.textContent + " · " + folder.lastElementChild.textContent;
     message.hidden = !job.note;
     message.textContent = tr(job.note);
     if (!job.find) return { rows: [], count: 0, waiting: true };

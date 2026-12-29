@@ -115,7 +115,7 @@ async def web_ade(profiles=None, *, fault=None, probe=True):
 
 
 @asynccontextmanager
-async def paired_ade(studio_id="studio", build_id="build"):
+async def paired_ade(studio_id="studio", build_id="build", *, build_label="Build"):
     """Two isolated ADE hosts behind the same authenticated web gateway."""
     with tempfile.TemporaryDirectory(prefix="ade-pair-", dir="/tmp") as tmp:
         root = Path(tmp)
@@ -128,7 +128,7 @@ async def paired_ade(studio_id="studio", build_id="build"):
             config = {
                 "ade_hosts": {
                     studio_id: {"socket": str(studio), "label": "Studio"},
-                    build_id: {"socket": str(build), "label": "Build"},
+                    build_id: {"socket": str(build), "label": build_label},
                 },
             }
             async with workspace(root, config, probe=True) as url:

@@ -199,8 +199,7 @@ export function initFiles() {
     tabs.filter(t => t.host === hostId && t.path.startsWith("/")).map(t => t.path);
   function fileOrigin(id: string) {
     const name = displayHost(id);
-    const sameName = tabs.some(other => other.host !== id && displayHost(other.host) === name) ||
-      activeHosts().some(other => other.id !== id && other.label === name);
+    const sameName = tabs.some(other => other.host !== id && displayHost(other.host) === name);
     return sameName ? name + " · " + id : name;
   }
   function fileLabel(t) {
@@ -1540,8 +1539,8 @@ export function initFiles() {
     const focused = option instanceof HTMLOptionElement && option.parentElement === picker
       ? option.value : undefined;
     if (hosts.length !== picker.options.length || hosts.some((h, i) =>
-      picker.options[i].value !== h.id || picker.options[i].text !== h.label)) {
-      picker.replaceChildren(...hosts.map((h) => new Option(h.label, h.id)));
+      picker.options[i].value !== h.id || picker.options[i].text !== displayHost(h.id))) {
+      picker.replaceChildren(...hosts.map((h) => new Option(displayHost(h.id), h.id)));
       addSelectedContent(picker);
     }
     if (machine(host)?.available) {

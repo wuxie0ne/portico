@@ -4,8 +4,8 @@ import asyncio
 
 from playwright.async_api import async_playwright, expect
 
-from tests.ade_fixture import echo_profiles, web_ade
-from tests.agents_e2e import chat, start
+from tests.ade_fixture import echo_profiles, paired_ade, web_ade
+from tests.agents_e2e import chat, send, start
 from tests.host_client import HostClient
 from tests.terminal_focus_e2e import delay_grants
 from tests.terminal_journey_e2e import launch, received
@@ -15,6 +15,7 @@ from tests.ui import (
     create_workspace,
     delayed,
     expect_reachable,
+    expect_suffix,
     part,
     select_session,
     session_button,
@@ -128,12 +129,14 @@ async def peer_update(browser, pg):
         await expect(peer.locator("#workspacePicker > option")).to_have_count(2)
         # Start the read before opening the picker so the second check
         # after the network returns must protect the current selection.
-        async with pg.expect_response("**/api/workspaces") as response:
-            async with delayed(pg, "**/api/workspaces") as held:
-                await create_workspace(peer, "Added from a second browser")
-                await asyncio.wait_for(held.wait(), timeout=8)
-                await picker.press("Space")
-                await pg.keyboard.press("ArrowDown")
+        async with (
+            pg.expect_response("**/api/workspaces") as response,
+            delayed(pg, "**/api/workspaces") as held,
+        ):
+            await create_workspace(peer, "Added from a second browser")
+            await asyncio.wait_for(held.wait(), timeout=8)
+            await picker.press("Space")
+            await pg.keyboard.press("ArrowDown")
         await (await response.value).finished()
         await pg.keyboard.press("ArrowUp")
         await expect(picker.locator(":scope > option").first).to_be_focused()
@@ -159,6 +162,79 @@ async def file_hosts(pg):
     await pg.keyboard.press("Escape")
     await expect(picker).to_be_focused()
     await pg.locator("#inspectorClose").click()
+
+
+async def same_names(pg, peer, root):
+    await sign_in(pg, "en")
+    await until(pg, '["studio","build"].every(id => agentStore.hosts.get(id)?.online)')
+    await start(pg, "Review", root)
+    await send(pg, "permission")
+    labels = ["Studio · studio", "Studio · build"]
+    scope = chat(pg).locator(".agentScope")
+    await expect(scope).to_have_text(f"{labels[0]} · {root}")
+    await pg.locator(".agentAdd").click()
+    dialog = pg.locator(".agentStart")
+    host = dialog.get_by_label("Host")
+    await expect(host.locator("option")).to_have_text(labels)
+    await host.select_option("build")
+    await dialog.get_by_label("Name (optional)").fill("Review")
+    directory = dialog.get_by_label("Working directory")
+    await directory.fill(str(root))
+
+    await dialog.get_by_role("button", name="Start agent").click()
+    await expect(chat(pg).locator(".agentWelcome")).to_contain_text("Review")
+    await send(pg, "permission")
+    await expect(scope).to_have_text(f"{labels[1]} · {root}")
+    for label in labels:
+        await expect(pg.locator(".agentRow").filter(has_text=label)).to_have_count(1)
+        tab = pg.locator("#terminalTabs [role=tab]").filter(has_text=label)
+        await expect(tab).to_have_count(1)
+        notice = pg.locator(".attentionRow small").filter(has_text=label)
+        await expect_suffix(notice, label.split()[-1])
+    await pg.locator("#quickOpen").click()
+    await pg.fill("#quickQuery", "Review")
+    for label in labels:
+        row = pg.locator("#quickResults [role=option]").filter(has_text=label)
+        await expect(row).to_have_count(1)
+        await expect_suffix(row.locator("b"), label.split()[-1])
+    await pg.keyboard.press("Escape")
+    await pg.click("#filesButton")
+    await expect(pg.locator("#fileHost option")).to_have_text(labels)
+    await pg.locator("#inspectorClose").click()
+
+    async def rename(label):
+        await peer.evaluate(
+            """async label => {
+          const {revision} = await machineRequest();
+          await machineRequest({action: "rename", id: "build", label, revision});
+        }""",
+            label,
+        )
+        await pg.evaluate("syncFleet(true)")
+
+    # Removing the collision must not replace a focused approval button.
+    await sign_in(peer, "en")
+    await expect(peer.locator(".agentRow")).to_have_count(2)
+    deny = chat(pg).get_by_role("button", name="Deny")
+    await deny.focus()
+    await rename("Build")
+    await expect(scope).to_have_text(f"Build · {root}")
+    await expect(deny).to_be_focused()
+    await deny.press("Enter")
+    await expect(scope).to_have_count(0)
+    await pg.locator(".agentRow").filter(has_text="Studio").click()
+    await expect(scope).to_have_text(f"Studio · {root}")
+
+    # A rename from another device must keep the in-progress launch target.
+    await pg.locator(".agentAdd").click()
+    await host.select_option("build")
+    await directory.fill(str(root))
+    await rename("Laptop")
+    await expect(host.locator("option")).to_have_text(["Studio", "Laptop"])
+    await expect(host.locator("selectedcontent")).to_have_text("Laptop")
+    await expect(host).to_have_value("build")
+    await expect(directory).to_have_value(str(root))
+    await expect(directory).to_be_focused()
 
 
 async def input_grant(pg, root, enabled):
@@ -237,6 +313,13 @@ async def main():
         for enabled in (True, False):
             async with web_ade() as (root, _), await browser.new_page() as pg:
                 await input_grant(pg, root, enabled)
+
+        async with (
+            paired_ade(build_label="Studio") as (root, _),
+            await browser.new_page() as pg,
+            await browser.new_page() as peer,
+        ):
+            await same_names(pg, peer, root)
 
 
 if __name__ == "__main__":

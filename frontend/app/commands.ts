@@ -2,11 +2,12 @@ import { displayPath, parentPath, pathHint } from "../files/paths.ts";
 import { actions as actionTitles, ids, type Action } from "../keyboard/bindings.ts";
 import { messages } from "../i18n/messages.ts";
 import { matchesSearch, searchable, searchTerms } from "../workspace/session-search.ts";
-import { isResource, isTerminal, paneKey, samePane } from "../workspace/target.ts";
+import { isAgent, isResource, isTerminal, paneKey, samePane } from "../workspace/target.ts";
 import { agents } from "./agents.ts";
 import { arrangeView, detachPane, paneSource } from "./arrange.ts";
 import { form } from "./auth.ts";
 import { inspectPaneChanges } from "./changes.ts";
+import { setCompactLabel } from "./compact-label.ts";
 import { $, element, icon, localKey } from "./dom.ts";
 import { canTypeInTerminal } from "./draft-target.ts";
 import { editorCommands, openFileEntries } from "./files.ts";
@@ -189,7 +190,7 @@ export function initCommands() {
           const title = identity ? [t.label, local].filter(Boolean).join(" · ") : info?.work || t.label;
           const tab = opened.get(paneKey(t));
           const context = [
-            terminalHost(t, host.label),
+            terminalHost(t, displayHost(host.id)),
             ade.find(t)?.title,
             workspaceOf(t).name,
             tab !== title && tab !== t.label && tab,
@@ -237,8 +238,8 @@ export function initCommands() {
       for (const t of agents.targets()) {
         const info = workInfo(t);
         if (!info || info.state === "done") continue;
-        const title = paneLabel(t, info);
-        const detail = [displayHost(t.host), info.program, info.cwd].join("  /  ");
+        const title = [paneLabel(t, info), info.hostHint].filter(Boolean).join(" · ");
+        const detail = [!info.hostHint && displayHost(t.host), info.program, info.cwd].filter(Boolean).join("  /  ");
         const index = recent.findIndex((other) => samePane(other, t));
         const here = samePane(t, currentTarget());
         all.push({
@@ -684,7 +685,8 @@ export function initCommands() {
         const label = glyph.nextElementSibling || element("div", "", option);
         const title = row.title;
         const name = label.firstElementChild || element("b", "", label);
-        if (name.textContent !== title) name.textContent = title;
+        if (isAgent(row.target)) setCompactLabel(name, title);
+        else if (name.textContent !== title) name.textContent = title;
         const detail = apps ? row.programDetail : row.detail;
         if (detail) {
           const sub = name.nextElementSibling || element("small", "", label);

@@ -145,7 +145,7 @@ export function initOverview() {
       } else agentWait.delete(key);
       return {
         ...target, session: a.name, block: a.profile, program: a.profile, cwd: a.cwd,
-        conversation: a.name, work: a.cwd.split("/").filter(Boolean).at(-1) || "/",
+        conversation: a.name, hostHint: a.hostHint, work: a.cwd.split("/").filter(Boolean).at(-1) || "/",
         state: first.state, records, waitSince: agentWait.get(key)?.since,
         status: recordLabel(first), progressLabel: recordLabel(first),
       };
@@ -851,7 +851,7 @@ export function initOverview() {
       if (!feed?.data || feeds.get(host) !== feed || !machine(host)?.available) return;
       const box = hostSection(host);
       if (!box) return;
-      const signature = JSON.stringify([machine(host).label, feed.data.tree]);
+      const signature = JSON.stringify([displayHost(host), feed.data.tree]);
       if (signature === feed.tree && box.querySelector("h3 .online")) return;
       clearTimeout(feed.defer);
       if (

@@ -76,6 +76,11 @@ export function agentPermission(host, target, subscribe, permissionCards) {
         if (focus && dialog.open) close.focus({ preventScroll: true });
       }, request.id);
     }
+    if (request && !expired) {
+      const scope = card.querySelector(".agentScope");
+      const name = displayHost(host.id) + " · " + agent.cwd;
+      if (scope.textContent !== name) scope.textContent = name;
+    }
     const pending = request && agentDelivery.blocked(draft, request.id);
     const disabled = !!(expired || result || sending || draft.pending || pending);
     if (disabled && card.contains(document.activeElement)) heading.focus({ preventScroll: true });

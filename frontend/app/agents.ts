@@ -17,6 +17,7 @@ import { agentReviewUpdates } from "./agent-review-updates.ts";
 import { agentStore, type AgentView } from "./agents-store.ts";
 import { form } from "./auth.ts";
 import { updateReviewPermission } from "./changes.ts";
+import { setCompactLabel } from "./compact-label.ts";
 import { $, icon } from "./dom.ts";
 import { tr } from "./i18n.ts";
 import { deniedHosts, displayHost, machine } from "./machines.ts";
@@ -114,8 +115,20 @@ export function initAgents() {
       button.classList.toggle("selected", samePane(active?.target, button.target));
   }
 
+  const sharedNames = new Set<string>();
   function renderList() {
     sidebar.hidden = !hosts.size;
+    // A local name collision already has a conversation ID. A collision
+    // across machines needs its origin even when the status says Approval.
+    sharedNames.clear();
+    if (hosts.size > 1) {
+      const owners = new Map<string, string>();
+      for (const host of hosts.values())
+        for (const { name } of host.rows.values()) {
+          if (owners.has(name) && owners.get(name) !== host.id) sharedNames.add(name);
+          owners.set(name, host.id);
+        }
+    }
     const terms = searchTerms($("#search").value);
     const opened = terms.length ? openPaneLabels() : null;
     const keys = new Set();
@@ -151,10 +164,14 @@ export function initAgents() {
         ]);
         row.dataset.state = !host.online ? "offline" :
           agent.state === "idle" && agent.delegated_to ? "running" : agent.state;
+        const shared = sharedNames.has(agent.name);
+        const origin = row.querySelector(".agentOrigin");
+        if (shared) setCompactLabel(origin || node(row, "span", "agentOrigin"), hostLabel);
+        else origin?.remove();
         row.querySelector("bdi").textContent = name;
         const detail = row.dataset.state === "running" && agent.plan_total
           ? status + " · " + agent.plan_done + "/" + agent.plan_total
-          : row.dataset.state === "idle" && !agent.reports && !agent.review_issues
+          : !shared && row.dataset.state === "idle" && !agent.reports && !agent.review_issues
           ? (hosts.size > 1 ? hostLabel : agent.cwd.split("/").pop() || "/")
           : status;
         row.querySelector("small").textContent = detail;
@@ -862,16 +879,19 @@ export function initAgents() {
       }
       const requests = view.detail?.permissions || [];
       const scope = agent && displayName(host, id, displayHost(host.id) + " · " + agent.cwd);
-      const stamp = JSON.stringify([document.documentElement.lang, scope, requests]);
+      const stamp = JSON.stringify([document.documentElement.lang, requests]);
       if (permissions.stamp !== stamp) {
         permissions.stamp = stamp;
         permissions.replaceChildren();
         for (const req of requests) permissionCards(permissions, req, scope, reply);
       }
       renderDelivery();
-      for (const card of permissions.children)
+      for (const card of permissions.children) {
+        const origin = card.querySelector(".agentScope");
+        if (origin.textContent !== scope) origin.textContent = scope;
         for (const button of card.querySelectorAll("button"))
           button.disabled = !live || !!draft.pending || !!accepted || !!agentDelivery.blocked(draft, card.permission);
+      }
       // A different device can end the agent while a draft is still being
       // written. Leave that text available to copy.
       const editable = !composer.hidden && !input.readOnly;
@@ -1138,13 +1158,23 @@ export function initAgents() {
       if (!row) return null;
       const name = displayName(host, row.id);
       const unconfirmed = drafts.get(paneKey(target))?.deliveries?.length || 0;
-      return name === row.name && !unconfirmed ? row : { ...row, name, unconfirmed };
+      const hostHint = sharedNames.has(row.name) && displayHost(host.id);
+      return name === row.name && !unconfirmed && !hostHint ? row : { ...row, name, unconfirmed, hostHint };
     },
     targets() {
       return [...hosts.values()].flatMap((host) =>
         [...host.rows.values()].map((agent) => destination(host, agent)));
     },
-    watch: () => agentStore.watch(renderList),
+    watch(previous: Map<string, string>) {
+      agentStore.watch(renderList);
+      let changed = false;
+      for (const [id, label] of previous) {
+        if (displayHost(id) === label) continue;
+        changed = true;
+        for (const view of hosts.get(id)?.views ?? []) view.render();
+      }
+      if (changed) window.dispatchEvent(new Event("ade-agents-changed"));
+    },
     openTask(target, saved) {
       // Only the initiating form may prefill a newly launched conversation.
       // Never copy a goal into another client's draft on a task notification.

@@ -97,7 +97,7 @@ export function updateNewSession() {
   if (!machine(lastHost)?.available) lastHost = activeHosts()[0]?.id;
   const h = machine(lastHost);
   const plus = $("#newSession");
-  plus.title = h ? tr("新建终端 · ") + (h.label || lastHost) : tr("添加机器");
+  plus.title = h ? tr("新建终端 · ") + displayHost(h.id) : tr("添加机器");
   $("#addTab").title = plus.title;
   $("#addTab").setAttribute("aria-label", plus.title);
   plus.setAttribute("aria-label", plus.title);

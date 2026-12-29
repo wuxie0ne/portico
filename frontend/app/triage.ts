@@ -1,6 +1,7 @@
 import { isAgent, samePane } from "../workspace/target.ts";
 import { agents } from "./agents.ts";
 import { checkPeek } from "./check-peek.ts";
+import { setCompactLabel } from "./compact-label.ts";
 import { $, element, icon } from "./dom.ts";
 import { tr } from "./i18n.ts";
 import { displayHost, hostBadge, machine } from "./machines.ts";
@@ -134,11 +135,16 @@ export function initTriage() {
       hostBadge(badge, host && machine(host));
       name.textContent = [title, multiple].filter(Boolean).join(" · ");
       const pane = item?.session;
-      summary.textContent = [
+      const context = [
         alert || !item ? label : item.status,
         alert?.name || (pane !== title && pane),
         host && displayHost(host),
       ].filter(Boolean).join(" · ");
+      if (!alert && item?.hostHint) setCompactLabel(summary, context);
+      else {
+        summary.classList.remove("compactLabel");
+        summary.textContent = context;
+      }
       row.title = [
         title,
         ...urgent.map((i) => [i.status, i.session, displayHost(i.host), i.cwd].join(" · ")),

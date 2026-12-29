@@ -1,6 +1,6 @@
 import { mapLayout, tabLeaves, type Leaf, type Tab } from "../workspace/layout.ts";
 import { createWorkspaceModel, ensureSelection, reorderTab } from "../workspace/model.ts";
-import { isHostTerminal, paneKey, samePane, type Target } from "../workspace/target.ts";
+import { isAgent, isHostTerminal, paneKey, samePane, type Target } from "../workspace/target.ts";
 import { arrangeView } from "./arrange.ts";
 import { setCompactLabel } from "./compact-label.ts";
 import { $, element, icon, localKey } from "./dom.ts";
@@ -463,7 +463,8 @@ export function renderTabs() {
     const leaves = tabLeaves(tab.layout);
     const targets = leaves.map((item) => item.target).filter(Boolean);
     const title = tabTitle(tab, targets[0]);
-    const hint = !tab.name && isHostTerminal(targets[0]) ? terminalHint(targets[0]) : "";
+    const hint = tab.name ? "" : isHostTerminal(targets[0]) ? terminalHint(targets[0]) :
+      isAgent(targets[0]) ? workInfo?.(targets[0])?.hostHint : "";
     const suffix = hint ? " · " + hint : "";
     const caption = title + suffix;
     if (selected) {

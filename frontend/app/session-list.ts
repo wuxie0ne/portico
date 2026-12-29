@@ -90,7 +90,7 @@ export function sessionHeader(host, reuse = false) {
   if (online && !deniedHosts.has(host))
     return { box, h: online.parentElement, tag: online };
   const h = document.createElement("h3");
-  h.textContent = machine(host).label;
+  h.textContent = displayHost(host);
   // Keep the old rows in place until the refreshed list is ready.
   if (box.firstElementChild) box.firstElementChild.replaceWith(h);
   else box.append(h);

@@ -238,6 +238,10 @@ kbd {
   font-size: 14px;
   font-weight: 550;
 }
+#quickResults b.compactLabel,
+.attentionRow small.compactLabel {
+  display: flex;
+}
 #quickResults small {
   font-size: 12px;
   margin-top: 2px;

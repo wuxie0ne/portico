@@ -43,7 +43,14 @@ const machine = (id) => fleet.hosts.find((h) => h.id === id);
 const hostSection = (id) => document.querySelector<HTMLElement>(
   '#hosts > section[data-host="' + CSS.escape(id) + '"]',
 );
-const displayHost = (id) => machine(id)?.label || tr("已移除");
+// Keep the operator's name in Settings. Every destination, including a
+// permission card, must distinguish machines with the same visible name.
+function displayHost(id: string) {
+  const label = machine(id)?.label;
+  if (!label) return tr("已移除");
+  return fleet.hosts.some(other => other.id !== id && other.label === label)
+    ? label + " · " + id : label;
+}
 const activeHosts = () => fleet.hosts.filter((h) => h.available);
 export function clearHostPreviews(id) {
   terminalCache.clearFrames(target => target.host === id);
@@ -126,11 +133,12 @@ let requestNumber = 0;
 export function setFleet(data) {
   requestNumber++;
   const priorHosts = fleet.hosts;
+  const labels = new Map(priorHosts.map(h => [h.id, displayHost(h.id)]));
   fleet = data;
   for (const id of deniedHosts) if (!machine(id)?.available) deniedHosts.delete(id);
   $("#pairOpen").hidden = !data.adePairing;
   $("#adeHostHint").hidden = !data.hosts.some((h) => h.runtime === "ade");
-  agents?.watch?.();
+  agents?.watch?.(labels);
   const root = $("#hosts");
   const previous = new Map([...root.children].map((el) => [el.dataset.host, el]));
   for (const [index, h] of data.hosts.entries()) {
@@ -142,7 +150,7 @@ export function setFleet(data) {
     if (h.available) sessionHeader(h.id);
     else {
       box.replaceChildren();
-      const title = element("h3", h.label, box);
+      const title = element("h3", displayHost(h.id), box);
       hostBadge(element("i", "", title), h);
       const state = element("span", "", title);
       state.className = "off";

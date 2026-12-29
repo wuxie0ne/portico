@@ -259,7 +259,17 @@ export function initAgentDialog() {
       if (hadFocus && !dialog.contains(document.activeElement)) server.focus();
     }
     const update = () => {
-      if (dialog.open && !fields.disabled) changed(false);
+      if (!dialog.open || fields.disabled) return;
+      // Keep a keyboard selection and any typed directory on a rename.
+      for (const option of server.options) {
+        const name = displayHost(option.value);
+        if (option.text === name) continue;
+        option.text = name;
+        // Chromium clones selectedcontent only on selection. Drop this
+        // refresh once choices_e2e.same_names passes with a label edit alone.
+        if (option.selected) server.value = option.value;
+      }
+      changed(false);
     };
     window.addEventListener("ade-agents-changed", update);
     server.onchange = () => changed(true);
