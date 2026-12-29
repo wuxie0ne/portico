@@ -529,7 +529,7 @@ export function initAgents() {
   function subscribe(host, target, view) {
     const id = view.id;
     const key = paneKey(target);
-    const draft = drafts.get(key) || { text: "", mode: "prompt" };
+    const draft = drafts.get(key) || { host: target.host, text: "", mode: "prompt" };
     drafts.set(key, draft);
     const valid = () => !host.lifetime.signal.aborted && host.views.has(view);
     const detach = agentStore.subscribe(host, view);
@@ -1323,7 +1323,7 @@ export function initAgents() {
         return false;
       const key = paneKey(target);
       const fresh = !drafts.has(key) && !host.rows.get(target.block_id)?.turn;
-      if (fresh && saved.goal) drafts.set(key, { text: saved.goal, mode: "prompt" });
+      if (fresh && saved.goal) drafts.set(key, { host: target.host, text: saved.goal, mode: "prompt" });
       visitPane(target);
       if (samePane(active?.target, target)) return true;
       if (fresh) drafts.delete(key);
@@ -1342,10 +1342,25 @@ export function initAgents() {
       for (const view of hosts.get(target.host)?.views || [])
         if (view.id === target.block_id) view.showReport?.(report);
     },
-    stop() {
+    forgetHost(host: string) {
+      for (const [key, draft] of drafts) {
+        if (draft.host !== host) continue;
+        drafts.delete(key);
+        forgetAgentPosition(key);
+      }
+    },
+    stop(keepDrafts = false) {
       agentStore.stop();
       reviewNotes.clear();
-      drafts.clear();
+      if (!keepDrafts) drafts.clear();
+      // A lock keeps the same page-local objects so an interrupted POST can
+      // record its uncertain delivery. No permission to involve a second
+      // agent carries over to a new login.
+      else for (const draft of drafts.values()) {
+        draft.peer = null;
+        draft.peerTurn = undefined;
+        draft.starting = false;
+      }
       renderList();
     },
     mount, create, highlight, permissionButton,

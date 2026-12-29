@@ -186,6 +186,9 @@ export function initAgentsStore() {
       } catch {
         throw Error(unavailable);
       }
+      // Authentication may have ended while reading the response body.
+      // A late acknowledgement must not clear a suspended draft.
+      if (closed.aborted) throw Error(unavailable);
       const matches = discovery
         ? Array.isArray(data?.sessions) && data.cwd?.startsWith("/")
         : data?.id && (!action.id || data.id === action.id) &&

@@ -119,7 +119,9 @@ The new pane shows the available text and tool summaries followed by **Conversat
 
 ## Limits and recovery
 
-If the host comes back without the original conversation, the page where you typed an unsent draft can still show it read-only. Use **Undo** after closing the view, **Reopen closed view** or **View local draft** on the linked task. Check the host and conversation ID before copying text elsewhere. A new conversation with the same name starts separately. This recovery needs the original page and a fresh host listing. Reloading, signing out or explicitly deleting the conversation here clears its draft.
+Keep this page open during a [screen lock](guide.md#automatic-locking). Sign in again to resume the same drafts and comments. Select a collaborator again before delegating. If a lock interrupted a send, check the original conversation before dismissing **Delivery unconfirmed**. Portico will never resend it for you.
+
+If the host comes back without the original conversation, the page where you typed an unsent draft can still show it read-only. Use **Undo** after closing the view, **Reopen closed view** or **View local draft** on the linked task. Check the host and conversation ID before copying text elsewhere. A new conversation with the same name starts separately. This recovery needs the original page and a fresh host listing. Reloading, signing out, removing the host or explicitly deleting the conversation here clears its draft.
 
 - The host keeps up to 32 conversations, including ended ones, in memory. Each transcript retains up to 256 entries. It normally keeps 131,072 characters. Active delegation requests, unread reports and reports awaiting or undergoing summary can remain beyond this character budget until handled. Restarting the execution host ends these sessions and clears its copies. Restarting the web gateway leaves them running.
 - Messages and delegated tasks are limited to 32 KiB of UTF-8. Reports require at most 32,768 characters of text. The client displays text and tool updates, omits private reasoning and media, and offers no ACP filesystem or terminal methods.

@@ -34,7 +34,7 @@ Use `mise run setup` and `mise run ade-setup` for the clients, server and dispos
 | ACP session settings, lost configuration receipts, command completion and usage in a split pane | `mise run check agent-controls` |
 | Desktop ACP conversations, streaming Markdown and permission prompts | `mise run check agents` |
 | Moving between Chat and Plannotator during generation, finding a passage and completing file paths | `mise run check agent-reading agent-find agent-paths` |
-| Multi-turn annotations, answers to repeated questions and delivery recovery | `mise run check agent-reader agent-questions agent-draft-recovery` |
+| Multi-turn annotations, answers to repeated questions, screen locks and delivery recovery | `mise run check agent-reader agent-questions agent-lock agent-draft-recovery` |
 | Markdown files, pasted text and draft isolation | `mise run check reply-reader` |
 | Independent Inbox, terminal input isolation and phone controls | `mise run check plannotator` and the [optional real Inbox exercise](plannotator.md#verification) |
 | Reader position, editor focus and navigating a changing Git list | `mise run check files review-passage inspector` |

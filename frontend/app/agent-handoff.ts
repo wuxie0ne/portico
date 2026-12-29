@@ -180,7 +180,7 @@ export function initAgentHandoff() {
       const text = update();
       if (append.disabled) return;
       const { host, target, key } = selected;
-      const draft = drafts.get(key) || { mode: "prompt" };
+      const draft = drafts.get(key) || { host: target.host, mode: "prompt" };
       draft.text = text;
       quotedDraft.remember(draft, selected, source, task, peer, report);
       drafts.set(key, draft);

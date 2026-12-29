@@ -46,7 +46,7 @@ export function login(keepDrafts = true) {
   setLayoutReady(false);
   layoutSync.stop();
   ade?.stop();
-  agents?.stop?.();
+  agents?.stop?.(resumeWithBrowser);
   stopReview?.();
   resetDraftFocus();
   transfers.reset();
@@ -141,6 +141,9 @@ export function initAuth() {
     if (form.hidden) login(false);
     else {
       resumeWithBrowser = false;
+      agents?.stop?.();
+      releaseReading(true);
+      releaseInbox(true);
       forgetTerminalDrafts(() => true);
     }
   });

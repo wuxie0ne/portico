@@ -143,7 +143,7 @@ export function agentReader(
     else if (changed) message = "草稿仍含旧批注";
     else if (held && !busy) message = "回复已完成";
     else if (stale) message = item && hasNotes(item) ? "历史记录已变化，保留了批注原文" : "早期内容已变化，暂时保留本页";
-    else if (show && !notes) message = "已追加到草稿，尚未发送";
+    else if (show && !notes) message = "消息草稿中已包含批注";
     else if (show) message = state.appended ? "还有批注未加入草稿" : "批注反馈";
     newer.hidden = !show || !stale || !!proposed;
     label(newer, tr(canRefresh() ? "载入最新内容" : "查看最新对话"));

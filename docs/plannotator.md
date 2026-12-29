@@ -17,7 +17,7 @@ Use **Contents** to choose a question or a section within its answer. The magnif
 
 The host keeps [limited history](agents.md#limits-and-recovery). If it drops older text while you are reviewing it, your comments stay with the original passage. Use **Show latest chat** to read new messages, or **Load latest** when no notes need the old text. A reader error leaves Chat available. Choose **Retry** to reopen the reader with its last reported draft.
 
-Unsent comments live only on this page. Reloading or signing out clears them. Ordinary terminal programs keep their own interface and never feed this view.
+Unsent comments live only on this page. A [temporary screen lock](guide.md#automatic-locking) keeps the last draft the page received. Reloading, signing out or removing the host clears it. Ordinary terminal programs keep their own interface and never feed this view.
 
 ## Annotate Markdown
 

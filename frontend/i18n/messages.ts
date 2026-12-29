@@ -1213,6 +1213,8 @@ export const messages = Object.freeze({
   "保留原有草稿": "Keeps the existing draft",
   "追加到草稿": "Append to draft",
   "已追加到草稿，尚未发送": "Added to draft, not sent",
+  "消息草稿中已包含批注": "Annotations included in draft",
+  "同时清除此主机的终端草稿、Agent 草稿和批注。": "This also clears terminal drafts, agent drafts and annotations for this host.",
   "复制反馈": "Copy feedback",
   "本页中未发送的草稿和批注也会删除。": "This also deletes unsent drafts and comments on this page.",
   "草稿仍含旧批注": "Draft contains outdated comments",

@@ -166,6 +166,7 @@ export function setFleet(data) {
   for (const prior of priorHosts) {
     const next = machine(prior.id);
     if (prior.runtime === "ade" && (next?.runtime !== prior.runtime)) {
+      agents?.forgetHost(prior.id);
       reviewNotes.forgetHost(prior.id);
     }
   }
@@ -521,7 +522,8 @@ function machineRow(h: Host) {
         title: tr("移除连接 · ") + h.label,
         detail: tr(h.address
           ? "移除会撤销此网关的访问权限，远端进程保留。要保留配对，请选择停用。"
-          : "所有设备都会断开此连接，远端进程保留。"),
+          : "所有设备都会断开此连接，远端进程保留。") +
+          "\n" + tr("同时清除此主机的终端草稿、Agent 草稿和批注。"),
         accept: tr("确认移除"),
         danger: true,
         run: () => change({ action: "remove", id: h.id }),

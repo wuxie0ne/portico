@@ -362,6 +362,7 @@ async def exercise(browser, root, url, *, desktop_only):
         current_key = token_path()
         assert len(await terminals(root / "remote/host.sock")) == 1
         await activate(controls.get_by_role("button", name="移除"))
+        await expect(manager.locator(".confirmation")).to_contain_text("终端草稿")
         await activate(manager.locator(".confirmation .danger"))
         await expect(controls).to_have_count(0)
         await expect(manager.locator("#machineNotice")).to_contain_text(
