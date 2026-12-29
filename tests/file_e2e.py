@@ -169,6 +169,26 @@ async def browse(browser):
         print(
             "Local home fallback, absolute path, upload and edit without a terminal OK"
         )
+        for name in ("third.txt", "fourth.txt"):
+            (base / name).write_text(name)
+        await pg.click("#treeReload")
+        for name in ("third.txt", "fourth.txt"):
+            await tree.get_by_text(name, exact=True).click()
+        keep = tab.locator("button").first
+        await keep.click(button="right")
+        others = pg.get_by_role("menuitem", name="Close other tabs", exact=True)
+        await others.click()
+        await expect(pg.locator(".fileTab")).to_have_count(2)
+        await expect(keep).to_be_focused()
+        await keep.click(button="right")
+        await expect(pg.get_by_role("menuitem", name="Close tab", exact=True)).to_be_visible()
+        await expect(others).to_have_count(0)
+        await pg.keyboard.press("Escape")
+        await expect(editor).to_have_text("new content")
+        await pg.locator(".fileTab.dirty button").first.click()
+        await expect(editor).to_have_text("draft two")
+        await expect(pg.locator("#diskText")).to_have_text("external")
+        await keep.click()
         await pg.click("#filterFiles")
         await tree.locator("input").first.fill("draft")
         await expect(tree.get_by_text("second.txt", exact=True)).to_have_count(0)

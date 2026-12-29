@@ -325,6 +325,7 @@ export const messages = Object.freeze({
   "粘贴": "Paste",
   "放弃修改": "Discard changes",
   "关闭标签": "Close tab",
+  "关闭其他标签": "Close other tabs",
   "分组方式": "Group by",
   "终端预览": "Terminal preview",
   "优先级": "Priority",

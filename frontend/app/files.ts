@@ -282,6 +282,22 @@ export function initFiles() {
       [tr("关闭标签"), "x", () => remove(t)],
     ];
   });
+  function closeOthersAction(keep) {
+    const eligible = (t) => t !== keep && !dirty(t) && !t.saving && !t.conflict;
+    const others = tabs.filter(eligible);
+    if (!others.length) return false;
+    return [tr("关闭其他标签"), "x", () => {
+      if (!tabs.includes(keep)) return;
+      for (const t of others) {
+        const index = tabs.indexOf(t);
+        if (index < 0 || !eligible(t)) continue;
+        tabs.splice(index, 1);
+        release(t);
+      }
+      activate(keep);
+      keep.controls.open.focus({ preventScroll: true });
+    }];
+  }
   function fileTab(t) {
     const wrap = element("div", "", $("#fileTabs"));
     wrap.className = "fileTab";
@@ -296,6 +312,7 @@ export function initFiles() {
       ...fileActions(t),
       null,
       [tr("关闭标签"), "x", close.onclick],
+      closeOthersAction(t),
     ]);
     t.label = wrap;
     return { wrap, open, caption, close };
