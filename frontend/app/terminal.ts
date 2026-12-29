@@ -86,15 +86,18 @@ export function terminalRecovery(panel) {
       bar.dataset.state = state;
       const exited = state === "exited";
       const denied = state === "credentials";
+      const dialing = state === "reconnecting" && !retryNow;
       if (denied) panel.root.querySelector(".parkedFrame")?.remove();
-      setMessage(label, state === "syncing" ? "同步中" : exited ? "进程已退出" :
+      const hasScreen = !!panel.root.querySelector('[data-part="screen"] canvas');
+      setMessage(label, dialing ? (hasScreen ? "正在重连，显示断线前的画面" : "正在重连") :
+        state === "syncing" ? "同步中" : exited ? "进程已退出" :
         state === "load" ? "无法启动终端，请重试或刷新页面" :
         state === "decode" ? "无法解码终端" :
         denied ? "ADE 主机拒绝了连接凭证" :
         this.missing ? "此主机找不到原终端" : "已断开 · 等待重连");
-      screen.hidden = exited || !panel.root.querySelector('[data-part="screen"] canvas');
+      screen.hidden = exited || dialing || !hasScreen;
       draft.hidden = !panel.draft.hasDraft();
-      retry.hidden = exited || state === "syncing";
+      retry.hidden = exited || dialing || state === "syncing";
       setMessage(retry, denied ? "机器管理" : "重试");
       retry.disabled = !retryNow;
       retry.onclick = () => {

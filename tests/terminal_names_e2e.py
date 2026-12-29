@@ -1,19 +1,24 @@
 """Tell equal terminal names apart before selecting or ending a session."""
 
 import asyncio
+import re
 
 from playwright.async_api import async_playwright, expect
 
 from tests.ade_fixture import paired_ade
+from tests.host_client import HostClient
 from tests.isolated import launch_terminal
 from tests.ui import (
     browser_env,
+    expect_suffix,
     manual_refresh,
     palette,
     part,
     ready,
+    select_session,
     session_button,
     sign_in,
+    until,
 )
 
 
@@ -69,6 +74,80 @@ async def check(pg, first, second, third):
     assert await grid.evaluate("grid => grid.scrollWidth === grid.clientWidth")
 
 
+async def long_titles(pg, root):
+    await pg.set_viewport_size({"width": 1280, "height": 800})
+    socket = root / "left" / "host.sock"
+    labels = ["dev", "review", "review", "Collaboration · 标注支持 424"]
+    folders = ["local", "candidate-branch-01/src", "candidate-branch-02/src", "chat"]
+    ids = []
+    for title, folder in zip(labels, folders, strict=True):
+        path = root / folder
+        path.mkdir(parents=True)
+        ids.append(await launch_terminal(socket, title, "cat", cwd=path))
+    await pg.reload()
+    for sid in ids:
+        await select_session(pg, sid, host="B")
+
+    strip = pg.locator("#terminalTabs")
+    current = strip.locator(".selected")
+    button = current.get_by_role("tab")
+    await expect_suffix(button.locator("bdi"), "424")
+    for sid, folder in zip(ids[1:3], folders[1:3], strict=True):
+        info = strip.locator("small").filter(has_text=folder)
+        await expect_suffix(info, folder[-6:])
+        session = session_button(pg, sid, "B")
+        await expect_suffix(session.locator("small"), folder[-6:])
+        await expect(session).to_have_accessible_name(re.compile(re.escape(folder)))
+
+    async def rename(before, after):
+        await HostClient(socket).request(
+            "terminals",
+            {
+                "action": "rename",
+                "id": ids[0].removeprefix("term:"),
+                "expected": before,
+                "label": after,
+            },
+        )
+        await expect(strip.locator("bdi").filter(has_text=after)).to_have_count(1)
+
+    # A wider earlier tab can push the selected tab off the right edge.
+    await rename("dev", "production-deployment-01")
+    await expect(current).to_be_in_viewport(ratio=0.99)
+    await button.press("F2")
+    field = current.locator(".rowRename input")
+    await expect(field).to_have_value(labels[-1])
+    title = "Portico · 设计稿，review — 👩🏽‍💻-21"
+    await field.fill(title)
+    await field.press("Enter")
+    await expect(button).to_have_text(title)
+    await expect_suffix(button.locator("bdi"), "👩🏽‍💻-21")
+    await button.press("ArrowDown")
+    await expect(pg.locator("#tabPreview strong")).to_have_text(title)
+    await pg.keyboard.press("Escape")
+
+    # Earlier tabs remain browsable while the host updates labels.
+    await strip.hover()
+    await pg.mouse.wheel(0, -2000)
+    await until(pg, 'document.querySelector("#terminalTabs").scrollLeft === 0')
+    await rename("production-deployment-01", "dev")
+    assert await strip.evaluate("el => el.scrollLeft") == 0
+    await expect(current).not_to_be_in_viewport()
+
+    # A keyboard preview can belong to a tab other than the selected one.
+    last = strip.get_by_role("tab").last
+    await last.press("End")
+    await pg.keyboard.press("ArrowLeft")
+    await pg.keyboard.press("Control+ArrowRight")
+    await pg.keyboard.press("ArrowDown")
+    preview = pg.locator("#tabPreview button").first
+    await expect(preview).to_be_focused()
+    await rename("dev", "production-deployment-02")
+    await expect(last).to_be_in_viewport(ratio=0.99)
+    await expect(last).to_have_attribute("aria-selected", "false")
+    await expect(preview).to_be_focused()
+
+
 async def main():
     async with (
         paired_ade("B", "C") as (root, _),
@@ -91,6 +170,7 @@ async def main():
             )
             ids.append(sid)
         await check(pg, *ids)
+        await long_titles(pg, root)
         assert not errors, errors
 
 

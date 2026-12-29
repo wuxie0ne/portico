@@ -9,7 +9,8 @@ import {
 } from "../workspace/target.ts";
 import { agents } from "./agents.ts";
 import { form } from "./auth.ts";
-import { $, element, icon } from "./dom.ts";
+import { setCompactLabel } from "./compact-label.ts";
+import { $, addSelectedContent, element, icon } from "./dom.ts";
 import { gitStatus } from "./git-status.ts";
 import { tr } from "./i18n.ts";
 import { bindLayoutPresets } from "./layout-presets.ts";
@@ -107,6 +108,7 @@ export function workspaceDialog(group?, target?, initialSession?) {
   name.oninput = () => name.setCustomValidity("");
   if (moving) {
     select.replaceChildren();
+    addSelectedContent(select);
     for (const item of workspaces) {
       const opt = new Option(workspaceLabel(item));
       opt.disabled = item === workspaceOf(target);
@@ -315,7 +317,7 @@ function paintGitBadge(ui) {
   }
 }
 const groupedRows = new Map();
-export function renderWorkspaces() {
+export function renderWorkspaces({ primeGit = true } = {}) {
   if (!layoutReady || movingSession) return;
   const horizontal =
     !small.matches && ["top", "bottom"].includes(prefs.placement);
@@ -331,6 +333,7 @@ export function renderWorkspaces() {
   const names = workspaces.map(workspaceLabel);
   if (JSON.stringify(names) !== workspacePicker.dataset.labels) {
     workspacePicker.replaceChildren(...names.map((label) => new Option(label)));
+    addSelectedContent(workspacePicker);
     workspacePicker.dataset.labels = JSON.stringify(names);
   }
   workspacePicker.selectedIndex = workspaces.indexOf(currentWorkspace);
@@ -416,8 +419,10 @@ export function renderWorkspaces() {
     ]
       .filter(Boolean)
       .join(" · ");
-    if (title.textContent !== name) title.textContent = name;
-    if (detail.textContent !== description) detail.textContent = description;
+    setCompactLabel(title, name);
+    setCompactLabel(detail, description);
+    const caption = [name, description, small.matches && item.status.textContent].filter(Boolean).join(" ");
+    if (open.ariaLabel !== caption) open.ariaLabel = caption;
     open.title = [routeName(t), tab && tr("标签页") + " · " + tab, info?.status]
       .filter(Boolean)
       .join("\n");
@@ -430,7 +435,7 @@ export function renderWorkspaces() {
       groupedRows.delete(key);
     }
   for (const ui of groups.values()) ui.count.textContent = ui.ids.size;
-  if (!small.matches) primeWorkspaceGit(currentWorkspace, directories.get(currentWorkspace));
+  if (primeGit && !small.matches) primeWorkspaceGit(currentWorkspace, directories.get(currentWorkspace));
 }
 
 export function initWorkspaces() {

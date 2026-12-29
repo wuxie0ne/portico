@@ -2,7 +2,7 @@ import { agentDisplayName } from "../agents/conversations.ts";
 import { agentTarget } from "../workspace/target.ts";
 import { agentSetup } from "./agent-setup.ts";
 import { agentStore } from "./agents-store.ts";
-import { $, element, icon } from "./dom.ts";
+import { $, addSelectedContent, element, icon } from "./dom.ts";
 import { tr } from "./i18n.ts";
 import { displayHost } from "./machines.ts";
 import { workInfo } from "./overview.ts";
@@ -73,6 +73,7 @@ export function initAgentDialog() {
     const field = (name, tag = "input") =>
       node(node(fields, "label", "", tr(name)), tag);
     const server = field("主机", "select");
+    addSelectedContent(server);
     for (const id of hosts.keys()) server.add(new Option(displayHost(id), id));
     const preferred = hostId || currentTarget()?.host;
     if (hostId || hosts.get(preferred)?.online) server.value = preferred;
@@ -244,6 +245,7 @@ export function initAgentDialog() {
       connection = host?.connection;
       lastPrograms = programs;
       profile.replaceChildren();
+      addSelectedContent(profile);
       if (host?.online) {
         for (const entry of host.profiles) profile.add(new Option(entry, entry));
         if (!host.profiles.length) recovering = false;

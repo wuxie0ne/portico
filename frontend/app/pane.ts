@@ -26,6 +26,7 @@ import {
 import { scheduleWorkUpdate, waitingPanes, workInfo } from "./overview.ts";
 import { resumeDraft, terminalInput } from "./page-input.ts";
 import { paneStart } from "./pane-start.ts";
+import { pasteFocus } from "./paste-focus.ts";
 import { pickPaths } from "./paths.ts";
 import { resources } from "./resources.ts";
 import { highlight, list, paneLabel, rememberPane, routeName } from "./session-list.ts";
@@ -697,7 +698,29 @@ export function makePane(root) {
     clearScreen();
     current = socket = null;
   }
+  // A session button can keep focus while its terminal opens. Leaving it,
+  // even to tab back to the same button, cancels that handoff. Reconnects
+  // and sign-in restores have no launcher.
+  let launcher: HTMLButtonElement | null = null;
+  let imageFocus: ReturnType<typeof pasteFocus> | undefined;
+  function releaseImageFocus() {
+    imageFocus?.dispose();
+    imageFocus = undefined;
+  }
+  function forgetLauncher() {
+    launcher?.removeEventListener("blur", forgetLauncher);
+    launcher = null;
+  }
+  function canFocusOnAttach() {
+    const focus = document.activeElement;
+    const allowed = !focus || focus === document.body || focus === launcher ||
+      focus === term.element || focus === term.textarea;
+    forgetLauncher();
+    return allowed;
+  }
   function resetControls(keepDraft = false, keepSearch = false) {
+    forgetLauncher();
+    releaseImageFocus();
     clearReceipt();
     pauseRecovery();
     delete root.dataset.fitPreview;
@@ -718,7 +741,7 @@ export function makePane(root) {
     $("#ime").value = "";
     $("#keybar").replaceChildren();
   }
-  function connect(target, { attempt = 0 } = {}) {
+  function connect(target, { attempt = 0, restore = false } = {}) {
     disposeView?.();
     disposeView = null;
     const same = samePane(target, current);
@@ -788,6 +811,10 @@ export function makePane(root) {
       else if (isAgent(target) && active === panel) rememberPane(target);
       return;
     }
+    if (!same && !restore && document.activeElement instanceof HTMLButtonElement) {
+      launcher = document.activeElement;
+      launcher.addEventListener("blur", forgetLauncher);
+    }
     status("同步中");
     const preview = terminalCache.takeFrame(target);
     if (preview) {
@@ -822,6 +849,7 @@ export function makePane(root) {
     let keysBuilt = false;
     panel.cancelInput = () => {
       epoch++;
+      releaseImageFocus();
       draft.cancelSend();
       if (pasting && imageSent && ws.readyState === 1)
         traffic.send(ws, JSON.stringify({ type: "cancelPaste" }));
@@ -873,6 +901,7 @@ export function makePane(root) {
       page === "panes" &&
       ws.readyState === 1 &&
       document.hasFocus() &&
+      !(document.activeElement instanceof HTMLIFrameElement) &&
       !document.hidden;
     async function pasteText(text) {
       if (!text || !paneActive()) return;
@@ -895,18 +924,22 @@ export function makePane(root) {
       }
       const grant = epoch;
       pasting = true;
+      const focus = imageFocus = pasteFocus();
       note(tr("正在粘贴…"));
       try {
         const bytes = await image.arrayBuffer();
-        if (grant !== epoch) return;
-        if (!paneActive()) {
+        if (grant !== epoch || focus !== imageFocus) return;
+        if (!focus.current() || !paneActive()) {
+          releaseImageFocus();
           pasting = false;
+          note(tr("已取消"), "info", 1600);
           return;
         }
         traffic.send(ws, bytes);
         imageSent = true;
       } catch {
-        if (grant !== epoch) return;
+        if (grant !== epoch || focus !== imageFocus) return;
+        releaseImageFocus();
         pasting = false;
         note(tr("无法读取剪贴板图片"), "error");
       }
@@ -967,26 +1000,31 @@ export function makePane(root) {
       };
       $("#paste").onclick = async () => {
         const grant = epoch;
+        const focus = pasteFocus();
+        const current = () => focus.current() && grant === epoch && paneActive();
         try {
           if (!navigator.clipboard.read) {
             const text = await navigator.clipboard.readText();
-            if (grant === epoch) pasteText(text);
+            if (current()) pasteText(text);
             return;
           }
           for (const item of await navigator.clipboard.read()) {
+            if (!current()) return;
             const type = item.types.includes("image/png")
               ? "image/png"
               : "text/plain";
             if (!item.types.includes(type)) continue;
             const blob = await item.getType(type);
-            if (grant !== epoch || !paneActive()) return;
+            if (!current()) return;
             if (type === "image/png") return pasteImage(blob);
             const text = await blob.text();
-            if (grant === epoch) pasteText(text);
+            if (current()) pasteText(text);
             return;
           }
         } catch {
-          note(tr("无法读取剪贴板，请使用系统粘贴"), "error");
+          if (current()) note(tr("无法读取剪贴板，请使用系统粘贴"), "error");
+        } finally {
+          focus.dispose();
         }
       };
     }
@@ -1119,6 +1157,10 @@ export function makePane(root) {
       }
       refreshTerminalSize?.(panel);
       status(ready ? "可输入" : "");
+      if (initial && !canFocusOnAttach()) {
+        openDraftOnUnlock = false;
+        return;
+      }
       if (ready && openDraftOnUnlock && active === panel && page === "panes") {
         openDraftOnUnlock = false;
         draft.show();
@@ -1181,7 +1223,9 @@ export function makePane(root) {
         note(tr("其他客户端正在管理尺寸，未调整"));
       } else if (m.type === "staged") {
         if (ready && pasting && imageSent) {
-          if (!paneActive()) {
+          const stayed = imageFocus?.current();
+          releaseImageFocus();
+          if (!stayed || !paneActive()) {
             send({ type: "cancelPaste" });
             pasting = false;
             note(tr("已取消"), "info", 1600);
@@ -1215,6 +1259,7 @@ export function makePane(root) {
           send({ type: "paste" });
         }
       } else if (m.type === "pasted" || m.type === "imageError") {
+        releaseImageFocus();
         pasting = imageSent = false;
         note(
           m.type === "pasted"

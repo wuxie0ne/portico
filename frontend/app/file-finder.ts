@@ -1,4 +1,4 @@
-import { joinPath } from "../files/paths.ts";
+import { displayPath, joinPath } from "../files/paths.ts";
 import { createFileSearch } from "../files/search.ts";
 import { validResource } from "../workspace/target.ts";
 import { form, login } from "./auth.ts";
@@ -43,9 +43,6 @@ export function initFileFinder() {
       machine(job.target.host) === job.host && workInfo(job.target)?.cwd === job.origin;
   }
 
-  const display = (path) => path.replace(/[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]/g,
-    (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
-
   async function list(job) {
     const { request, target } = job;
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(15000)]);
@@ -85,8 +82,8 @@ export function initFileFinder() {
   function match(job, text) {
     const { rows, count, line } = job.find(text);
     const results = rows.map(({ name, path }) => ({
-      path, glyph: "document", title: display(name),
-      detail: display(path.slice(0, -name.length) || "./"),
+      path, glyph: "document", title: displayPath(name),
+      detail: displayPath(path.slice(0, -name.length) || "./"),
       hint: line ? "L" + line : "",
       run(separate) {
         if (!valid(job)) return undoNotice(tr("窗格或目录已变化，请重新查找"), null, 3500);
@@ -117,7 +114,7 @@ export function initFileFinder() {
     }
     folder.hidden = false;
     folder.firstElementChild.textContent = job.host.label;
-    folder.lastElementChild.textContent = display(job.root || job.path || job.origin || job.target.label);
+    folder.lastElementChild.textContent = displayPath(job.root || job.path || job.origin || job.target.label);
     folder.title = job.host.label + " · " + folder.lastElementChild.textContent;
     message.hidden = !job.note;
     message.textContent = tr(job.note);

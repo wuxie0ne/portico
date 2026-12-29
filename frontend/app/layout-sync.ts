@@ -134,12 +134,14 @@ export function initLayoutSync() {
   }
 
   function editing() {
+    // Replacing a select's focused option can leave the picker visible with
+    // focus on the document. Older browsers ignore :open inside :is().
     return (
       creating ||
       movingSession ||
       draggingTab ||
       document.querySelector(
-        "dialog[open], #terminalTabs input, .confirmation, #panes.arranging, #contextActions:not([hidden]), .divider:active",
+        "dialog[open], select:is(:open), #terminalTabs input, .confirmation, #panes.arranging, #contextActions:not([hidden]), .divider:active",
       )
     );
   }

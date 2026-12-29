@@ -1,5 +1,7 @@
+import { displayPath, parentPath, pathHint } from "../files/paths.ts";
 import { actions as actionTitles, ids, type Action } from "../keyboard/bindings.ts";
 import { messages } from "../i18n/messages.ts";
+import { matchesSearch, searchable, searchTerms } from "../workspace/session-search.ts";
 import { isResource, isTerminal, paneKey, samePane } from "../workspace/target.ts";
 import { agents } from "./agents.ts";
 import { arrangeView, detachPane, paneSource } from "./arrange.ts";
@@ -7,7 +9,7 @@ import { form } from "./auth.ts";
 import { inspectPaneChanges } from "./changes.ts";
 import { $, element, icon, localKey } from "./dom.ts";
 import { canTypeInTerminal } from "./draft-target.ts";
-import { editorCommands } from "./files.ts";
+import { editorCommands, openFileEntries } from "./files.ts";
 import { canSearchPrompts, promptSearch } from "./history.ts";
 import { isImmersive, toggleImmersive } from "./immersion.ts";
 import { fileFinder } from "./file-finder.ts";
@@ -18,7 +20,7 @@ import { paneHistory } from "./pane-history.ts";
 import { pickPaths } from "./paths.ts";
 import { openReadings } from "./reading.ts";
 import { paneLabel, previousTarget, recent, refresh, routeName } from "./session-list.ts";
-import { createHere, createSession, lastClosedView, undoNotice } from "./sessions.ts";
+import { createHere, createSession, lastClosedView, terminalPrograms, undoNotice } from "./sessions.ts";
 import { cycleTab, locatePane, openPaneLabels, selectedTab, terminalTabs, workspaceOf } from "./tabs.ts";
 import { taskForm } from "./task-form.ts";
 import { taskReferences } from "./task-references.ts";
@@ -137,12 +139,35 @@ export function initCommands() {
         }
       }
     }
+    let opener: Element | null = null;
+    let composing: string | null = null;
+    let editStartsAtPrefix = false;
+    const paneNavigation = new Set<Action>([
+      "back", "prevTab", "nextTab", "left", "right", "up", "down",
+      "pane1", "pane2", "pane3", "pane4",
+    ]);
     let rows = [],
-      selection = 0;
-    const searchable = (value) =>
-      String(value || "")
-        .normalize("NFKC")
-        .toLowerCase();
+      selection = 0,
+      literalPrefix = "",
+      editorsOnly = false;
+
+    function editorRows(files: ReturnType<typeof openFileEntries>) {
+      const folders = files.map(file => parentPath(file.path));
+      return files.map((file) => {
+        const folder = parentPath(file.path);
+        const hint = tr(file.saving ? "保存中…" : file.unsaved ? "未保存" : editorsOnly ? "" : "已打开");
+        return {
+          editor: file.identity, currentEditor: editorsOnly && file.current,
+          title: file.title, glyph: "document", hint,
+          state: file.unsaved ? "unsaved" : "",
+          detail: file.origin + " · " + displayPath(editorsOnly ? pathHint(folder, folders) : folder),
+          pathDetail: displayPath(file.path),
+          text: [file.host, file.origin, file.title, file.path, hint, "已打开的文件 open files",
+            file.unsaved ? "未保存 unsaved" : ""],
+          run: file.resume,
+        };
+      });
+    }
 
     function sessions() {
       const all = [];
@@ -158,14 +183,7 @@ export function initCommands() {
             label: btn.dataset.label,
           };
           const info = workInfo(t);
-          const programs = [
-            ...new Set(
-              [
-                info?.program,
-                ...(info?.records || []).map((r) => r.effective_app || r.app),
-              ].filter(Boolean),
-            ),
-          ];
+          const programs = terminalPrograms(info);
           const identity = terminalHint(t);
           const local = terminalHint(t, true);
           const title = identity ? [t.label, local].filter(Boolean).join(" · ") : info?.work || t.label;
@@ -226,16 +244,16 @@ export function initCommands() {
         all.push({
           target: t, title, detail, programDetail: detail,
           programs: [info.program], state: info.state, hint: info.status,
-          text: [title, detail, t.host, "ACP", ade.find(t)?.title],
+          text: [title, detail, t.host, "ACP", ade.find(t)?.title, workspaceOf(t).name, opened.get(paneKey(t))],
           recentIndex: here ? -1 : index,
           rank: here ? 100 : info.state === "blocked" ? -2 : index === -1 ? 9 : index,
           run: () => openPane(t),
         });
       }
-      for (const { target, detail } of openResources()) {
+      for (const { target, detail, text } of openResources()) {
         const title = target.label;
         all.push({
-          target, title, detail, programs: [], text: [title, detail, target.host],
+          target, title, detail, programs: [], text,
           recentIndex: -1, rank: samePane(target, currentTarget()) ? 100 : 10,
           run: () => {
             if (locatePane(target)) openPane(target);
@@ -309,7 +327,7 @@ export function initCommands() {
         settings: entry("settings", click("#machineOpen")),
       } satisfies Record<Action, ReturnType<typeof entry>>;
     }
-    function commands(terms: string[]) {
+    function commands(terms: string[], editorCount: number) {
       // A session name or path in the detail should not bury a command title.
       function rank(key: string, aliases: string) {
         if (!terms[0]) return 0;
@@ -332,10 +350,11 @@ export function initCommands() {
       const canSplit = !small.matches && panels.size < 4;
       const cwd = target && workInfo(target)?.cwd;
       const items = [];
-      function add(key, glyph, run, detail = "", hint = "", aliases = "", owner = target) {
+      function add(key, glyph, run, detail = "", hint = "", aliases = "", owner = target, action?: Action) {
         if (!run) return;
         items.push({
           command: key,
+          action,
           owner,
           generation: pane.generation,
           title: tr(key),
@@ -352,9 +371,11 @@ export function initCommands() {
         if (id === "palette") continue;
         const { title, glyph, run, detail, aliases } = bindings[id];
         const shortcutHint = hint(id) || (id === "fileFinder" && keyHint ? keyHint + " #" : "");
-        add(title || actionTitles[id], glyph, run, detail, shortcutHint, aliases);
+        add(title || actionTitles[id], glyph, run, detail, shortcutHint, aliases, target, id);
       }
       if (!small.matches && page === "panes") {
+        if (editorCount) add("切换已打开的文件", "document", () => showQuick("", "editors"),
+          countLabel(editorCount, " 个文件"), "", "editor tabs 未保存 unsaved");
         for (const [label, glyph, run, detail] of editorCommands()) add(label, glyph, run, detail);
         if (canSearchPrompts())
           add("搜索命令历史", "search", () => showQuick("%"), routeName(target), keyHint && keyHint + " %");
@@ -502,6 +523,9 @@ export function initCommands() {
     }
     let prompts;
     function mode() {
+      // A sidebar search is a name. Only a prefix explicitly typed or chosen
+      // here may turn it into a command or fetch files from the active host.
+      if (editorsOnly || literalPrefix) return "";
       if (input.value.startsWith("%") && (prompts || canSearchPrompts())) return "%";
       if (input.value.startsWith("#") && (fileFinder.active || fileFinder.available())) return "#";
       return /^[>@!]/.test(input.value) ? input.value[0] : "";
@@ -513,7 +537,10 @@ export function initCommands() {
       render();
     }
     function choose(value) {
-      input.value = value + input.value.slice(mode().length).trimStart();
+      const prefix = mode();
+      const text = input.value.slice(prefix.length).trimStart();
+      input.value = !prefix && text.startsWith(value) ? text : value + text;
+      literalPrefix = value ? "" : text[0] ?? "";
       focusQuery();
     }
     let lostSelection = false;
@@ -540,8 +567,17 @@ export function initCommands() {
     }
     function accept(inPane = false) {
       const row = rows[selection];
-      if (!row) return;
+      if (!row || composing !== null) return;
       dialog.close();
+      // Native dialog close restores the previous editor or search field.
+      // A locked pane has no writable surface. Keep a safe button focused
+      // until the chosen pane accepts input or the user moves elsewhere.
+      if (!small.matches && (isTerminal(row.target) || paneNavigation.has(row.action)) &&
+          opener instanceof HTMLElement && document.activeElement === opener) {
+        const button = trigger.offsetWidth ? trigger : $("#quickBar");
+        if (button.offsetWidth) button.focus({ preventScroll: true });
+        else opener.blur();
+      }
       row.run(inPane);
     }
     function sameCommand(a, b) {
@@ -552,14 +588,15 @@ export function initCommands() {
     // a match, but must not move a different session under the pointer. Keep
     // the surviving nodes in order and bind them to the freshly computed rows.
     function retainSessions(before) {
-      const live = new Map(rows.map(row => [paneKey(row.target), row]));
+      const identity = (row) => row.editor ?? paneKey(row.target);
+      const live = new Map(rows.map(row => [identity(row), row]));
       const kept = new Map();
       const options = [...results.children];
-      before.forEach(({ target }, i) => {
-        const key = paneKey(target);
+      before.forEach((prior, i) => {
+        const key = identity(prior);
         const row = live.get(key);
         // A pinned resource can change revision without changing its pane key.
-        if (!row || !samePane(target, row.target)) {
+        if (!row || (!prior.editor && !samePane(prior.target, row.target))) {
           options[i].remove();
           return;
         }
@@ -570,6 +607,7 @@ export function initCommands() {
       return kept;
     }
     function render(retain = false) {
+      if (!dialog.open || composing !== null) return;
       const prefix = mode();
       const actions = prefix === ">";
       const apps = prefix === "@";
@@ -584,27 +622,35 @@ export function initCommands() {
       const before = rows;
       const selected = retain && before[selection];
       const query = input.value.slice(prefix.length);
+      const opened = openFileEntries();
+      const editors = prefix ? [] : editorRows(opened);
+      modes.hidden = editorsOnly;
+      dialog.classList.toggle("editorList", editorsOnly);
+      modes.querySelector('[data-mode=""]').textContent = tr(opened.length ? "全部" : "会话");
+      dialog.ariaLabel = input.ariaLabel = tr(editorsOnly ? "切换已打开的文件" : "快速切换");
+      $("#quickEmpty span").hidden = editorsOnly;
       input.placeholder = tr({
         "%": "搜索提示符行，回车定位",
         "#": "输入文件名或路径，可加 :行号",
         ">": "搜索命令…",
         "@": "搜索前台程序或应用…",
         "!": "筛选待处理或错误会话…",
-        "": "搜索会话、机器、标题或路径…",
+        "": editorsOnly ? "筛选已打开的文件…" : editors.length
+          ? "搜索会话、主机或已打开的文件…" : "搜索会话、机器、标题或路径…",
       }[prefix]);
       $("#quickPrompt").textContent =
         prefix && input.value === prefix ? input.placeholder : "";
       for (const el of modes.querySelectorAll("button"))
         el.setAttribute("aria-pressed", String(el.dataset.mode === prefix));
       const matches = files ? fileFinder.search(query) : null;
-      const terms = !files && searchable(query).trim().split(/\s+/);
-      rows = matches?.rows ?? (history ? prompts() : actions ? commands(terms) : sessions()).filter((row) => {
+      const terms = files ? [] : searchTerms(query);
+      rows = matches?.rows ?? (history ? prompts() : actions ? commands(terms, opened.length)
+        : editorsOnly ? editors : sessions().concat(editors)).filter((row) => {
         if (apps && !row.programs.length) return false;
         if (attention && !["blocked", "error"].includes(row.state)) return false;
-        const value = searchable((apps ? row.programs : row.text).join(" "));
-        return terms.every((term) => value.includes(term));
+        return matchesSearch(terms, apps ? row.programs : row.text);
       });
-      if (!input.value) {
+      if (!editorsOnly && !input.value) {
         const last = previous(rows);
         if (last) {
           rows.splice(rows.indexOf(last), 1);
@@ -621,7 +667,8 @@ export function initCommands() {
       if (retain && !sessionsMode && rows.length && rows.length === before.length &&
           rows.every((row, i) => row === before[i] || (actions && sameCommand(row, before[i]) &&
             row.glyph === before[i].glyph && row.hint === before[i].hint))) return;
-      const kept = retain && sessionsMode && before.every(r => r.target) ? retainSessions(before) : null;
+      const kept = retain && sessionsMode && before.every(r => r.target || r.editor)
+        ? retainSessions(before) : null;
       const fragment = document.createDocumentFragment();
       rows.forEach((row, i) => {
         const existing = kept?.get(row);
@@ -633,7 +680,7 @@ export function initCommands() {
         if (option.id !== "quickResult" + i) option.id = "quickResult" + i;
         const glyph = option.firstElementChild || element("i", "", option);
         if (row.target) hostBadge(glyph, machine(row.target.host));
-        else icon(glyph, row.glyph);
+        else if (!existing) icon(glyph, row.glyph);
         const label = glyph.nextElementSibling || element("div", "", option);
         const title = row.title;
         const name = label.firstElementChild || element("b", "", label);
@@ -652,10 +699,10 @@ export function initCommands() {
           if (note.textContent !== row.hint) note.textContent = row.hint;
           note.className = row.state || "";
         } else if (status) status.remove();
-        if (samePane(row.target, currentTarget())) {
+        if (row.currentEditor || samePane(row.target, currentTarget())) {
           const mark = check || element("i", "", option);
           if (!check) icon(mark, "check");
-          mark.title = tr("当前窗格");
+          mark.title = tr(row.currentEditor ? "当前文件" : "当前窗格");
         } else check?.remove();
         option.onpointermove = (e) => {
           if (e.pointerType === "mouse" && (e.movementX || e.movementY))
@@ -673,6 +720,7 @@ export function initCommands() {
             (r) =>
               (history && r === selected) ||
               (files && r.path === selected.path) ||
+              (r.editor && r.editor === selected.editor) ||
               samePane(r.target, selected.target) ||
               (actions && sameCommand(r, selected)),
           )
@@ -689,11 +737,16 @@ export function initCommands() {
     updateQuick = () => {
       if (dialog.open) render(true);
     };
-    showQuick = (prefix = "") => {
+    showQuick = (prefix = "", source?: "editors" | "sidebar") => {
       if (!form.hidden || $("main").hidden) return;
       fileFinder.close();
+      editorsOnly = source === "editors";
+      literalPrefix = source === "sidebar" ? prefix[0] ?? "" : "";
       input.value = prefix;
-      if (!dialog.open) dialog.showModal();
+      if (!dialog.open) {
+        opener = document.activeElement;
+        dialog.showModal();
+      }
       focusQuery();
     };
     function localize() {
@@ -705,6 +758,7 @@ export function initCommands() {
         if (badge) badge.textContent = keyHint;
       }
       trigger.setAttribute("aria-label", trigger.title);
+      modes.querySelector('[data-mode="#"]').title = tr("查找仓库文件");
       $("#quickBar").title = trigger.title;
       $("#quickBar").setAttribute("aria-label", trigger.title);
       trigger.querySelector("kbd").textContent = keyHint;
@@ -714,10 +768,11 @@ export function initCommands() {
     localize();
     window.addEventListener("portico-language", localize);
     // Keep the previous editor or terminal as the dialog's return focus.
-    for (const button of [trigger, $("#quickBar")])
+    for (const button of [trigger, $("#quickBar"), $("#listOpenFiles")])
       button.onmousedown = e => { if (e.button === 0) e.preventDefault(); };
+    $("#listOpenFiles").onclick = () => showQuick("", "editors");
     $("#quickBar").onclick = () => showQuick();
-    trigger.onclick = () => showQuick($("#search").value);
+    trigger.onclick = () => showQuick($("#search").value, "sidebar");
     $("#search").onkeydown = (e) => {
       if (e.key === "Enter" && localKey(e)) {
         e.preventDefault();
@@ -739,6 +794,8 @@ export function initCommands() {
     };
     dialog.onclose = () => {
       if (dialog.open) return;
+      opener = null;
+      composing = null;
       fileFinder.close();
       prompts = null;
       rows = [];
@@ -747,13 +804,38 @@ export function initCommands() {
     };
     for (const el of modes.querySelectorAll("button"))
       el.onclick = () => choose(el.dataset.mode);
-    input.oninput = () => render();
+    function edited() {
+      if (editStartsAtPrefix || input.value[0] !== literalPrefix) literalPrefix = "";
+      render();
+    }
+    // A cancelled edit (e.g. Backspace at column zero) and IME preedit text
+    // must not reinterpret a literal name or start a repository request.
+    input.onbeforeinput = () => {
+      if (composing === null) editStartsAtPrefix = input.selectionStart === 0;
+    };
+    input.oninput = event => {
+      if (composing === null && !event.isComposing) edited();
+    };
+    input.addEventListener("compositionstart", () => {
+      composing = input.value;
+      editStartsAtPrefix = input.selectionStart === 0;
+    });
+    input.addEventListener("compositionend", () => {
+      const changed = composing !== input.value;
+      composing = null;
+      if (changed) edited();
+      else render(true);
+    });
     input.onkeydown = (e) => {
       if (!localKey(e) && !localKey(e, "Shift")) return;
       if (e.key === "ArrowDown" && !e.shiftKey) select(selection + 1);
       else if (e.key === "ArrowUp" && !e.shiftKey) select(selection < 0 ? -1 : selection - 1);
       else if (e.key === "Enter" && (!e.shiftKey || rows[selection]?.path)) {
-        if (!e.repeat) accept(e.shiftKey);
+        if (!e.repeat) {
+          // Auto-repeat still belongs to this dialog after focus has moved.
+          held.add(e.code);
+          accept(e.shiftKey);
+        }
       } else return;
       e.preventDefault();
     };
@@ -778,7 +860,7 @@ export function initCommands() {
       const target = e.target instanceof Element ? e.target : null;
       const local = target?.closest(".cm-editor, input, select, textarea:not(.terminalInput), [contenteditable]:not(.terminalSurface)");
       if (local && !(action === "composer" && target.closest(".terminalDraft")) &&
-          !(action === "find" && target.closest(".terminalFind"))) return;
+          !(action === "find" && target.closest(".terminalFind, .conversationFind"))) return;
       // A binding belongs to the workspace even when its target is temporarily
       // unavailable. Never leak it to a running program as a fallback.
       held.add(e.code);

@@ -7,6 +7,13 @@ export function parentPath(path: string): string {
   return path.slice(0, path.lastIndexOf("/")) || "/";
 }
 
+// Keep controls in untrusted filenames from changing the switcher layout
+// or reversing an extension. Always use the original path for file access.
+export function displayPath(path: string): string {
+  return path.replace(/[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]/g,
+    (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+}
+
 // Show only enough path segments to distinguish the target from its peers.
 // Retain the root slash when the full path is itself a suffix of another.
 export function pathHint(path: string, peers: readonly string[]): string {

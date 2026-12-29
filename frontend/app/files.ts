@@ -1,21 +1,24 @@
 import { agents } from "./agents.ts";
 import { hasInboxWork, showInbox } from "./inbox.ts";
 import { mac } from "./shortcuts.ts";
-import { joinPath, parentPath, pathHint, resolveFilePath } from "../files/paths.ts";
+import { displayPath, joinPath, parentPath, pathHint, resolveFilePath } from "../files/paths.ts";
 import { form, login, porticoSigningOut } from "./auth.ts";
 import { inspectFileChanges, refreshChanges, reviewLocation, syncReviewTarget } from "./changes.ts";
+import { updateQuick } from "./commands.ts";
+import { setCompactLabel } from "./compact-label.ts";
 import { documentType, mountDocument } from "./document-preview.ts";
-import { $, element, icon, renderNotice } from "./dom.ts";
+import { $, addSelectedContent, element, icon, renderNotice } from "./dom.ts";
 import { acceptsDraft, addToDraft, requireDraft } from "./draft-target.ts";
 import { countLabel, setMessage, tr } from "./i18n.ts";
 import { inspectorLayout } from "./inspector.ts";
-import { activeHosts, displayHost, machine } from "./machines.ts";
+import { activeHosts, deniedHosts, displayHost, machine } from "./machines.ts";
+import { pasteFocus } from "./paste-focus.ts";
 import { draggablePath, fileReference, pathActions } from "./paths.ts";
 import { inboxExpanded } from "./plannotator.ts";
 import { hasReadingWork, reviewMarkdown, showReading } from "./reading.ts";
 import { resources } from "./resources.ts";
 import { createSession, terminalDirectory } from "./sessions.ts";
-import { layoutReady } from "./tabs.ts";
+import { bindTabWheel, layoutReady } from "./tabs.ts";
 import { ade } from "./tasks.ts";
 import { syncTerminalDetails } from "./terminal-tools.ts";
 import { transfers } from "./transfers.ts";
@@ -46,6 +49,17 @@ let editorCommands;
 let hasFileWork;
 let quoteFileToDraftApi;
 let openFilePaths;
+let openFileEntries: () => {
+  identity: object;
+  host: string;
+  path: string;
+  origin: string;
+  title: string;
+  unsaved: boolean;
+  saving: boolean;
+  current: boolean;
+  resume: () => void;
+}[];
 let openFileAt;
 let revalidateDrafts;
 let checkExternalChanges;
@@ -65,6 +79,8 @@ export function initFiles() {
     panel = $("#filesDialog"),
     editor = $("#editor"),
     preview = $("#preview"),
+    strip = $("#fileTabs"),
+    listOpenFiles = $("#listOpenFiles"),
     link = $("#download"),
     info = $("#fileInfo");
   const tabs = [];
@@ -76,6 +92,7 @@ export function initFiles() {
     activeInspector = "files",
     tab,
     lastPane,
+    followOnOpen = false,
     lastSyncAt = 0;
   const dirty = (t) =>
     t.cm &&
@@ -180,6 +197,35 @@ export function initFiles() {
   quoteFileToDraftApi = quoteFileToDraft;
   openFilePaths = (hostId) =>
     tabs.filter(t => t.host === hostId && t.path.startsWith("/")).map(t => t.path);
+  function fileOrigin(id: string) {
+    const name = displayHost(id);
+    const sameName = tabs.some(other => other.host !== id && displayHost(other.host) === name) ||
+      activeHosts().some(other => other.id !== id && other.label === name);
+    return sameName ? name + " · " + id : name;
+  }
+  function fileLabel(t) {
+    const peers = tabs.filter(other => other.host === t.host).map(other => other.path);
+    return { origin: fileOrigin(t.host), title: displayPath(pathHint(t.path, peers)) };
+  }
+  // An inspector tab is a local buffer, not a saved workspace pane. Never
+  // reopen a path if the tab was closed or replaced while choosing a result.
+  openFileEntries = () => tabs.map(t => ({
+    identity: t, host: t.host, path: t.path, ...fileLabel(t),
+    unsaved: !!dirty(t), saving: !!t.saving,
+    current: !panel.hidden && activeInspector === "files" && reading && t === tab,
+    resume: () => {
+      if (!tabs.includes(t) || !form.hidden || panel.inert) return;
+      fileRequest++;
+      inspector.start();
+      shown = true;
+      activeInspector = "files";
+      lastPane = currentTarget();
+      activate(t, true);
+      if (small.matches) return;
+      if (t.cm && !t.rendered) t.cm.view.focus();
+      else t.controls.open.focus({ preventScroll: true });
+    },
+  }));
   function currentSelectionRange(t, includeCursor = false): [number?, number?] {
     if (!t?.cm || t.rendered) return [];
     const { from, to } = t.cm.view.state.selection.main;
@@ -190,8 +236,11 @@ export function initFiles() {
   editorCommands = (includeQuote = true) => {
     const t = tab;
     const target = currentTarget();
-    if (small.matches || panel.hidden || activeInspector !== "files" || !reading ||
-        !t?.cm || t.rendered || t.host !== target?.host || target.view?.head) return [];
+    if (small.matches || panel.hidden || activeInspector !== "files" || !reading || !t) return [];
+    const actions = [];
+    if (canRevealFile(t))
+      actions.push(["在文件树中定位", "folder", () => revealFile(t), displayPath(t.path)]);
+    if (!t.cm || t.rendered || t.host !== target?.host || target.view?.head) return actions;
     const { doc } = t.cm.view.state;
     const [start, end] = currentSelectionRange(t, true);
     const detail = t.path + ":" + start + (end === start ? "" : "-" + end);
@@ -201,11 +250,9 @@ export function initFiles() {
         return notifyFile(tr("请先保存或重新加载完整文件"));
       action();
     };
-    const actions = [
-      ["查看所选行的工作树差异", "branch", run(() => inspectFileChanges(target, {
-        host: t.host, path: t.path, start, end, text: doc.toString(),
-      })), detail],
-    ];
+    actions.push(["查看所选行的工作树差异", "branch", run(() => inspectFileChanges(target, {
+      host: t.host, path: t.path, start, end, text: doc.toString(),
+    })), detail]);
     if (includeQuote && acceptsDraft(focusedPane))
       actions.push(["引用所选行到草稿", "pencil",
         run(() => quoteFileToDraft(t.host, t.path, start, end)), detail]);
@@ -241,23 +288,26 @@ export function initFiles() {
         tr("粘贴"),
         "document",
         async () => {
+          // Claim the intended editor on the menu click. Never pull focus
+          // back when a delayed clipboard permission is finally granted.
+          view.focus();
+          const held = pasteFocus();
+          const current = () => held.current() && view.hasFocus && tab === t &&
+            t.cm?.view === view && t.editing && canEdit(t) && !t.saving;
           try {
             const text = await navigator.clipboard.readText();
             if (
               !text ||
-              tab !== t ||
-              t.cm?.view !== view ||
+              !current() ||
               view.state.doc !== state.doc ||
-              !view.state.selection.eq(state.selection) ||
-              !t.editing ||
-              !canEdit(t) ||
-              t.saving
+              !view.state.selection.eq(state.selection)
             )
               return;
             view.dispatch(state.replaceSelection(text));
-            view.focus();
           } catch {
-            info.textContent = tr("无法读取剪贴板，请使用系统粘贴");
+            if (current()) info.textContent = tr("无法读取剪贴板，请使用系统粘贴");
+          } finally {
+            held.dispose();
           }
         },
       ],
@@ -303,7 +353,7 @@ export function initFiles() {
     }];
   }
   function fileTab(t) {
-    const wrap = element("div", "", $("#fileTabs"));
+    const wrap = element("div", "", strip);
     wrap.className = "fileTab";
     const open = element("button", "", wrap);
     icon(open, "document");
@@ -313,6 +363,7 @@ export function initFiles() {
     icon(close, "x");
     close.onclick = () => remove(t);
     contextActions(wrap, () => [
+      canRevealFile(t) && [tr("在文件树中定位"), "folder", () => revealFile(t)],
       ...fileActions(t),
       null,
       [tr("关闭标签"), "x", close.onclick],
@@ -321,29 +372,63 @@ export function initFiles() {
     t.label = wrap;
     return { wrap, open, caption, close };
   }
+  let fitFrame = 0, lastWidth = 0;
+  function fitFileTabs() {
+    if (fitFrame) return;
+    fitFrame = requestAnimationFrame(() => {
+      fitFrame = 0;
+      const width = strip.clientWidth;
+      if (width) {
+        // Measure the room the tabs would have without the overflow button.
+        const room = listOpenFiles.hidden ? width
+          : listOpenFiles.offsetLeft + listOpenFiles.offsetWidth - strip.offsetLeft;
+        listOpenFiles.hidden = tabs.length < 2 || strip.scrollWidth <= room + 1;
+        if (width !== lastWidth)
+          tab?.label.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+      lastWidth = width;
+    });
+  }
+  new ResizeObserver(fitFileTabs).observe(strip);
+  bindTabWheel(strip);
+  // A resize can turn the side-by-side tree into a Back button while a
+  // tree row has focus. Keep keyboard navigation inside this document.
+  dock.addEventListener("focusout", (event) => {
+    if (event.relatedTarget || dock.offsetWidth || !reading || small.matches) return;
+    if (!panel.hidden && activeInspector === "files" && document.activeElement === document.body)
+      tab?.controls?.open.focus({ preventScroll: true });
+  });
+  function tabCount() {
+    const edits = tabs.filter(dirty).length;
+    const detail = countLabel(tabs.length, " 个文件") +
+      (edits ? " · " + tr("未保存") + " " + edits : "");
+    listOpenFiles.classList.toggle("dirty", !!edits);
+    listOpenFiles.textContent = String(tabs.length);
+    listOpenFiles.title = tr("切换已打开的文件") + " · " + detail;
+    listOpenFiles.setAttribute("aria-label", listOpenFiles.title);
+    $("#openTabs").textContent = tr("已打开 · ") + detail;
+    fitFileTabs();
+    updateQuick?.();
+  }
   function drawTabs() {
-    const bar = $("#fileTabs");
     // The reader already names its host. Share that label only when every
     // open file belongs to it, even if the tree has moved to another host.
     const sharedHost = tabs.length > 1 && tabs.every(t => t.host === tab?.host);
-    bar.classList.toggle("sharedHost", sharedHost);
+    strip.classList.toggle("sharedHost", sharedHost);
     for (const [index, t] of tabs.entries()) {
       const { wrap, open, caption, close } = t.controls ??= fileTab(t);
-      if (bar.children[index] !== wrap) bar.insertBefore(wrap, bar.children[index]);
+      if (strip.children[index] !== wrap) strip.insertBefore(wrap, strip.children[index]);
       wrap.classList.toggle("selected", t === tab);
       wrap.classList.toggle("dirty", !!dirty(t));
-      const peers = tabs.filter(other => other.host === t.host).map(other => other.path);
-      const name = displayHost(t.host);
-      const sameName = tabs.some(other => other.host !== t.host && displayHost(other.host) === name);
-      const origin = sameName ? name + " · " + t.host : name;
-      const suffix = pathHint(t.path, peers);
+      const { origin, title: suffix } = fileLabel(t);
       const title = sharedHost ? suffix : origin + " · " + suffix;
-      if (caption.textContent !== title) caption.textContent = title;
-      open.title = origin + " · " + t.path;
+      setCompactLabel(caption, title, "file");
+      open.title = origin + " · " + displayPath(t.path);
       open.setAttribute("aria-label", origin + " · " + suffix);
       open.setAttribute("aria-current", String(t === tab));
       close.title = tr("关闭 ") + open.title;
     }
+    tabCount();
   }
   function release(t) {
     t.label?.remove();
@@ -366,7 +451,10 @@ export function initFiles() {
     }
   }
   function status(t) {
-    t.label?.classList.toggle("dirty", !!dirty(t));
+    if (t.label && t.label.classList.contains("dirty") !== !!dirty(t)) {
+      t.label.classList.toggle("dirty");
+      tabCount();
+    }
     if (t !== tab) return;
     syncInspectorPane();
     info.textContent = t.note
@@ -420,12 +508,12 @@ export function initFiles() {
     tab.scrollLeft = preview.scrollLeft;
   }
   function show(t) {
-    if (t !== tab || !t) return;
+    if (!t) return;
+    if (t !== tab) return status(t);
     const md = t.md && t.cm;
     const source = t.cm && !t.rendered;
-    $("#fileName").textContent = t.path;
-    $("#fileName").title = t.path;
-    $("#fileOrigin").textContent = displayHost(t.host);
+    $("#fileName bdi").textContent = $("#fileName").title = displayPath(t.path);
+    $("#fileOrigin").textContent = $("#fileOrigin").title = fileLabel(t).origin;
     $("#reloadFile").disabled = !!t.saving;
     $("#findFile").hidden = $("#lineWrap").hidden = !source;
     $("#lineWrap").classList.toggle("selected", !!t.wrap);
@@ -479,12 +567,15 @@ export function initFiles() {
     if (t.editing && !writable)
       info.textContent = tr("已失去写入权限，草稿仍可复制");
   }
-  function activate(t) {
+  function activate(t, reopen = false) {
     rememberPreview();
     tab = t;
     reading = !!t;
     if (!reading) full = false;
-    syncFiles();
+    // Select before navigating so a hidden document is never mounted on
+    // the way to a different file.
+    if (reopen) navigate(small.matches ? "filesDialog" : "panes", { focusWorkspace: false });
+    else syncFiles();
     drawTabs();
     // Host refreshes must respect a user scrolling to a different file tab.
     t?.label.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -950,7 +1041,7 @@ export function initFiles() {
         valid() &&
           (() => {
             if (targetDirectory())
-              namePopup(button, "", (value) => transfer(value));
+              namePopup(button, child, "", (value) => transfer(value));
           }),
       ],
       directory && [
@@ -963,7 +1054,7 @@ export function initFiles() {
         "pencil",
         valid() &&
           (() =>
-            namePopup(button, entry.name, (name) => {
+            namePopup(button, child, entry.name, (name) => {
               if (name !== entry.name)
                 mutate(name).catch((e) => notifyFile(e.message));
             })),
@@ -992,7 +1083,7 @@ export function initFiles() {
       ],
     ];
   }
-  async function expand(container, path, loaded?) {
+  async function expand(container, path, loaded?, revealPath?: string) {
     const id = host;
     const body = document.createElement("div");
     container.replaceChildren(body);
@@ -1007,7 +1098,8 @@ export function initFiles() {
       else setMessage(body, "空目录");
       const pageSize = 80;
       const rows = element("div", "", body);
-      let offset = 0,
+      const index = revealPath ? items.findIndex(item => joinPath(path, item.name) === revealPath) : 0;
+      let offset = Math.floor(Math.max(0, index) / pageSize) * pageSize,
         filtered = items;
       function render() {
         if (!active && !tree.inert && rows.contains(box))
@@ -1017,7 +1109,9 @@ export function initFiles() {
         for (const entry of filtered.slice(offset, offset + pageSize)) {
           const child = joinPath(path, entry.name);
           const directory = entry.kind === "dir";
-          const button = element("button", entry.name, rows);
+          const button = element("button", "", rows);
+          const label = displayPath(entry.name);
+          setCompactLabel(button, label, "file");
           button.dataset.kind = entry.kind;
           button.dataset.path = child;
           button.dataset.identity = entry.identity || "";
@@ -1027,7 +1121,7 @@ export function initFiles() {
           );
           if (directory) icon(button, "folder");
           else if (entry.kind === "file") icon(button, "document");
-          button.title = entry.name;
+          button.ariaLabel = button.title = label;
           if (directory || entry.kind === "file")
             draggablePath(button, id, child, directory ? undefined : entry.size);
           if (directory || entry.kind === "file")
@@ -1106,6 +1200,7 @@ export function initFiles() {
             [next, pageSize],
           ])
             btn.onclick = () => {
+              followOnOpen = false;
               offset += delta;
               render();
               body.scrollIntoView({ block: "start" });
@@ -1123,6 +1218,7 @@ export function initFiles() {
         body.prepend(search);
         let timeout;
         search.oninput = () => {
+          followOnOpen = false;
           clearTimeout(timeout);
           timeout = setTimeout(async () => {
             const query = search.value.toLowerCase();
@@ -1178,11 +1274,13 @@ export function initFiles() {
           ],
         ],
   );
-  function destination(path, branch) {
+  function destination(path, branch, follow = false) {
+    followOnOpen = follow && currentTarget()?.host === host;
     folder = path;
     syncInspectorPane();
     box = branch;
     if (document.activeElement !== address) address.value = path;
+    addressHint();
     $("#rootTarget").disabled = path === "/";
   }
   function busy(value) {
@@ -1255,7 +1353,14 @@ export function initFiles() {
   }
   const address = $("#target");
   let home, request;
-  address.onfocus = () => address.select();
+  function addressHint() {
+    address.title = folder && address.value === folder && document.activeElement !== address
+      ? displayPath(folder) : tr("输入目录或文件路径，按回车打开");
+  }
+  address.onfocus = () => {
+    addressHint();
+    address.select();
+  };
   address.onkeydown = (e) => {
     if (e.isComposing) return;
     if (e.key === "Enter") {
@@ -1278,6 +1383,7 @@ export function initFiles() {
       address.value = folder;
       address.oninput();
     }
+    addressHint();
   };
   $("#rootTarget").onclick = () => openPath(parentPath(folder));
   $("#followFolder").onclick = () => openPath(null);
@@ -1307,13 +1413,18 @@ export function initFiles() {
     for (const f of files) transfer(f.name, f);
   };
   const dir = $("#newFolder input");
-  function namePopup(anchor, original, apply) {
+  function namePopup(anchor, path: string, original, apply) {
     const popup = $("#newFolder"),
       id = host,
       originalFolder = folder;
     const label = original ? "重命名" : "新建目录";
     popup.setAttribute("aria-label", tr(label));
+    // A nested row can be unrelated to both the current folder and the
+    // open editor. Identify the same object the action will operate on.
+    $("#folderSource bdi").textContent = displayPath(fileOrigin(id));
+    $("#folderSource code").textContent = displayPath(path);
     dir.placeholder = tr(original ? "新名称" : "新目录名称");
+    dir.setAttribute("aria-label", dir.placeholder);
     setMessage($("#folderAccept"), original ? "重命名" : "创建");
     dir.value = original;
     showPopup(popup, anchor);
@@ -1335,7 +1446,7 @@ export function initFiles() {
     };
   }
   $("#mkdir").onclick = () =>
-    namePopup($("#mkdir"), "", (value) => transfer(value));
+    namePopup($("#mkdir"), folder, "", (value) => transfer(value));
   $("#folderCancel").onclick = () => $("#newFolder").hidePopover();
   dir.onkeydown = (e) => {
     if (!e.isComposing && e.key === "Enter") $("#folderAccept").click();
@@ -1351,8 +1462,9 @@ export function initFiles() {
     return "~";
   }
   // Cancel stale directory results when another pane or machine wins the race.
-  async function openPath(path, id = host) {
+  async function openPath(path, id = host, reveal?: FileTab) {
     if (active || !machine(id)?.available) return;
+    const opener = reveal && document.activeElement;
     request?.abort();
     request = new AbortController();
     const { signal } = request;
@@ -1379,6 +1491,7 @@ export function initFiles() {
       if (follow) path = await sessionPath(id, signal);
       if (signal.aborted) return;
       if (document.activeElement !== address) address.value = path;
+      addressHint();
       let data, file;
       try {
         data = await read("tree", path, signal, id);
@@ -1388,13 +1501,14 @@ export function initFiles() {
         if (!signal.aborted) notifyFile(tr("无法打开会话目录，已回到主目录"));
       }
       if (data.kind === "file") {
+        if (reveal) throw Error(tr("文件已移动或删除"));
         file = data.path;
         data = await read("tree", parentPath(file), signal, id);
       }
       if (signal.aborted) return;
       home = data.home;
-      destination(data.path, tree);
-      expand(tree, data.path, data);
+      destination(data.path, tree, follow);
+      expand(tree, data.path, data, reveal?.path);
       tree.parentElement.scrollTop = 0;
       if (file) select(file, id);
     } catch (e) {
@@ -1402,6 +1516,8 @@ export function initFiles() {
       notifyFile(e.message);
       if (document.activeElement !== address)
         address.value = folder || path || "~";
+      addressHint();
+      return;
     } finally {
       if (!signal.aborted) {
         tree.inert = false;
@@ -1410,23 +1526,38 @@ export function initFiles() {
         $("#upload").disabled = $("#mkdir").disabled = !folder;
       }
     }
+    if (reveal && document.activeElement === opener && tabs.includes(reveal) &&
+        !panel.hidden && activeInspector === "files" && !focusFileRow(reveal))
+      notifyFile(tr("文件已移动或删除"));
   }
   function reload() {
     openPath(folder || null);
   }
   updateFileHosts = () => {
-    picker.replaceChildren(
-      ...activeHosts().map((h) => new Option(h.label, h.id)),
-    );
+    // A status refresh must not remove the option under keyboard focus.
+    const hosts = activeHosts();
+    const option = document.activeElement;
+    const focused = option instanceof HTMLOptionElement && option.parentElement === picker
+      ? option.value : undefined;
+    if (hosts.length !== picker.options.length || hosts.some((h, i) =>
+      picker.options[i].value !== h.id || picker.options[i].text !== h.label)) {
+      picker.replaceChildren(...hosts.map((h) => new Option(h.label, h.id)));
+      addSelectedContent(picker);
+    }
     if (machine(host)?.available) {
-      picker.value = host;
+      if (picker.value !== host) picker.value = host;
     } else if (!active) {
       request?.abort();
       folder = "";
+      addressHint();
       host = null;
       tree.replaceChildren();
       if (shown && activeInspector === "files") openPath(null, picker.value);
     }
+    // Changing a label or another machine can detach a focused option while
+    // leaving the picker open. Never transfer its focus to a different host.
+    if (focused !== undefined && document.activeElement === document.body && picker.matches(":is(:open)"))
+      picker.options[hosts.findIndex(h => h.id === focused)]?.focus({ preventScroll: true });
     drawTabs();
     if (tab) show(tab);
   };
@@ -1456,8 +1587,10 @@ export function initFiles() {
       navigate("panes");
     }
     if (!small.matches) focusInspectorTab();
-    // Returning to the same pane should keep the folder the user browsed to.
-    if (tabName === "files") followFiles((opening && !inspector.floating) || !folder);
+    // A fresh look follows a shell's cd. Preserve a deliberate folder,
+    // filter or page when returning to the same pane.
+    if (tabName === "files")
+      followFiles(!folder || (opening && !inspector.floating && followOnOpen));
   };
   for (const btn of inspectorTabs) {
     btn.onclick = () => openInspector(btn.dataset.tab);
@@ -1518,6 +1651,7 @@ export function initFiles() {
     if (tab) quoteFileToDraft(tab.host, tab.path, ...currentSelectionRange(tab));
   };
   window.addEventListener("portico-language", () => {
+    addressHint();
     pairGrip.title = tr("拖动调整目录和编辑区宽度，双击均分");
     for (const t of tabs) t.cm?.localize();
     for (const search of tree.querySelectorAll("input[data-count]"))
@@ -1535,6 +1669,7 @@ export function initFiles() {
     const visible =
       shown && (phone ? page === "filesDialog" : page === "panes");
     const tabKey = phone && activeInspector === "details" ? "files" : activeInspector;
+    if (!visible || tabKey !== "files" || !reading) rememberPreview();
     const enteringReview = panel.hidden || changesPane.hidden;
     for (const btn of inspectorTabs)
       btn.setAttribute("aria-selected", String(btn.dataset.tab === tabKey));
@@ -1554,8 +1689,6 @@ export function initFiles() {
     syncTerminalDetails?.();
     syncInspectorPane();
     $("#openTabs").hidden = !tab || reading;
-    $("#openTabs").textContent =
-      tr("已打开 · ") + countLabel(tabs.length, " 个文件");
     document.body.classList.toggle("filesOpen", visible);
     const dark = document.documentElement.dataset.theme === "dark";
     if (dark !== darkMode) {
@@ -1615,12 +1748,26 @@ export function initFiles() {
         if (row.dataset.path !== file.path || !row.getClientRects().length) continue;
         row.focus({ preventScroll: true });
         row.scrollIntoView({ block: "nearest", inline: "nearest" });
-        return;
+        return true;
       }
     }
     // A filter, another directory or a host switch may have hidden the
     // original row. Leave the current tree and its filter alone.
     focusInspectorTab();
+  }
+  function canRevealFile(file) {
+    const owner = machine(file.host);
+    return !active && owner?.available && owner.files && !deniedHosts.has(file.host);
+  }
+  function revealFile(file) {
+    if (!tabs.includes(file) || !canRevealFile(file) || panel.hidden || activeInspector !== "files") return;
+    if (!dock.offsetWidth) {
+      reading = full = false;
+      syncFiles();
+    }
+    // Only an explicit reveal may replace a filter or move the tree to
+    // another host. Switching editors alone never changes a write destination.
+    if (!focusFileRow(file)) openPath(parentPath(file.path), file.host, file);
   }
   $("#openTabs").onclick = () => {
     activate(tab);
@@ -1696,6 +1843,7 @@ export {
   hasFileWork,
   quoteFileToDraftApi as quoteFileToDraft,
   openFilePaths,
+  openFileEntries,
   openFileAt,
   revalidateDrafts,
   checkExternalChanges,

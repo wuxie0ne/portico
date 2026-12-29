@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { draftReference, joinPath, parentPath, pathHint, relativePath, resolveFilePath, shellPath } from "./paths.ts";
+import { displayPath, draftReference, joinPath, parentPath, pathHint, relativePath, resolveFilePath, shellPath } from "./paths.ts";
+
+test("file labels keep multilingual text and expose controls and bidi overrides", () => {
+  assert.equal(displayPath("文档/one\ntwo\u202emd.ts"), "文档/one\\u000atwo\\u202emd.ts");
+});
 
 test("path hints reveal just enough of the path to resolve a collision", () => {
   const files = ["/readme", "/app/api/docs/readme", "/app/web/docs/readme", "/app/web/main"];

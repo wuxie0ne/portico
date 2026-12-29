@@ -125,6 +125,14 @@
       display: inline-flex;
     }
   }
+  @container inspector (width < 470px) {
+    #filesDialog.showReader :is(#fileDock, #pairGrip, #hideReader) {
+      display: none;
+    }
+    #filesDialog.showReader #fileBack {
+      display: inline-flex;
+    }
+  }
   @container inspector (width < 440px) {
     .diffCommentForm {
       display: grid;

@@ -1,5 +1,6 @@
 import { parentPath } from "../files/paths.ts";
 import { tabLeaves } from "../workspace/layout.ts";
+import { matchesSearch, searchTerms } from "../workspace/session-search.ts";
 import { isResource, isTerminal, paneKey, samePane, validResource } from "../workspace/target.ts";
 import { form } from "./auth.ts";
 import { $, element } from "./dom.ts";
@@ -64,7 +65,7 @@ export function openResources() {
         if (!isResource(target) || !machine(target.host)?.available) continue;
         const detail = [displayHost(target.host), group.name, target.view.path]
           .filter(Boolean).join("  /  ");
-        rows.push({ target, detail });
+        rows.push({ target, detail, text: [target.label, detail, target.host, tab.name] });
       }
     }
   }
@@ -78,12 +79,12 @@ export function resourceRows(grouped) {
   const section = $("#openViews");
   section.hidden = true;
   if (!grouped && !small.matches) return [];
-  const query = $("#search").value.trim().toLowerCase();
+  const terms = searchTerms($("#search").value);
   const rows = openResources();
   const live = new Set();
   for (const row of rows) {
     const { target, detail } = row;
-    row.hidden = ![target.label, detail].join(" ").toLowerCase().includes(query);
+    row.hidden = !matchesSearch(terms, row.text);
     if (grouped || row.hidden) continue;
     const key = paneKey(target);
     live.add(key);

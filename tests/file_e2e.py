@@ -1,6 +1,7 @@
-"""File access through an ADE host without a terminal."""
+"""File access, editor navigation and unsaved drafts through an isolated ADE host."""
 
 import asyncio
+import re
 import tempfile
 from pathlib import Path
 
@@ -9,7 +10,148 @@ from playwright.async_api import async_playwright, expect
 
 from tests.ade_fixture import web_ade
 from tests.gateway import login_code
-from tests.ui import expect_reachable, sign_in
+from tests.host_client import HostClient
+from tests.isolated import launch_terminal
+from tests.terminal_journey_e2e import launch, received
+from tests.ui import (
+    delayed,
+    expect_reachable,
+    expect_suffix,
+    palette,
+    pending_paste,
+    select_session,
+    session_button,
+    sign_in,
+    terminal_page,
+)
+
+
+async def open_editors(browser):
+    async with web_ade({}) as (root, _):
+        work = root / "work"
+        folder = work / "src"
+        folder.mkdir(parents=True)
+        suffixes = ["a.test.ts", "b.test.ts", "c.test.ts", "正式版.ts", "预览版.ts"]
+        names = ["#draft.ts", *(f"z-component-collaboration-{s}" for s in suffixes)]
+        for name in names:
+            (folder / name).write_text("original")
+        for i in range(90):
+            (folder / f"note-{i}.txt").touch()
+        sid = await launch_terminal(root / "host.sock", "project", "cat", cwd=work)
+        async with terminal_page(browser, width=1920) as pg:
+            await select_session(pg, sid)
+            await pg.click("#filesButton")
+            target = pg.locator("#target")
+            tree = pg.locator("#fileTree")
+            await expect(target).to_have_value(str(work))
+            await pg.click("#inspectorClose")
+            (work / "created.txt").touch()
+            await pg.click("#filesButton")
+            await expect(tree.get_by_text("created.txt", exact=True)).to_be_visible()
+            await target.fill(str(folder))
+            await target.press("Enter")
+            await tree.locator("input:visible").fill(".ts")
+            await expect(tree.locator('[data-kind="file"]')).to_have_count(len(names))
+            editor = pg.locator("#editor .cm-content")
+            for name in names:
+                await tree.get_by_text(name, exact=True).click()
+                await expect(editor).to_have_text("original")
+                if name == names[0]:
+                    await pg.click("#edit")
+                    await editor.press("Control+a")
+                    await pg.keyboard.insert_text("in memory")
+            await pg.click("#inspectorClose")
+            await pg.click("#filesButton")
+            await expect(target).to_have_value(str(folder))
+            await expect(tree.locator("input")).to_have_value(".ts")
+            await pg.set_viewport_size({"width": 1366, "height": 800})
+            await expect(
+                pg.locator(".fileTab.selected button").first
+            ).to_be_in_viewport(ratio=1)
+            strip = pg.locator("#fileTabs")
+            captions = strip.locator(".fileTab > button:first-child > span")
+            for name, suffix in zip(names[1:], suffixes, strict=True):
+                row = tree.get_by_role("button", name=name, exact=True)
+                await expect_suffix(row, suffix)
+                await expect_suffix(captions.filter(has_text=name), suffix)
+            start = await strip.evaluate("el => el.scrollLeft")
+            await strip.hover()
+            await pg.mouse.wheel(0, -100)
+            await pg.wait_for_function(
+                "x => document.querySelector('#fileTabs').scrollLeft < x", arg=start
+            )
+            assert await strip.evaluate("""el =>
+                [{deltaX: 4}, {ctrlKey: true}, {metaKey: true}, {altKey: true}, {shiftKey: true}]
+                  .every(opt => el.dispatchEvent(new WheelEvent("wheel", {
+                    deltaY: 5, bubbles: true, cancelable: true, ...opt
+                  })))""")
+            switcher = pg.locator("#listOpenFiles")
+            await expect(switcher).to_have_accessible_name(
+                re.compile("6 files.*Unsaved 1")
+            )
+            await switcher.press("Enter")
+            query = pg.locator("#quickQuery")
+            options = pg.locator("#quickResults [role=option]")
+            await expect(options).to_have_count(len(names))
+            await query.press("ArrowDown")
+            await pg.evaluate("updateFileHosts()")
+            await expect(options.nth(1)).to_have_attribute("aria-selected", "true")
+            await expect(options.nth(1).locator("svg")).to_have_count(1)
+            await query.fill("#draft")
+            await expect(pg.locator("#quickFolder")).to_be_hidden()
+            await query.press("Enter")
+            await expect(editor).to_be_focused()
+            await expect(editor).to_have_text("in memory")
+            await editor.press("Control+z")
+            await expect(editor).to_have_text("original")
+            await editor.press("Control+Shift+z")
+            await pg.click("#inspectorClose")
+            await palette(pg, "unsaved")
+            await expect(editor).to_be_focused()
+            await expect(editor).to_have_text("in memory")
+            assert (folder / names[0]).read_text() == "original"
+
+            # A delete can finish while the switcher is open. Do not land
+            # on a different file when the selected buffer disappears.
+            await tree.get_by_text(names[1], exact=True).click(button="right")
+            await pg.locator("#contextActions").get_by_text("Delete…").click()
+            async with delayed(pg, "**/files/delete?*") as held:
+                await (
+                    pg.get_by_role("alertdialog")
+                    .get_by_text("Delete permanently")
+                    .click()
+                )
+                await asyncio.wait_for(held.wait(), 5)
+                await pg.click("#quickOpen")
+                await query.fill("z-component")
+                await expect(options).to_have_count(5)
+            await expect(pg.locator("#quickLost")).to_be_visible()
+            await query.press("Enter")
+            await expect(query).to_be_focused()
+            await query.press("Escape")
+
+            # Reveal a tab on the second page of an unfiltered directory.
+            await palette(pg, names[-1])
+            await pg.click("#rootTarget")
+            await expect(tree.get_by_text("src", exact=True)).to_be_visible()
+            await palette(pg, ">reveal in file tree")
+            await expect(tree.get_by_text(names[-1], exact=True)).to_be_focused()
+            await pg.set_viewport_size({"width": 1024, "height": 790})
+            await expect(pg.locator("#fileBack")).to_be_visible()
+            await expect(pg.locator(".fileTab.selected button").first).to_be_focused()
+            await expect(
+                pg.locator(".fileTab.selected button").first
+            ).to_be_in_viewport(ratio=1)
+            await pg.set_viewport_size({"width": 390, "height": 844})
+            await expect_reachable(switcher, touch=True)
+            await switcher.click()
+            await query.fill("unsaved")
+            await query.press("Enter")
+            await expect(editor).to_have_text("in memory")
+            await expect(editor).not_to_be_focused()
+    print(
+        "Open editors, tab overflow, draft undo, retained directory and paginated reveal OK"
+    )
 
 
 async def reading_position(pg, base):
@@ -52,13 +194,21 @@ async def reading_position(pg, base):
     await expect(rows.first).to_be_focused()
     await pg.keyboard.press("Enter")
     await expect(preview).to_have_js_property("scrollTop", 550)
+    # A hidden reader has no measurable scroll offset when Quick switch
+    # activates another tab. Preserve the last visible position instead.
+    await preview.evaluate("el => el.scrollTop = 777")
+    await pg.click("#hideReader:visible, #fileBack:visible")
+    await palette(pg, "two/readme.md")
+    await expect(preview).to_have_js_property("scrollTop", 0)
+    await palette(pg, "one/readme.md")
+    await expect(preview).to_have_js_property("scrollTop", 777)
     # A collapsed source must never return focus to a different namesake.
     await tree.get_by_text("one", exact=True).click()
     await pg.click("#hideReader:visible, #fileBack:visible")
     await expect(pg.locator('#inspectorTabs [data-tab="files"]')).to_be_focused()
     await pg.click("#openTabs")
     await expect(tabs.first.locator("button").first).to_be_focused()
-    await expect(preview).to_have_js_property("scrollTop", 550)
+    await expect(preview).to_have_js_property("scrollTop", 777)
     await tree.get_by_text("two", exact=True).click()
     await expect(pg.locator("#target")).to_have_value(str(base))
     print("Distinct file tabs, Markdown reading position and tree focus OK")
@@ -133,6 +283,9 @@ async def browse(browser):
 
         async def rename(old, new):
             await action(old, "Rename")
+            await expect(pg.locator("#newFolder input")).to_have_accessible_description(
+                f"Studio · {base / old}"
+            )
             await pg.fill("#newFolder input", new)
             await pg.press("#newFolder input", "Enter")
 
@@ -181,7 +334,9 @@ async def browse(browser):
         await expect(pg.locator(".fileTab")).to_have_count(2)
         await expect(keep).to_be_focused()
         await keep.click(button="right")
-        await expect(pg.get_by_role("menuitem", name="Close tab", exact=True)).to_be_visible()
+        await expect(
+            pg.get_by_role("menuitem", name="Close tab", exact=True)
+        ).to_be_visible()
         await expect(others).to_have_count(0)
         await pg.keyboard.press("Escape")
         await expect(editor).to_have_text("new content")
@@ -198,6 +353,9 @@ async def browse(browser):
         (base / "parent").mkdir()
         await pg.click("#treeReload")
         await action("parent", "New folder")
+        await expect(pg.locator("#folderSource")).to_have_text(
+            f"Studio · {base / 'parent'}"
+        )
         await pg.fill("#newFolder input", "child")
         await pg.click("#folderAccept")
         await tree.get_by_text("child", exact=True).wait_for()
@@ -327,6 +485,9 @@ async def browse(browser):
 
         await pg.route("**/api/studio/files/tree?*", large_tree)
         await pg.click("#filesButton")
+        # Returning to a manually chosen directory preserves its existing
+        # listing. Explicitly request the synthetic replacement.
+        await pg.click("#treeReload")
         await pg.wait_for_selector("#fileTree .pager")
         assert await tree.locator("[data-kind]").count() == 80
         await tree.get_by_text("›", exact=True).click()
@@ -338,9 +499,45 @@ async def browse(browser):
         await pg.close()
 
 
+async def delayed_editor_paste(browser):
+    async with web_ade({}, probe=False) as (root, _):
+        work = root / "project"
+        sid = await launch(HostClient(root / "host.sock"), work)
+        (work / "go").touch()
+        path = work / "notes.txt"
+        path.write_text("Original")
+        async with terminal_page(browser, width=1366) as pg:
+            await session_button(pg, sid).click()
+            terminal = pg.locator("article.focused .terminalInput")
+            await expect(terminal).to_be_focused()
+            await pg.click("#filesButton")
+            await pg.locator("#fileTree").get_by_text(path.name, exact=True).click()
+            await pg.click("#edit")
+            editor = pg.locator("#editor .cm-content")
+            # A delayed permission must not move the next key to the editor.
+            async with pending_paste(pg, editor):
+                await pg.locator("article.focused [data-part=screen]").click()
+            await expect(terminal).to_be_focused()
+            await pg.keyboard.press("k")
+            await received(work, b"k")
+            await expect(editor).to_have_text("Original")
+
+            # Returning to exactly the same selection does not revive a paste.
+            async with pending_paste(pg, editor):
+                await pg.locator("#search").focus()
+                await editor.focus()
+            await expect(editor).to_have_text("Original")
+            async with pending_paste(pg, editor):
+                await expect(editor).to_be_focused()
+            await expect(editor).to_contain_text("sample")
+            assert path.read_text() == "Original"
+
+
 async def main():
     async with async_playwright() as p:
         browser = await p.chromium.launch()
+        await open_editors(browser)
+        await delayed_editor_paste(browser)
         await browse(browser)
         await browser.close()
 

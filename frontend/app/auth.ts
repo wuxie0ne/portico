@@ -86,7 +86,7 @@ async function resumeLogin(res) {
   }
   if (!form.hidden) return;
   for (const [panel, target] of previous)
-    if (target && machine(target.host)?.available) panel.open(target);
+    if (target && machine(target.host)?.available) panel.open(target, { restore: true });
   setLayoutReady(true);
   layoutSync.watch();
   ade.watch();

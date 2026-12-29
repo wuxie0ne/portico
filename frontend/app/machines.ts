@@ -12,7 +12,7 @@ import { enterSettings, returnFromSettings } from "./settings-navigation.ts";
 import { updateBackgroundTabs } from "./tabs.ts";
 import { terminalCache } from "./terminal-cache.ts";
 import { forgetTerminalDrafts } from "./terminal.ts";
-import { confirmAction, inlineRename, page, panels, small } from "./workspace.ts";
+import { confirmAction, inlineRename, page, panels } from "./workspace.ts";
 
 let notice;
 
@@ -616,10 +616,6 @@ export function initMachines() {
   $("#machineGrid").addEventListener("click", event => {
     if (event.target.closest('[aria-disabled="true"]')) event.stopPropagation();
   }, true);
-  // Keep the current editor or terminal as the return focus on pointer entry.
-  $("#machineOpen").onmousedown = event => {
-    if (event.button === 0 && page === "panes" && !small.matches) event.preventDefault();
-  };
   $("#machineOpen").onclick = () => openMachines();
   bindRefresh($("#machineReload"), reloadManager);
   $("#machineClose").onclick = returnFromSettings;

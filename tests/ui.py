@@ -21,6 +21,26 @@ def browser_env():
 
 
 @asynccontextmanager
+async def pending_paste(pg, target):
+    """Hold a menu paste until the test moves focus or keeps the target."""
+    await pg.evaluate("""() => Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {readText: () => new Promise(resolve => window.finishPaste = resolve)}
+    })""")
+    try:
+        await target.click(button="right")
+        await pg.get_by_role("menuitem", name="Paste", exact=True).click()
+        await pg.wait_for_function("!!window.finishPaste")
+        yield
+    finally:
+        await pg.evaluate("""() => {
+            window.finishPaste?.("sample");
+            delete window.finishPaste;
+            delete navigator.clipboard;
+        }""")
+
+
+@asynccontextmanager
 async def delayed(pg, pattern):
     """Hold one real response until the user has switched panes."""
     held, release = asyncio.Event(), asyncio.Event()
@@ -90,6 +110,26 @@ async def expect_reachable(locator, *, touch=False):
     assert bounds["exposed"] and bounds["overflow"] <= 0, (locator, bounds)
     if touch:
         assert min(bounds["width"], bounds["height"]) >= 44, (locator, bounds)
+
+
+async def expect_suffix(label, suffix):
+    """Ensure the distinguishing suffix is visible inside the label."""
+    assert await label.evaluate(
+        """(el, text) => {
+           const node = el.lastChild?.lastChild || el.lastChild;
+           if (!node?.data?.endsWith(text)) return false;
+           if (node.parentElement.scrollWidth > node.parentElement.clientWidth) return false;
+           const range = document.createRange();
+           range.setStart(node, node.length - text.length);
+           range.setEnd(node, node.length);
+           const r = range.getBoundingClientRect();
+           return r.width > 0 && [node.parentElement, el].every(part => {
+               const box = part.getBoundingClientRect();
+               return r.left >= box.left - 1 && r.right <= box.right + 1;
+           });
+        }""",
+        suffix,
+    ), (label, suffix)
 
 
 async def expect_management_page(pg, title):

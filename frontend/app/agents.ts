@@ -4,6 +4,7 @@ import { agentAnswer } from "./agent-answer.ts";
 import { agentCompletion } from "./agent-completion.ts";
 import { agentSession } from "./agent-session.ts";
 import { configurationChange } from "../agents/session.ts";
+import { matchesSearch, searchTerms } from "../workspace/session-search.ts";
 import { agentTarget, isAgent, paneKey, samePane, validResource } from "../workspace/target.ts";
 import { agentDelivery } from "./agent-delivery.ts";
 import { agentUI } from "./agent-dialog.ts";
@@ -24,7 +25,7 @@ import { reportLocations } from "./report-locations.ts";
 import { reviewNotes } from "./review-notes.ts";
 import { drawRecent, updateRecent } from "./session-list.ts";
 import { undoNotice } from "./sessions.ts";
-import { assignSession, layoutReady, unassigned, updateBackgroundTabs, workspaceOf } from "./tabs.ts";
+import { assignSession, layoutReady, openPaneLabels, unassigned, updateBackgroundTabs, workspaceOf } from "./tabs.ts";
 import { taskStore } from "./task-store.ts";
 import { ade } from "./tasks.ts";
 import { openResource } from "./views.ts";
@@ -115,7 +116,8 @@ export function initAgents() {
 
   function renderList() {
     sidebar.hidden = !hosts.size;
-    const q = $("#search").value.trim().toLowerCase();
+    const terms = searchTerms($("#search").value);
+    const opened = terms.length ? openPaneLabels() : null;
     const keys = new Set();
     let waiting = 0, open = 0, history = 0;
     for (const host of hosts.values()) {
@@ -144,8 +146,9 @@ export function initAgents() {
         const status = host.online ? stateLabel(agent) : tr("暂时不可用");
         const name = displayName(host, agent.id);
         row.title = [name, agent.profile, hostLabel, agent.cwd, status].join(" · ");
-        row.hidden = !!q && ![row.title, workspaceOf(target)?.name, ade?.find(target)?.title]
-          .some((value) => value?.toLowerCase().includes(q));
+        row.hidden = !!terms.length && !matchesSearch(terms, [
+          row.title, host.id, "ACP", workspaceOf(target)?.name, ade?.find(target)?.title, opened.get(key),
+        ]);
         row.dataset.state = !host.online ? "offline" :
           agent.state === "idle" && agent.delegated_to ? "running" : agent.state;
         row.querySelector("bdi").textContent = name;

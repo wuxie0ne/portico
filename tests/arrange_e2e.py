@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import re
 
 from playwright.async_api import expect
 
@@ -311,11 +312,9 @@ async def transfer(pg, ids):
     await create_workspace(pg, "Project")
     await expect(groups).to_have_count(2)
     await expect(panes).to_have_count(1)
-    row = (
-        pg.locator(".workspaceSession")
-        .filter(has=pg.get_by_text("tests", exact=True))
-        .locator("button")
-        .first
+    # The split name "tests" also appears in the build session's details.
+    row = pg.locator(".workspaceSession").get_by_role(
+        "button", name=re.compile(r"^tests\b")
     )
     await drag(pg, row, panes.first, "Fill pane")
     confirmation = pg.get_by_role("alertdialog")

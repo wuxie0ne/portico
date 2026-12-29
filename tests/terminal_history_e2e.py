@@ -173,7 +173,18 @@ async def exercise(pg, root):
     await until(pg, "inView('提示-2')")
 
     await press("Control+Shift+f")
-    await query.fill("提示")
+    if pg.context.browser.browser_type.name == "chromium":
+        # Committing a Chinese candidate must search without an extra Enter.
+        cdp = await pg.context.new_cdp_session(pg)
+        await cdp.send(
+            "Input.imeSetComposition",
+            {"text": "tishi", "selectionStart": 5, "selectionEnd": 5},
+        )
+        await query.dispatch_event("keydown", {"key": "Enter", "isComposing": True})
+        await cdp.send("Input.insertText", {"text": "提示"})
+        await cdp.detach()
+    else:
+        await query.fill("提示")
 
     async def match(index):
         await expect(status).to_have_text(f"{index} / 3")

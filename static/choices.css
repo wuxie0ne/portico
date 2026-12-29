@@ -1,0 +1,124 @@
+/* Keep the system picker for touch, forced colors and unsupported browsers.
+   Single-value fields still use native keyboard, form and change behavior. */
+select:not([multiple], [size]) {
+  text-overflow: ellipsis;
+}
+select:enabled {
+  cursor: pointer;
+}
+select:enabled:hover {
+  border-color: color-mix(in srgb, var(--sub) 40%, transparent);
+}
+@media (pointer: coarse) {
+  #loginLanguage, #workspacePicker, #fileHost {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  @supports (appearance: base-select) and selector(::picker(select)) {
+    /* Bounded labels can use the browser's implicit button. Longer names
+       need an explicit selectedcontent to truncate independently of the icon. */
+    :is(.prefs, #shortcutEditor, .taskTools) select,
+    select:is([data-language], #pathStyle, #taskMode, #taskProgram, .agentMode),
+    select:not([multiple], [size]):has(> button > selectedcontent) {
+      appearance: base-select;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+
+      &:enabled:open {
+        color: var(--accent);
+        border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+        background: var(--tint);
+      }
+      &::picker-icon {
+        content: "";
+        flex: none;
+        width: 6px;
+        height: 6px;
+        margin-inline: auto 1px;
+        border: solid var(--sub);
+        border-width: 0 1.5px 1.5px 0;
+        transform: translateY(-2px) rotate(45deg);
+        pointer-events: none;
+      }
+      &:open::picker-icon {
+        border-color: currentColor;
+        transform: translateY(2px) rotate(-135deg);
+      }
+      &:disabled::picker-icon {
+        opacity: 0.5;
+      }
+      &::picker(select) {
+        appearance: base-select;
+        min-inline-size: clamp(146px, anchor-size(width), calc(100vw - 16px));
+        max-inline-size: min(380px, calc(100vw - 16px));
+        max-block-size: min(350px, 48dvh);
+        margin-block: 4px;
+        padding: 4px;
+        border: 1px solid var(--rule);
+        border-radius: 11px;
+        box-shadow: 0 8px 24px #0002, 0 2px 5px #0001;
+        background: var(--card);
+        color: var(--fg);
+        font: 400 14px/1.4 var(--font-ui);
+        scrollbar-width: thin;
+        overscroll-behavior: contain;
+      }
+      /* Some engines mirror options inside selectedcontent. Only the
+         entries in the picker should wrap, highlight or show a check. */
+      > option {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 32px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+      }
+      > option:checked {
+        font-weight: 500;
+        color: var(--accent);
+        background: var(--tint);
+      }
+      > option::checkmark {
+        order: 1;
+        margin-inline-start: auto;
+      }
+      > option:enabled:hover,
+      > option:focus-visible {
+        background: var(--hover);
+      }
+      > option:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+      }
+      > option:disabled {
+        color: var(--sub);
+        cursor: default;
+      }
+    }
+    select > button:has(selectedcontent) {
+      all: unset;
+      display: contents;
+    }
+    selectedcontent {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .agentSessionInline label:has(selectedcontent)::after {
+      display: none;
+    }
+    .agentSessionInline select:has(selectedcontent) {
+      padding-inline: 5px 6px;
+      gap: 7px;
+    }
+  }
+}

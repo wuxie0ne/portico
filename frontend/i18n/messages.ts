@@ -924,7 +924,9 @@ export const messages = Object.freeze({
   "粘贴失败，请确认前台为 Codex、Pi 或 agy": "Paste failed. Bring Codex, Pi or agy to the foreground.",
   "输出积压，重新同步画面": "Output backlog. Resyncing…",
   "无法解码终端": "Cannot decode terminal",
-  "已断开 · 等待重连": "Disconnected · Reconnecting…",
+  "已断开 · 等待重连": "Disconnected · Waiting to retry",
+  "正在重连": "Reconnecting…",
+  "正在重连，显示断线前的画面": "Reconnecting · Last known screen",
   "此主机找不到原终端": "Terminal no longer listed on this host",
   "断线前的画面": "Last known screen",
   "查看草稿": "View draft",
@@ -1568,6 +1570,13 @@ export const messages = Object.freeze({
 
   // triage
   "待回复": "Awaiting reply",
+
+  // open editors
+  "切换已打开的文件": "Switch open files",
+  "当前文件": "Current file",
+  "搜索会话、主机或已打开的文件…": "Find sessions, hosts or open files…",
+  "筛选已打开的文件…": "Filter open files…",
+  "在文件树中定位": "Reveal in file tree",
 } satisfies Record<string, string>);
 
 // The gateway sends stable codes. Localize only recognized API errors,

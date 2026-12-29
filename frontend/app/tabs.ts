@@ -2,6 +2,7 @@ import { mapLayout, tabLeaves, type Leaf, type Tab } from "../workspace/layout.t
 import { createWorkspaceModel, ensureSelection, reorderTab } from "../workspace/model.ts";
 import { isHostTerminal, paneKey, samePane, type Target } from "../workspace/target.ts";
 import { arrangeView } from "./arrange.ts";
+import { setCompactLabel } from "./compact-label.ts";
 import { $, element, icon, localKey } from "./dom.ts";
 import { fitFiles, revealTerminal } from "./files.ts";
 import { countLabel, tr } from "./i18n.ts";
@@ -280,9 +281,22 @@ export function moveTab(tab, index) {
   saveLayout();
   revealTab();
 }
-export function revealTab() {
+export function revealTab(row: HTMLElement = selectedTab.row) {
   if (tabStrip.scrollWidth > tabStrip.clientWidth)
-    selectedTab.row?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    row?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+// A host refresh can widen earlier tabs without resizing the strip itself.
+// Keep the keyboard target or current tab visible unless the user scrolled
+// away. Losing a preview's source row would also dismiss the focused menu.
+function visibleTabAnchor() {
+  if (draggingTab || tabStrip.querySelector("input")) return null;
+  const row = tabPreview.focusedRow() || document.activeElement?.closest("#terminalTabs > div") ||
+    selectedTab.row;
+  if (!row?.isConnected) return null;
+  const strip = tabStrip.getBoundingClientRect();
+  const bounds = row.getBoundingClientRect();
+  return bounds.width > 0 && bounds.left >= strip.left - 1 && bounds.right <= strip.right + 1
+    ? row : null;
 }
 function adjacentTab(tab, step) {
   const count = terminalTabs.length;
@@ -441,6 +455,7 @@ function buildTab(tab) {
 }
 export function renderTabs() {
   if (!layoutReady) return;
+  let anchor: HTMLElement | null | undefined;
   terminalTabs.forEach((tab, index) => {
     if (!tab.row) buildTab(tab);
     const { row, button, close } = tab;
@@ -462,15 +477,18 @@ export function renderTabs() {
       records.some((record) => record.state === key),
     );
     const status = records.find((record) => record.state === state)?.status;
+    const [name, context] = button.children;
+    if (anchor === undefined &&
+        (name.textContent !== title || context.textContent !== suffix || !!row.dataset.state !== !!state))
+      anchor = visibleTabAnchor();
     row.dataset.state = state || "";
     if (leaves.length > 1) row.dataset.panes = leaves.length;
     else delete row.dataset.panes;
     row.classList.toggle("selected", selected);
     button.setAttribute("aria-selected", selected);
     button.tabIndex = close.tabIndex = selected ? 0 : -1;
-    const [name, context] = button.children;
-    if (name.textContent !== title) name.textContent = title;
-    if (context.textContent !== suffix) context.textContent = suffix;
+    setCompactLabel(name, title);
+    setCompactLabel(context, suffix);
     button.setAttribute("aria-description", tabPreview.description(targets));
     button.setAttribute(
       "aria-label",
@@ -485,11 +503,31 @@ export function renderTabs() {
       tabStrip.insertBefore(row, tabStrip.children[index] || null);
   });
   $("#terminalPanel").setAttribute("aria-labelledby", selectedTab.button.id);
+  if (anchor) revealTab(anchor);
   tabPreview.sync();
   renderWorkspaces();
   drawRecent();
 }
 
+// A plain vertical mouse wheel browses either strip. Leave trackpad
+// horizontal scrolling and modified gestures to the browser.
+export function bindTabWheel(strip: HTMLElement) {
+  strip.onwheel = (e) => {
+    if (
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      e.shiftKey ||
+      e.deltaX ||
+      !e.deltaY ||
+      strip.scrollWidth <= strip.clientWidth
+    )
+      return;
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? strip.clientWidth : 1;
+    strip.scrollLeft += e.deltaY * unit;
+  };
+}
 export function initTabs() {
   workspaceModel = createWorkspaceModel((tab: Tab & { row?: HTMLElement }) => tab.row?.remove());
   ({ workspaces, unassigned, workspaceOf, assignSession, appendWorkspaceTab } = workspaceModel);
@@ -500,23 +538,8 @@ export function initTabs() {
 
   // Opening the sidebar or the file editor can hide the active tab without
   // resizing the browser window. Keep the tab in view without changing focus.
-  new ResizeObserver(revealTab).observe(tabStrip);
-  tabStrip.onwheel = (e) => {
-    if (
-      e.ctrlKey ||
-      e.metaKey ||
-      e.altKey ||
-      e.shiftKey ||
-      e.deltaX ||
-      !e.deltaY ||
-      tabStrip.scrollWidth <= tabStrip.clientWidth
-    )
-      return;
-    e.preventDefault();
-    const unit =
-      e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? tabStrip.clientWidth : 1;
-    tabStrip.scrollLeft += e.deltaY * unit;
-  };
+  new ResizeObserver(() => revealTab()).observe(tabStrip);
+  bindTabWheel(tabStrip);
   $("#addTab").onclick = () => createSession(undefined, { newTab: true });
   window.addEventListener("portico-language", () => {
     for (const group of workspaces) localizeResources(group.tabs);

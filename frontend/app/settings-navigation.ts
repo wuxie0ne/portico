@@ -4,7 +4,7 @@ import { ade } from "./tasks.ts";
 import { active, goBack, navigate, page, small } from "./workspace.ts";
 
 function restore(control: HTMLElement, fallback: string) {
-  if (control && control !== document.body &&
+  if (control?.isConnected && control !== document.body &&
       !(small.matches && control.matches("input, textarea, [contenteditable]"))) {
     control.focus({ preventScroll: true });
     if (document.activeElement === control) return;
@@ -12,8 +12,9 @@ function restore(control: HTMLElement, fallback: string) {
   $(fallback)?.focus({ preventScroll: true });
 }
 
-function rememberWork() {
-  const opener = document.activeElement as HTMLElement;
+export function rememberWork(destination: string) {
+  const focused = document.activeElement as HTMLElement;
+  const opener = focused?.closest("select") ?? focused;
   if (page === "taskBoard") {
     const resume = ade.rememberBoard();
     return () => restore(resume() ?? opener, '#taskFilters [aria-pressed="true"]');
@@ -25,14 +26,26 @@ function rememberWork() {
       restore(opener, '#activityFilters [aria-pressed="true"]');
     };
   }
-  const source = page, pane = active, target = pane?.target;
+  const source = page, pane = active, target = pane?.target, generation = pane?.generation;
+  // Keyboard entry to Settings has always returned to the pane. Other
+  // navigation buttons remain keyboard targets in their own right.
+  const terminal = opener?.matches(".terminalInput");
+  const focusPane = source === "panes" &&
+    (terminal || (destination === "machines" && opener?.id === "machineOpen"));
+  // The file toolbar and tree reuse their controls across hosts and files.
+  const inspector = opener?.closest("#filesDialog");
+  const file = inspector?.querySelector(".fileTab.selected");
+  const host = inspector && $("#fileHost").value;
   return () => {
     if (small.matches && source === "filesDialog") {
       navigate("filesDialog");
       if (!$("#filesDialog").hidden) return restore(opener, "#filesClose");
     }
     // A process that exited while away can still have a readable last frame.
-    const same = active === pane && active?.target === target && !active?.missing &&
+    const sameFile = !inspector ||
+      (file === inspector.querySelector(".fileTab.selected") && host === $("#fileHost").value);
+    const same = sameFile && active === pane && active?.target === target && !active?.missing &&
+      active?.generation === generation && (!terminal || pane?.root.contains(opener)) &&
       (!active?.socket || active.socket.readyState < WebSocket.CLOSING);
     if (small.matches && (source === "home" || !same || !target)) {
       goBack();
@@ -40,11 +53,13 @@ function rememberWork() {
     }
     // Only the pane can decide whether input is writable. A replacement
     // target must not inherit the original terminal's keyboard focus.
-    const focusWorkspace = source === "panes" && same &&
-      (opener === document.body || opener?.matches("#machineOpen, .terminalInput"));
-    navigate("panes", { focusWorkspace });
-    if (!small.matches && !focusWorkspace)
-      restore(same ? opener : null, '#terminalTabs [aria-selected="true"]');
+    navigate("panes", { focusWorkspace: false });
+    if (small.matches) return;
+    if (same && focusPane) {
+      pane?.focus();
+      if (pane?.root.contains(document.activeElement)) return;
+    }
+    restore(same && !focusPane ? opener : null, '#terminalTabs [aria-selected="true"]');
   };
 }
 
@@ -61,7 +76,8 @@ export function leaveSettings(next: string) {
 }
 
 export function enterSettings(next: "machines" | "ports") {
-  if (page !== "machines" && page !== "ports") resumeWork = rememberWork();
+  if (page !== "machines" && page !== "ports")
+    resumeWork = page === "panes" && !small.matches ? goBack : rememberWork(next);
   portsFromSettings = page === "machines" && next === "ports";
   navigate(next);
 }

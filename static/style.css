@@ -322,7 +322,6 @@ nav,
 .pageTitle,
 #operations,
 .filesHead,
-#newFolder,
 #compose,
 #keybar {
   display: flex;
@@ -499,8 +498,23 @@ nav b {
 }
 .paneRow small {
   grid-area: 2/2/3/4;
-  font-size: 11.5px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
   color: var(--sub);
+}
+.compactLabel {
+  display: flex;
+  min-width: 0;
+}
+.compactLabel > span {
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
+}
+.compactLabel > span:last-child {
+  flex: none;
+  max-width: 70%;
 }
 .tile {
   grid-row: 1/3;
@@ -1632,9 +1646,6 @@ summary {
   .paneRow b {
     font-size: 15px;
   }
-  .paneRow small {
-    font-size: 12px;
-  }
   .tile {
     width: 29px;
     height: 29px;
@@ -2550,11 +2561,34 @@ mark.diffWord {
   border-color: var(--accent);
 }
 #newFolder {
-  gap: 3px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  width: min(370px, calc(100vw - 12px));
+  gap: 7px 4px;
+}
+#folderSource {
+  grid-column: 1 / -1;
+  padding-inline: 3px;
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.5;
+  max-height: min(7.5em, 32dvh);
+  overflow: auto;
+  white-space: pre-wrap;
+}
+#folderSource bdi {
+  font-weight: 600;
+  color: var(--fg);
 }
 #newFolder input {
   width: 100%;
   min-width: 0;
+}
+@media (pointer: coarse) {
+  #newFolder :is(input, button) {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }
 .transfer {
   position: absolute;
@@ -2597,6 +2631,16 @@ mark.diffWord {
   min-height: 26px;
   font-size: 12.5px;
   gap: 6px;
+}
+#fileTree button[data-kind].compactLabel {
+  /* Preserve the indent and horizontal scrolling for deeply nested rows. */
+  min-width: 136px;
+  gap: 0;
+}
+#fileTree button.compactLabel::before,
+#fileTree button.compactLabel svg {
+  flex: none;
+  margin-inline-end: 6px;
 }
 #fileTree button.active,
 #openTabs {
@@ -2647,19 +2691,44 @@ mark.diffWord {
   padding-right: 6px;
   gap: 2px;
   flex: none;
+  container: file-tabs / inline-size;
 }
 #fileTabs {
   flex: 1;
   overflow: auto;
   scrollbar-width: thin;
-  container: file-tabs / inline-size;
+}
+#listOpenFiles {
+  flex: none;
+  padding-inline: 6px;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+#listOpenFiles::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin: -3px 2px 0 0;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+#listOpenFiles.dirty {
+  color: var(--amber);
 }
 .fileTab {
   flex: none;
+  max-width: 100%;
   border-right: 1px solid var(--rule);
   padding: 0 6px;
   border-top: 2px solid transparent;
   height: 37px;
+}
+.fileTab button:first-child {
+  min-width: 0;
+}
+.fileTab button:last-child {
+  flex: none;
 }
 .fileTab.selected {
   border-top-color: var(--accent);
@@ -2672,7 +2741,10 @@ mark.diffWord {
 .fileTab span {
   max-width: 155px;
 }
-@container file-tabs (width < 440px) {
+#fileTabs .compactLabel > span:last-child {
+  max-width: calc(100% - 1.5em);
+}
+@container file-tabs (width < 500px) {
   #fileTabs.sharedHost .fileTab {
     padding-inline: 2px;
   }
@@ -2681,23 +2753,24 @@ mark.diffWord {
   }
   #fileTabs.sharedHost:has(> :nth-child(2):last-child) .fileTab {
     flex: 1 1 auto;
-    min-width: 112px;
+    min-width: min(112px, 100%);
     justify-content: space-between;
   }
   #fileTabs.sharedHost .fileTab button:first-child {
-    min-width: 0;
     padding-inline: 3px;
   }
   #fileTabs.sharedHost .fileTab span {
     font-size: 11.5px;
   }
 }
-.fileTab.dirty button:first-child:after {
+#listOpenFiles.dirty::before,
+.fileTab.dirty button:first-child::after {
   content: "";
+  flex: none;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--amber);
 }
 .tabBar button:hover,
 .filesHead button:hover,
@@ -2712,7 +2785,18 @@ mark.diffWord {
   border-bottom: 1px solid var(--rule);
   padding: 6px 9px;
 }
+.fileIdentity {
+  display: flex;
+  align-items: center;
+  flex: 1 1 160px;
+  min-width: 0;
+  gap: 3px;
+}
 #fileOrigin {
+  max-width: 35%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--accent);
   background: var(--tint);
   padding: 2px 5px;
@@ -2722,6 +2806,9 @@ mark.diffWord {
 #fileName {
   flex: 1;
   min-width: 65px;
+  /* Ellipsize the parent path, keeping the isolated LTR basename visible. */
+  direction: rtl;
+  text-align: left;
   font:
     12px "JetBrains Mono",
     monospace;
@@ -2756,7 +2843,7 @@ mark.diffWord {
   cursor: pointer;
 }
 @container (max-width:515px) {
-  .filesHead #fileName {
+  .filesHead .fileIdentity {
     flex-basis: calc(100% - 45px);
   }
   .filesHead #reloadFile {
@@ -2995,6 +3082,10 @@ mark.diffWord {
   }
   .fileTab {
     height: 44px;
+  }
+  #listOpenFiles {
+    min-width: 44px;
+    min-height: 44px;
   }
   #fileHost {
     height: 36px;
@@ -3957,6 +4048,13 @@ nav [data-part="historyBottom"] {
   font-weight: 400;
   unicode-bidi: isolate;
 }
+#terminalTabs [role="tab"] small.compactLabel {
+  max-width: 84px;
+}
+/* A separate identity hint already reserves the end of the tab. */
+#terminalTabs bdi.compactLabel:has(+ small:not(:empty)) {
+  display: block;
+}
 #terminalTabs .selected [role="tab"] {
   color: var(--accent);
   font-weight: 600;
@@ -4236,8 +4334,11 @@ aside:has(#workspaceList:not([hidden])) #recent {
   color: var(--accent);
 }
 #workspacePicker {
-  max-width: min(24%, 180px);
-  min-width: 0;
+  /* Let the tab strip scroll before it squeezes away the workspace name. */
+  flex-shrink: 0;
+  max-width: min(20%, 180px);
+  padding-inline: 5px 6px;
+  gap: 5px;
   text-overflow: ellipsis;
   background-color: var(--card);
   border: 1px solid var(--rule);

@@ -4,7 +4,7 @@ import {
   choiceLabel, currentLabel, sessionUsage, windowLabel,
   type Category, type SessionDetails, type SessionOption,
 } from "../agents/session.ts";
-import { element, icon, localKey } from "./dom.ts";
+import { addSelectedContent, element, icon, inSelectPicker, localKey } from "./dom.ts";
 import { tr } from "./i18n.ts";
 import { showPopup } from "./workspace.ts";
 
@@ -78,8 +78,8 @@ export function agentSession(
   // Disabling or rebuilding a focused native select sends focus to the
   // document. Park it on a stable control until the adapter replies.
   function rememberFocus() {
-    const active = document.activeElement;
-    if (!(active instanceof HTMLSelectElement) || !bar.contains(active)) return;
+    const active = document.activeElement?.closest("select");
+    if (!active || !bar.contains(active)) return;
     const expanded = settings.contains(active);
     const anchor = expanded ? close : summary;
     restore = { anchor, category: active.dataset.category, root: expanded ? settings : inline };
@@ -102,6 +102,7 @@ export function agentSession(
       const field = element("label", "", root);
       if (expanded) element("span", name, field);
       const select: HTMLSelectElement = element("select", "", field);
+      addSelectedContent(select);
       select.dataset.category = option.category;
       select.setAttribute("aria-label", name);
       select.title = name + " · " + current + (current === option.currentValue ? "" : " · " + option.currentValue);
@@ -115,7 +116,9 @@ export function agentSession(
       // Keep the version from when a native picker was opened. A background
       // update must never turn a stale choice into a different request.
       let opened: number | undefined;
-      select.onpointerdown = select.onkeydown = () => { opened = revision; };
+      select.onpointerdown = select.onkeydown = (event: Event) => {
+        if (!inSelectPicker(event)) opened = revision;
+      };
       select.onchange = () => {
         const value = select.value;
         select.value = option.currentValue;
@@ -134,7 +137,19 @@ export function agentSession(
   }
   close.onclick = dismiss;
   box.onkeydown = (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || !localKey(event)) return;
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+    const field = event.target;
+    // Firefox can dismiss both the system picker and its popover on one
+    // Escape. Remove this branch when Space → Down → Escape leaves the
+    // model field focused in the open popover (tests/choices_e2e.py).
+    if (field instanceof HTMLSelectElement && inSelectPicker(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      field.blur();
+      field.focus({ preventScroll: true });
+      return;
+    }
+    if (!localKey(event)) return;
     event.preventDefault();
     event.stopPropagation();
     dismiss();

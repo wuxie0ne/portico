@@ -3,6 +3,7 @@ import { agents as agentsApi } from "./agents.ts";
 import { form, login } from "./auth.ts";
 import { notifyWorkChanged } from "./changes.ts";
 import { updateQuick } from "./commands.ts";
+import { setCompactLabel } from "./compact-label.ts";
 import { $, bindRefresh, element, icon, localKey, storedJSON } from "./dom.ts";
 import { setMessage, tr } from "./i18n.ts";
 import {
@@ -178,8 +179,10 @@ export function initOverview() {
         const subtitle = leadWithName ? hint || item.work : item?.work
           ? (label === item.work ? item.cwd : label)
           : detail;
-        updateText(btn.querySelector("b"), check ? check.name : title);
-        updateText(btn.querySelector("small"), check ? check.cwd || label : subtitle);
+        const heading = check ? check.name : title;
+        const description = check ? check.cwd || label : subtitle;
+        setCompactLabel(btn.querySelector("b"), heading);
+        setCompactLabel(btn.querySelector("small"), description);
         btn.dataset.cwd = item?.cwd || "";
         const tooltip = [
           hint,
@@ -211,6 +214,9 @@ export function initOverview() {
               : tr(labels[state]));
           btn.title = tooltip;
         }
+        // Flex items otherwise introduce a space in the middle of a path.
+        const name = [heading, description, !activity.hidden && activity.textContent].filter(Boolean).join(" ");
+        if (btn.ariaLabel !== name) btn.ariaLabel = name;
         activity.title = [
           item?.status,
           ...records.map((r) => r.title || r.msg || r.app),
@@ -988,7 +994,7 @@ export function initOverview() {
         const button = row?.querySelector(".overviewMain");
         (button || filters.get(filter)).focus({ preventScroll: true });
         button?.scrollIntoView({ block: "nearest" });
-      }
+      } else if (!small.matches) filters.get(filter).focus({ preventScroll: true });
     };
     $("#overviewClose").onclick = () => {
       closePreview();

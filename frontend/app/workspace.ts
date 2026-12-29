@@ -10,7 +10,7 @@ import { terminalInput } from "./page-input.ts";
 import { paneStart } from "./pane-start.ts";
 import { highlight, rememberPane } from "./session-list.ts";
 import { rememberClosedView } from "./sessions.ts";
-import { leaveSettings } from "./settings-navigation.ts";
+import { leaveSettings, rememberWork } from "./settings-navigation.ts";
 import { tabPreview } from "./tab-preview.ts";
 import {
   closeTab,
@@ -139,7 +139,13 @@ export function placeSettings() {
     parent.insertBefore(button, inBar ? $("#paneHistory") : null);
 }
 
+// Carry one workspace origin across a temporary visit, including trips from
+// Tasks or Overview to Settings. Opening a different target ends the visit.
+let resumeWorkspace: () => void;
 function leavePage(next: string) {
+  if (!["taskBoard", "overview", "machines", "ports"].includes(next))
+    resumeWorkspace = undefined;
+  else if (page === "panes" && !small.matches) resumeWorkspace = rememberWork(next);
   if (page === "machines" || page === "ports") leaveSettings(next);
   if (page === "machines") {
     $("#passwordSettings").open = false;
@@ -173,9 +179,10 @@ export function canAutoFocusTerminal() {
   return (
     !small.matches &&
     page === "panes" &&
+    !document.querySelector("select:is(:open)") &&
     !document.activeElement?.closest("article.focused :is(.agentScroll, .agentDelivery)") &&
     !document.activeElement?.closest(
-      "#terminalTabs, #tabPreview, #contextActions, #filesDialog, dialog, :popover-open, input, [contenteditable=true]:not(.terminalSurface), textarea:not(.terminalInput)",
+      "#terminalTabs, #tabPreview, #contextActions, #filesDialog, dialog, :popover-open, iframe, input, select, [contenteditable=true]:not(.terminalSurface), textarea:not(.terminalInput)",
     )
   );
 }
@@ -210,6 +217,7 @@ export function navigate(id, { focusWorkspace = true } = {}) {
 }
 export function goBack() {
   if (small.matches) toggleSidebar(true);
+  else if (resumeWorkspace) resumeWorkspace();
   else navigate("panes");
 }
 function responsive() {
@@ -717,8 +725,15 @@ export function initWorkspace() {
   };
   dark.onchange = applyPrefs;
   applyPrefs();
+  // Pointer activation normally focuses the navigation button before the
+  // click. Preserve the editor selection or terminal that brought us here.
+  for (const id of ["machineOpen", "overviewOpen", "tasksOpen", "inboxOpen"])
+    $("#" + id).onmousedown = event => {
+      if (event.button === 0 && !small.matches) event.preventDefault();
+    };
   $("#terminalHome").onclick = () => {
     if (small.matches && !active?.target) return toggleSidebar(true);
+    if (!small.matches && resumeWorkspace) return goBack();
     navigate("panes");
     revealTerminal?.();
   };

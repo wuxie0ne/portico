@@ -1,3 +1,4 @@
+import { matchesSearch, searchTerms } from "../workspace/session-search.ts";
 import { type Target, isAgent, isHostTerminal, isResource, isTerminal, paneKey, samePane } from "../workspace/target.ts";
 import { agentStore } from "./agents-store.ts";
 import { agents } from "./agents.ts";
@@ -44,32 +45,35 @@ import {
 } from "./workspace.ts";
 import { renderWorkspaces, workspaceDialog } from "./workspaces.ts";
 
+export function terminalPrograms(info) {
+  return [...new Set([
+    info?.program,
+    ...(info?.records || []).map(record => record.effective_app || record.app),
+  ].filter(Boolean))];
+}
+
 export function filterSessions(opened) {
-  const q = $("#search").value.toLowerCase().trim();
-  if (!q) {
+  const terms = searchTerms($("#search").value);
+  if (!terms.length) {
     for (const row of document.querySelectorAll<HTMLElement>("#hosts .paneRow[hidden]"))
       row.hidden = false;
     return;
   }
   for (const section of document.querySelectorAll<HTMLElement>("#hosts section")) {
-    const showAll = section
-      .querySelector("h3")
-      .textContent.toLowerCase()
-      .includes(q);
+    const heading = section.querySelector("h3").textContent;
     for (const row of section.querySelectorAll<HTMLElement>(".paneRow")) {
       const target = {
         host: section.dataset.host,
         session_id: row.dataset.sessionId,
         block_id: row.dataset.block,
       };
-      const group = workspaceOf(target);
-      row.hidden =
-        !showAll &&
-        !group?.name?.toLowerCase().includes(q) &&
-        !ade?.find(target)?.title.toLowerCase().includes(q) &&
-        !opened?.get(paneKey(target))?.toLowerCase().includes(q) &&
-        !row.textContent.toLowerCase().includes(q) &&
-        !row.querySelector("button")?.dataset.cwd?.toLowerCase().includes(q);
+      const button = row.querySelector("button").dataset;
+      const info = workInfo?.(target);
+      row.hidden = !matchesSearch(terms, [
+        heading, target.host, workspaceOf(target)?.name, ade?.find(target)?.title,
+        opened?.get(paneKey(target)), button.label, button.detail, button.cwd,
+        row.textContent, terminalHint(target, true), info?.work, ...terminalPrograms(info),
+      ]);
     }
   }
 }
@@ -604,7 +608,7 @@ export function rememberClosedView(pane) {
 }
 
 export function initSessions() {
-  $("#search").oninput = () => renderWorkspaces();
+  $("#search").oninput = () => renderWorkspaces({ primeGit: false });
   $("#newSession").onclick = () => createSession();
 
 }

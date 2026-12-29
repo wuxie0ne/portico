@@ -44,6 +44,7 @@
   <link rel="stylesheet" href="/reply-review.css" />
   <link rel="stylesheet" href="/settings.css" />
   <link rel="stylesheet" href="/ports.css" />
+  <link rel="stylesheet" href="/choices.css" />
   <!-- /bundle -->
   <body>
     <form id="login" hidden>
@@ -526,11 +527,10 @@
               role="dialog"
               aria-label="新建目录"
             >
-              <input placeholder="新目录名称" maxlength="255" /><button
-                id="folderAccept"
-              >
-                创建</button
-              ><button id="folderCancel">取消</button>
+              <small id="folderSource"><bdi></bdi> · <code dir="ltr"></code></small>
+              <input placeholder="新目录名称" maxlength="255" aria-describedby="folderSource" />
+              <button id="folderAccept">创建</button>
+              <button id="folderCancel">取消</button>
             </div>
             <div class="transfer">
               <output id="result"></output>
@@ -569,6 +569,7 @@
             <div class="tabBar">
               <button id="fileBack" data-icon="back" title="文件树"></button>
               <div id="fileTabs"></div>
+              <button id="listOpenFiles" hidden aria-haspopup="dialog" aria-controls="quick"></button>
               <button
                 id="expandReader"
                 data-icon="zoom"
@@ -581,7 +582,9 @@
               ></button>
             </div>
             <div class="filesHead">
-              <span id="fileOrigin"></span><b id="fileName"></b>
+              <div class="fileIdentity">
+                <span id="fileOrigin"></span><b id="fileName"><bdi dir="ltr"></bdi></b>
+              </div>
               <button
                 id="reloadFile"
                 data-icon="refresh"

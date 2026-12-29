@@ -112,6 +112,29 @@ async def exercise(pg, root):
     assert all(path.startswith("/api/studio/files/") for path in calls)
     assert [s for s, _ in activity(paths)] == [s for s, _ in before]
 
+    # Switching to an open editor uses the original host's buffer and line.
+    # Only an explicit reveal may change the file tree's write destination.
+    calls.clear()
+    await pg.keyboard.press("Control+Shift+Period")
+    await query.fill("token.py")
+    await expect(items).to_have_count(2)
+    await expect(pg.locator("#quickOpenInPane")).to_be_hidden()
+    await items.filter(has_text="Build").click()
+    await expect(line).to_have_text("remote = 42")
+    await expect(editor).to_be_focused()
+    await expect(pg.locator("#fileOrigin")).to_have_text("Build")
+    await expect(pg.locator("#fileHost")).to_have_value("studio")
+    assert not calls
+    await pg.locator(".fileTab.selected").click(button="right")
+    await pg.locator("#contextActions").get_by_text("Reveal in file tree").click()
+    await expect(
+        pg.locator("#fileTree").get_by_text("token.py", exact=True)
+    ).to_be_focused()
+    await expect(pg.locator("#fileHost")).to_have_value("build")
+    assert calls == ["/api/build/files/tree"]
+    await pg.keyboard.press("Escape")
+    await expect(pg.locator("article.focused .terminalInput")).to_be_focused()
+
     # A delayed reply cannot replace another mode after dismissal.
     calls.clear()
     async with delayed(pg, "**/files/git-files?*") as held:

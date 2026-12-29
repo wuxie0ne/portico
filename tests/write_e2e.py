@@ -9,7 +9,28 @@ from PIL import Image
 from playwright.async_api import async_playwright, expect
 
 from tests.ade_fixture import web_ade
-from tests.ui import browser_env, pause_uploads, sign_in, until
+from tests.ui import browser_env, expect_reachable, pause_uploads, sign_in, until
+
+
+async def narrow_folder(pg, root):
+    base = root / ("project-" * 8) / "发布"
+    base.mkdir(parents=True)
+    await sign_in(pg, "zh-CN")
+    await pg.tap("#filesButton")
+    await pg.fill("#target", str(base))
+    await pg.press("#target", "Enter")
+    await expect(pg.locator("#target")).to_have_attribute("title", str(base))
+    await pg.tap("#mkdir")
+    await expect(pg.locator("#folderSource")).to_have_text(f"Studio · {base}")
+    assert await pg.locator("#newFolder").evaluate(
+        "el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight"
+    )
+    for selector in ("#newFolder input", "#folderAccept", "#folderCancel"):
+        await expect_reachable(pg.locator(selector), touch=True)
+    await pg.fill("#newFolder input", "draft")
+    await pg.tap("#folderAccept")
+    await expect(pg.locator("#fileTree")).to_contain_text("draft")
+    assert (base / "draft").is_dir()
 
 
 async def run(pg, root):
@@ -202,6 +223,10 @@ async def main():
         await p.chromium.launch(env=browser_env()) as browser,
     ):
         await run(await browser.new_page(), root)
+        async with await browser.new_page(
+            viewport={"width": 320, "height": 720}, is_mobile=True, has_touch=True
+        ) as phone:
+            await narrow_folder(phone, root)
 
 
 if __name__ == "__main__":

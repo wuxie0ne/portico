@@ -15,10 +15,13 @@
 .agentSessionInline label {
   position: relative;
   display: flex;
+  flex: none;
   min-width: 0;
+  max-width: 8em;
 }
 .agentSessionInline label:has([data-category="model"]) {
-  flex: 1 2 auto;
+  flex: 1 1 auto;
+  max-width: 16em;
 }
 .agentSessionInline label::after {
   position: absolute;
@@ -57,7 +60,7 @@
 .agentSessionInline label:has(select:disabled)::after {
   visibility: hidden;
 }
-.agentSessionInline option {
+.agentSessionInline select > option {
   background: var(--card);
   color: var(--fg);
 }
@@ -223,7 +226,7 @@
   }
   .agentSessionCompact {
     display: flex;
-    margin-right: auto;
+    flex: 1;
   }
 }
 @container session (max-width: 200px) {

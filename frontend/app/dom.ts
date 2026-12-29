@@ -2,13 +2,32 @@ import { setMessage } from "./i18n.ts";
 
 export const $ = (s) => document.querySelector(s);
 
+// Customizable select pickers focus their options. Some system pickers
+// instead deliver keystrokes to the open select itself.
+export function inSelectPicker(event: Event) {
+  const target = event.target;
+  return target instanceof HTMLOptionElement ||
+    (target instanceof HTMLSelectElement && target.matches(":is(:open)"));
+}
+
 // A modified keystroke must not fall through to a widget's plain-key action.
 export function localKey(e: KeyboardEvent, modifier?: "Shift" | "Ctrl" | "Meta" | "Alt" | "Ctrl+Meta") {
-  return !e.defaultPrevented && !e.isComposing && e.keyCode !== 229 &&
+  return !e.defaultPrevented && !e.isComposing && e.keyCode !== 229 && !inSelectPicker(e) &&
     !e.getModifierState("AltGraph") && e.key !== "Dead" && e.key !== "Process" &&
     e.shiftKey === (modifier === "Shift") && e.altKey === (modifier === "Alt") &&
     e.ctrlKey === (modifier === "Ctrl" || modifier === "Ctrl+Meta") &&
     e.metaKey === (modifier === "Meta" || modifier === "Ctrl+Meta");
+}
+
+// Give a long value its own clipping box, leaving the disclosure arrow
+// visible. The browser keeps this inert button in sync with the selection.
+export function addSelectedContent(select: HTMLSelectElement) {
+  const content = document.createElement("selectedcontent");
+  if (content instanceof HTMLUnknownElement) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.append(content);
+  select.prepend(button);
 }
 
 export const icons = {

@@ -120,17 +120,19 @@ export function terminalSearch(root) {
     back?.focus({ preventScroll: true });
   }
   locked.onclick = openButton.onclick = open;
-  input.oncompositionend = input.oninput = (event) => {
+  function queryChanged(event: Event) {
     clearTimeout(timer);
     controls();
-    if (!term || event.isComposing) return;
+    if (!term || bar.hidden || ("isComposing" in event && event.isComposing)) return;
     if (!input.value) {
       addon.clear();
       term.clearSelection();
       return;
     }
     timer = setTimeout(() => find(false, true), 120);
-  };
+  }
+  input.addEventListener("input", queryChanged);
+  input.addEventListener("compositionend", queryChanged);
   bar.onkeydown = (e) => {
     if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.altKey || e.metaKey)
       return;

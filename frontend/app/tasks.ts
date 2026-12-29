@@ -1015,7 +1015,7 @@ export function initTasks() {
     if (!list.offsetWidth && board.classList.contains("readingTask")) {
       board.classList.remove("readingTask");
       list.querySelector('[aria-current="true"]')?.focus();
-    } else if (origin === "panes" && active?.target) navigate("panes");
+    } else if (small.matches && origin === "panes" && active?.target) navigate("panes");
     else goBack();
   }
 

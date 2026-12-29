@@ -199,6 +199,9 @@ export function initTabPreview() {
     (rows.find((r) => r.leaf.active) || rows[0]).button.focus();
     if (shown) shown.hint.textContent = tr("↑ ↓ 选择 · Enter 打开 · Esc 返回");
   }
+  function focusedRow() {
+    return shown && box.contains(document.activeElement) ? shown.tab.row : null;
+  }
   function bind(tab) {
     const { button, close } = tab;
     button.onfocus = () => {
@@ -243,7 +246,7 @@ export function initTabPreview() {
   });
   window.addEventListener("blur", hide);
   window.addEventListener("resize", hide);
-  tabPreview = { bind, description, enter, hide, sync };
+  tabPreview = { bind, description, enter, focusedRow, hide, sync };
 }
 
 export { tabPreview };

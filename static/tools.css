@@ -261,6 +261,32 @@ kbd {
   font-size: 12px;
   font-weight: 500;
 }
+#quickResults .unsaved {
+  color: var(--amber);
+}
+/* Fit all ten open files in a normal desktop window. Keep the wider
+   touch layout and the full path in the option's tooltip. */
+@media (min-width: 761px) and (hover: hover) {
+  .editorList #quickResults {
+    max-height: min(440px, 62dvh);
+  }
+  .editorList #quickResults [role="option"] {
+    min-height: 40px;
+    padding-block: 6px;
+  }
+  .editorList #quickResults [role="option"] > div {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .editorList #quickResults b {
+    flex: none;
+    max-width: 67%;
+  }
+  .editorList #quickResults small {
+    margin-top: 0;
+  }
+}
 #quickEmpty {
   display: grid;
   place-items: center;
