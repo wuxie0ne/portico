@@ -218,6 +218,17 @@ async def reader_session(browser, root):
     await focus.click()
     await expect(reader.locator("#readerList")).to_be_hidden()
     await expect(reader.locator("#readerOutline")).to_be_hidden()
+    article = reader.locator("[data-doc-text-root]")
+    normal = await article.bounding_box()
+    wide = modes.get_by_role("button", name="Wide")
+    await wide.click()
+    expanded = await article.bounding_box()
+    assert expanded["width"] > normal["width"], (normal, expanded)
+    left = expanded["x"] - frame["x"]
+    right = frame["width"] - left - expanded["width"]
+    assert abs(left - right) <= 1, (left, right)
+    await wide.click()
+    assert (await article.bounding_box())["width"] == normal["width"]
     await focus.click()
     await expect(reader.locator("#readerOutline")).to_be_visible()
     await pg.click("#reviewExpand")

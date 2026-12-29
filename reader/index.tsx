@@ -235,7 +235,8 @@ function Reader({ text, name, draft, language, update }: Review) {
                 }}>{zh ? "专注" : "Focus"}</button>
               </div>
             </div>}
-            <Viewer ref={viewer} blocks={blocks} markdown={text} annotations={annotations}
+            {/* readerPage controls the width of both the toolbar and the document. */}
+            <Viewer ref={viewer} maxWidth={null} blocks={blocks} markdown={text} annotations={annotations}
               selectedAnnotationId={selected} onAddAnnotation={add}
               onEditAnnotation={edit} onDeleteAnnotation={remove}
               onSelectAnnotation={id => {
