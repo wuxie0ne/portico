@@ -1,0 +1,92 @@
+.agentComposer {
+  position: relative;
+}
+.agentCompletion {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(100% + 5px);
+  left: 0;
+  width: min(100%, 560px);
+  max-height: min(268px, 38cqh);
+  display: grid;
+  grid-template-columns: fit-content(46%) minmax(0, 1fr) auto;
+  column-gap: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+  background: var(--card);
+  box-shadow: 0 6px 24px #0002;
+}
+.agentCompletion button {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  justify-content: normal;
+  width: 100%;
+  padding: 7px 9px;
+  gap: 10px;
+  text-align: left;
+}
+.agentCompletion button[aria-selected="true"] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.agentCompletion span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--sub);
+  font-size: 12px;
+}
+.agentCompletion span:first-child {
+  color: inherit;
+}
+.agentCompletion code {
+  font: 550 13px "JetBrains Mono", monospace;
+}
+.agentCompletion small {
+  margin-left: 6px;
+  font-size: inherit;
+  color: var(--sub);
+}
+.agentCompletion button[aria-selected="true"]::after,
+.agentCompletion:not(:has([aria-selected="true"])) button:first-child::after {
+  content: "↵";
+  min-width: 29px;
+  justify-self: end;
+  text-align: center;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0 4px;
+  font-size: 11px;
+  color: var(--sub);
+}
+.agentCompletion button::after {
+  grid-column: 3;
+}
+.agentCompletion:not(:has([aria-selected="true"])) button:first-child::after {
+  content: "Tab";
+}
+@container (max-width: 480px) {
+  .agentCompletion {
+    display: block;
+  }
+  .agentCompletion button {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 6px;
+  }
+  .agentCompletion span {
+    grid-column: 1;
+  }
+  .agentCompletion button::after {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .agentCompletion button {
+    min-height: 44px;
+  }
+}

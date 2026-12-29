@@ -45,6 +45,24 @@ test("a transcript cannot be spliced into another conversation or a user message
   }));
 });
 
+test("an append retains its option lists but replaces context and quota snapshots", () => {
+  const config_options = [{ id: "model", name: "Model", type: "select" as const, category: "model" as const,
+    currentValue: "large", options: [{ value: "large", name: "Large" }] }];
+  const available_commands = [{ name: "skills", description: "List skills" }];
+  const base = { ...previous, config_options, available_commands, usage: { used: 1, size: 10 },
+    quota: [{ window: "P7D" as const, usedPercent: 5 }] };
+  const usage = { used: 3, size: 10 };
+  const next = agentSnapshot({ ...response, detail: { ...tail, usage } }, row.id, base).detail;
+  assert.equal(next?.config_options, config_options);
+  assert.equal(next?.available_commands, available_commands);
+  assert.deepEqual(next?.usage, usage);
+  assert.equal(next?.quota, undefined);
+  const full = agentSnapshot({ agents: [row], detail: previous }, row.id, base).detail;
+  assert.equal(full?.available_commands, undefined);
+  assert.equal(full?.config_options, undefined);
+  assert.equal(full?.usage, undefined);
+});
+
 test("stream tokens leave picker focus alone but status and membership changes redraw", () => {
   const rows = new Map([[row.id, row]]);
   assert.equal(agentSummariesChanged(rows, [{ ...row, revision: 9 }]), false);
@@ -72,6 +90,8 @@ test("lost acknowledgements only allow supported receipt lookups", () => {
   assert.equal(agentReceiptLookup("request_review", reviews), "lookup_review");
   assert.equal(agentReceiptLookup("summarize_checked", reviews), "lookup_summary");
   assert.equal(agentReceiptLookup("lookup_prompt", actions), undefined);
+  assert.equal(agentReceiptLookup("configure", actions), undefined);
+  assert.equal(agentReceiptLookup("configure", { session_config: true }), "lookup_configure");
 });
 
 test("review capacity counts pending work and unresolved reports separately", () => {

@@ -285,6 +285,7 @@ func (s *Service) post(w http.ResponseWriter, r *http.Request) {
 var lookups = map[string][2]string{
 	"lookup_start": {"create", "unknown_start"}, "lookup_review": {"request_review", "unknown_review"}, "lookup_summary": {"summarize_checked", "unknown_review"},
 	"lookup_prompt": {"prompt", "unknown_action"}, "lookup_delegate": {"delegate", "unknown_action"}, "lookup_request_report": {"request_report", "unknown_action"}, "lookup_reply": {"reply", "unknown_action"},
+	"lookup_configure": {"configure", "unknown_action"},
 }
 
 func (s *Service) lookup(data object, old receipt, spec [2]string) (object, *rejection) {
@@ -373,6 +374,11 @@ func (s *Service) dispatch(ctx context.Context, data object) (object, *rejection
 			return nil, e
 		}
 		result = object{"id": a.id, "name": a.name}
+		if action == "configure" {
+			// A poll can carry new commands but still predate this request.
+			// Keep the acceptance revision stable across receipt lookups.
+			result["revision"] = a.revision
+		}
 	}
 	if len(s.actionOrder) >= 2048 {
 		delete(s.actions, s.actionOrder[0])

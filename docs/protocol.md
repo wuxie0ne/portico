@@ -95,11 +95,16 @@ With `capabilities.paired_detail`, a distinct `second_id` can request a second c
 
 With `capabilities.agent_setup`, an explicit `GET /v1/agents?setup=1` skips the wait and adds a `setup` object with boolean fields `codex_acp`, `pi_acp`, `pi`, `codex` and `node`. These are PATH lookups only. The [local activation endpoint](../server/internal/host/profiles.go) accepts a provider name and expected configuration identity on `POST /v1/agent-profiles/reload` through the authenticated local socket. Only the running service's configuration file supplies the command. Neither the browser gateway nor the remote listener offers this operation.
 
+With `capabilities.session_config`, conversation details may include `config_options`, `available_commands`, `usage` (used and size in tokens) and `quota` (window and usedPercent). Only a verified append reuses the previous option and command arrays. Replace usage and quota on every update, including when absent. A full snapshot replaces all four fields.
+
+To change one offered setting, POST `configure` with `key`, `id`, `turn`, `revision`, `config_id` and `value`. The receipt includes the acceptance revision. Wait for that revision or later and the end of `configuring` before acting on the updated choices. A configuration change does not increment the turn. A detail can report `config_error` as `config_rejected`, `config_unconfirmed` or `config_timeout`. A timeout leaves the request pending until the adapter responds or the conversation ends. See [session settings](internals/agents.md#session-settings) for validation and event ordering.
+
 For a lost mutation response, the [action service](../server/internal/agent/service.go) checks a lookup against the original key and payload. Change only the action name for a receipt query. A missing or mismatched receipt leaves delivery uncertain. Never silently repeat the original operation.
 
 | Route | Operation → receipt query |
 | --- | --- |
 | `POST /v1/agents` | `create` → `lookup_start`, `prompt` → `lookup_prompt`, `reply` → `lookup_reply` |
+| `POST /v1/agents` | `configure` → `lookup_configure` |
 | `POST /v1/agents` | `delegate` → `lookup_delegate`, `request_report` → `lookup_request_report`, `request_review` → `lookup_review` |
 | `POST /v1/review-summary` | `summarize_checked` → `lookup_summary` |
 

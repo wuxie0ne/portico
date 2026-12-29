@@ -176,6 +176,18 @@ func (p *adapter) event(msg object, session string, a *conversation, replay *his
 			return false
 		}
 	}
+	h := replay
+	if a != nil {
+		h = &a.history
+	}
+	if msg["method"] == "quota/status_update" {
+		// One ACP process per conversation. Codex quota is connection
+		// scoped, never sourced from a child or a foreign session.
+		if _, scoped := params["sessionId"]; h != nil && !scoped && !childOf(params).marked && h.meta.updateQuota(params) && a != nil {
+			a.publish(true)
+		}
+		return true
+	}
 	if !same || msg["method"] != "session/update" {
 		return true
 	}
@@ -188,14 +200,26 @@ func (p *adapter) event(msg object, session string, a *conversation, replay *his
 		return true
 	}
 	event := str(u["sessionUpdate"])
-	h := replay
-	if a != nil {
-		h = &a.history
-	}
 	if h == nil {
 		return true
 	}
 	switch event {
+	case "usage_update", "available_commands_update", "config_option_update":
+		if c.marked {
+			return true
+		}
+		// Pi can send the new context window between its settings update
+		// and the matching RPC result. Publish the new values together.
+		if a != nil && a.configChange != nil && event != "available_commands_update" {
+			a.configChange.next.update(u)
+		} else if h.update(u) && a != nil {
+			if event == "config_option_update" {
+				a.changed(false)
+			} else {
+				a.publish(event == "usage_update")
+			}
+		}
+		return true
 	case "plan", "plan_update", "plan_removed":
 		if h.plan(u, c, a != nil && (a.state == "running" || a.state == "waiting")) && a != nil {
 			a.changed(false)
@@ -252,21 +276,43 @@ func (p *adapter) request(ctx context.Context, id int, method string, params obj
 	case <-ctx.Done():
 		return nil, reject("startup_timeout")
 	}
+	// Some adapters publish commands before session/new returns the ID.
+	// Stage only bounded metadata and adopt the matching session on success.
+	early := map[string]*sessionSettings{}
 	for {
 		msg, e := p.next(ctx)
 		if e != nil {
 			return nil, e
 		}
 		if _, ok := msg["method"]; !ok {
-			return response(msg, id)
+			result, e := response(msg, id)
+			if settings := early[str(result["sessionId"])]; e == nil && settings != nil {
+				settings.meta.quota = replay.meta.quota
+				replay.sessionSettings = *settings
+			}
+			return result, e
+		}
+		if method == "session/new" && replay != nil && msg["method"] == "session/update" && msg["id"] == nil {
+			notice := obj(msg["params"])
+			sid, u := str(notice["sessionId"]), obj(notice["update"])
+			if !validHandle(sid) || childOf(u).marked || u["sessionUpdate"] == nil {
+				continue
+			}
+			if early[sid] == nil && len(early) < 4 {
+				early[sid] = &sessionSettings{}
+			}
+			if settings := early[sid]; settings != nil {
+				settings.update(u)
+			}
+			continue
 		}
 		if !p.event(msg, session, nil, replay) {
 			return nil, protocol
 		}
 	}
 }
-func (p *adapter) initialize(ctx context.Context, recovery bool) *rejection {
-	hello, e := p.request(ctx, 1, "initialize", object{"protocolVersion": 1, "clientCapabilities": object{"plan": object{}}, "clientInfo": object{"name": "ade-host", "version": "1"}}, "", nil)
+func (p *adapter) initialize(ctx context.Context, recovery bool, replay *history) *rejection {
+	hello, e := p.request(ctx, 1, "initialize", object{"protocolVersion": 1, "clientCapabilities": object{"plan": object{}}, "clientInfo": object{"name": "ade-host", "version": "1"}}, "", replay)
 	if e != nil {
 		return e
 	}
@@ -310,7 +356,8 @@ func (a *conversation) loop(ctx context.Context, p *adapter) *rejection {
 	startup, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	restoring := a.session != ""
-	if e := p.initialize(startup, restoring); e != nil {
+	replay := history{}
+	if e := p.initialize(startup, restoring, &replay); e != nil {
 		return e
 	}
 	if !a.dir.current() {
@@ -323,7 +370,6 @@ func (a *conversation) loop(ctx context.Context, p *adapter) *rejection {
 	tools := object{"name": "ade", "command": exe, "args": []string{"acp-delegate", a.s.socket, a.route}, "env": []any{}}
 	params := object{"cwd": a.cwd, "mcpServers": []object{tools}}
 	method := "session/new"
-	replay := history{}
 	if restoring {
 		method = "session/load"
 		params["sessionId"] = a.session
@@ -356,7 +402,12 @@ func (a *conversation) loop(ctx context.Context, p *adapter) *rejection {
 			s.mu.Unlock()
 			return reject("launch_failed")
 		}
+		a.history.sessionSettings = replay.sessionSettings
 	}
+	if options, ok := result["configOptions"]; ok {
+		a.history.replaceConfig(configOptions(options))
+	}
+	a.history.meta.update(result)
 	a.seq = 2
 	a.state = "idle"
 	a.changed(false)
@@ -379,7 +430,10 @@ func (a *conversation) loop(ctx context.Context, p *adapter) *rejection {
 			var result object
 			result, e = response(msg, a.pending)
 			a.pending = 0
-			if e == nil && !a.finish(result) {
+			if a.configChange != nil && (e == nil || e.code == "auth_required") {
+				a.finishConfig(result)
+				e = nil
+			} else if e == nil && !a.finish(result) {
 				e = protocol
 			}
 		}

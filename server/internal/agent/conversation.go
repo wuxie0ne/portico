@@ -23,6 +23,7 @@ type conversation struct {
 	dir                *directory
 	turn, seq, pending int
 	revision           uint64
+	configRevision     uint64
 	failure            *string
 	projection         *agentSummary
 	history            history
@@ -36,9 +37,18 @@ type conversation struct {
 	send               chan object
 	cancel             context.CancelFunc
 	timer              *time.Timer
+	configChange       *configChange
+	configError        string
 }
 
 func (a *conversation) changed(appended bool) {
+	a.publish(appended)
+	a.configRevision = a.revision
+}
+
+// Only passive command, context and account updates can publish a new
+// snapshot without invalidating the settings picker already on screen.
+func (a *conversation) publish(appended bool) {
 	if !appended {
 		a.offsets = nil
 	}
@@ -82,6 +92,8 @@ func (s *Service) act(d object) (*conversation, *rejection) {
 		return nil, stale
 	}
 	switch action {
+	case "configure":
+		return a, a.configure(d)
 	case "prompt", "delegate", "request_report":
 		task := str(d["text"])
 		if !validTask(task) {
@@ -160,6 +172,7 @@ func (a *conversation) prompt(message string, g *grant) *rejection {
 		return busy
 	}
 	a.turn++
+	a.configError = ""
 	a.state = "running"
 	a.grant = g
 	blocks := []object{{"type": "text", "text": message}}
@@ -328,6 +341,9 @@ func (a *conversation) fail(code string) {
 		a.failure = nil
 	}
 	a.grant = nil
+	a.configChange = nil
+	a.configError = ""
+	a.history.meta.quota = nil
 	clear(a.permissions)
 	a.permissionOrder = nil
 	a.history.finish("cancelled", "")

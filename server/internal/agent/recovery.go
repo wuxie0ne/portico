@@ -113,7 +113,7 @@ func (p *page) probe(ctx context.Context, args []string, cursor string) (object,
 		return nil, e
 	}
 	defer proc.close()
-	if e = proc.initialize(ctx, true); e != nil {
+	if e = proc.initialize(ctx, true, nil); e != nil {
 		return nil, e
 	}
 	if !p.dir.current() {

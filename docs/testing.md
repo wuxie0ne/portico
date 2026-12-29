@@ -30,6 +30,7 @@ Use `mise run setup` and `mise run ade-setup` for the clients, server and dispos
 | Shared layout, tab switching and dragging | `mise run check sync tabs drag` |
 | Same-name terminals, live result updates and returning from Overview | `mise run check terminal-names notifications tab-preview` |
 | First-time Agent setup, delayed receipts and online wheel traffic | `mise run check agent-setup agent-latency agent-wheel` |
+| ACP session settings, lost configuration receipts, command completion and usage in a split pane | `mise run check agent-controls` |
 | Desktop ACP conversations, streaming Markdown and permission prompts | `mise run check agents` |
 | Markdown files, pasted text and draft isolation | `mise run check reply-reader` |
 | Independent Inbox, terminal input isolation and phone controls | `mise run check plannotator` and the [optional real Inbox exercise](plannotator.md#verification) |

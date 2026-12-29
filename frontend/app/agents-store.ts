@@ -188,7 +188,8 @@ export function initAgentsStore() {
       }
       const matches = discovery
         ? Array.isArray(data?.sessions) && data.cwd?.startsWith("/")
-        : data?.id && (!action.id || data.id === action.id);
+        : data?.id && (!action.id || data.id === action.id) &&
+          (action.action !== "configure" || (Number.isSafeInteger(data.revision) && data.revision > action.revision));
       if (!res.ok || !matches) throw Error(data?.error || unavailable);
       return data;
     }

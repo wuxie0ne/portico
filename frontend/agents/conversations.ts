@@ -1,3 +1,5 @@
+import type { SessionDetails } from "./session.ts";
+
 interface AgentRow {
   id: string;
   name: string;
@@ -5,7 +7,7 @@ interface AgentRow {
   [key: string]: unknown;
 }
 
-interface Transcript {
+interface Transcript extends SessionDetails {
   id: string;
   revision?: number;
   messages: { kind: string; text: string }[];
@@ -13,7 +15,7 @@ interface Transcript {
 
 interface Snapshot {
   agents: AgentRow[];
-  detail?: Transcript | { id: string; base: number; append: string } | null;
+  detail?: Transcript | (SessionDetails & { id: string; base: number; append: string }) | null;
 }
 
 // Share the list poll with newly opened or streaming conversations first.
@@ -47,7 +49,10 @@ export function agentSnapshot(snapshot: Snapshot, id?: string, previous?: Transc
   // Keep the exact base immutable for concurrent readers and cancelled polls.
   const messages = previous.messages.slice();
   messages[messages.length - 1] = { ...last, text: last.text + append };
-  return { ...snapshot, detail: { ...metadata, messages, revision } };
+  // The host invalidates every append base when choices or commands change.
+  // Counters are snapshots, so their disappearance must be reflected too.
+  const { config_options, available_commands } = previous;
+  return { ...snapshot, detail: { config_options, available_commands, ...metadata, messages, revision } };
 }
 
 // Stream tokens change revision without changing the picker or task list.
@@ -62,9 +67,11 @@ export function agentSummariesChanged(oldRows: ReadonlyMap<string, AgentRow>, ro
 interface Capabilities {
   action_receipts?: boolean;
   review_receipts?: boolean;
+  session_config?: boolean;
 }
 
 export function agentReceiptLookup(action: string, capabilities: Capabilities) {
+  if (action === "configure" && capabilities.session_config) return "lookup_configure";
   if (capabilities.action_receipts &&
       ["prompt", "delegate", "request_report", "reply"].includes(action))
     return "lookup_" + action;

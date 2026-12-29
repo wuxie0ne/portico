@@ -46,6 +46,34 @@ def say(text):
     update("agent_message_chunk", content={"type": "text", "text": text})
 
 
+def hold_while(filename):
+    for _ in range(400):
+        if not Path(filename).exists():
+            return
+        time.sleep(0.05)
+
+
+def session_options(values):
+    def choice(category, options, key=None):
+        key = key or category
+        return {
+            "type": "select",
+            "id": key,
+            "name": category.replace("_", " ").title(),
+            "category": category,
+            "currentValue": values[key],
+            "options": [{"value": v, "name": v.title()} for v in options],
+        }
+
+    levels = ["low", "medium"] if values["model"] == "mini" else ["medium", "high"]
+    return [
+        choice("model", ["mini", "large", "unavailable"]),
+        choice("thought_level", levels, "reasoning_effort"),
+        choice("collaboration_mode", ["default", "plan"]),
+        choice("mode", ["read-only", "agent-full-access"]),
+    ]
+
+
 def mcp(server, turn, text):
     # Keep this test fixture from becoming an arbitrary subprocess launcher.
     assert Path(server["command"]).samefile(f"/proc/{os.getppid()}/exe")
@@ -75,6 +103,7 @@ def mcp(server, turn, text):
 
 def main():
     servers = []
+    controls = None
     prompt = permission = None
     for line in sys.stdin:
         msg = json.loads(line)
@@ -101,8 +130,47 @@ def main():
                 assert helper.stdout.readline() == b"ready\n"
             if "auth" in sys.argv:
                 emit(id=msg["id"], error={"code": -32000, "message": "auth required"})
+            elif Path("agent-controls").exists():
+                controls = {
+                    "model": "mini",
+                    "reasoning_effort": "low",
+                    "collaboration_mode": "default",
+                    "mode": "read-only",
+                }
+                emit(
+                    id=msg["id"],
+                    result={
+                        "sessionId": "s",
+                        "configOptions": session_options(controls),
+                    },
+                )
+                hold_while("hold-commands")
+                update(
+                    "available_commands_update",
+                    availableCommands=[
+                        {"name": "status", "description": "Show token use"},
+                        {"name": "$inspect", "description": "Inspect a change"},
+                        {
+                            "name": "review",
+                            "description": "Review changes",
+                            "input": {"hint": "revision"},
+                        },
+                    ],
+                )
             else:
                 emit(id=msg["id"], result={"sessionId": "s"})
+        elif method == "session/set_config_option":
+            assert controls and params["sessionId"] == "s" and prompt is None
+            key, value = params["configId"], params["value"]
+            assert key in controls and key != "mode"
+            if value == "unavailable":
+                emit(id=msg["id"], error={"code": -32602, "message": "private error"})
+                continue
+            if key == "model":
+                hold_while("hold-config")
+                controls["reasoning_effort"] = "medium"
+            controls[key] = value
+            emit(id=msg["id"], result={"configOptions": session_options(controls)})
         elif method == "session/prompt":
             assert params["sessionId"] == "s" and prompt is None
             prompt = msg["id"]
@@ -203,7 +271,18 @@ def main():
                     },
                 )
                 continue
-            if text == "empty report":
+            if controls and text == "/status":
+                update("usage_update", used=4000, size=16000)
+                pool = {
+                    "poolId": "codex",
+                    "meters": [
+                        {"window": "PT5H", "usedPercent": 22},
+                        {"window": "P7D", "usedPercent": 36},
+                    ],
+                }
+                emit(method="quota/status_update", params={"pools": [pool]})
+                say("Session status")
+            elif text == "empty report":
                 say("   ")
             elif text == "mixed report":
                 say("fragment")

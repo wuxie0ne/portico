@@ -67,7 +67,7 @@ func (a *conversation) summary() *agentSummary {
 var capabilities = object{
 	"conditional_detail": true, "report_review": true, "review_issues": true, "parallel_reports": true, "fixed_review": true,
 	"review_followup": true, "review_checks": true, "review_receipts": true, "action_receipts": true, "recovery": true,
-	"agent_setup": true, "paired_detail": true,
+	"agent_setup": true, "paired_detail": true, "session_config": true,
 }
 
 // Only report visibility in the service's PATH. A lookup neither starts a
@@ -180,6 +180,15 @@ func (a *conversation) detail(base uint64) object {
 			delete(a.offsets, min)
 		}
 	}
+	// Appended text reuses the previous option and command lists. Changing
+	// either invalidates the tail offsets and forces a complete snapshot.
+	if o["append"] == nil && len(h.config) > 0 {
+		o["config_options"] = h.config
+	}
+	if a.configError != "" {
+		o["config_error"] = a.configError
+	}
+	h.meta.detail(o)
 	if len(h.plans) > 0 {
 		plans := []object{}
 		for _, k := range h.planOrder {

@@ -17,6 +17,7 @@ type child struct {
 }
 type reference struct{ child, id string }
 type history struct {
+	sessionSettings
 	messages                   []object
 	truncated                  bool
 	tools                      map[reference]object

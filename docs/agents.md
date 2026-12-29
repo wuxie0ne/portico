@@ -9,6 +9,7 @@ An execution host owns each managed conversation and its process. You can hide a
 | Goal | Instructions |
 | --- | --- |
 | Make a program available on a host | [Enable Codex or Pi](#configure-the-execution-host) |
+| Switch model, check remaining context or find a command | [Use the conversation controls](#conversation-controls) |
 | Try approvals with a simulated program | [Use the Echo fixture](#try-without-a-model) |
 | Continue a previous conversation | [Restore program history](#reopen-history-saved-by-a-program) |
 | Get another review | [Delegate a review](#delegate-a-review) or [compare independent reviews](#compare-independent-reviews) |
@@ -64,13 +65,25 @@ Use **Conversation view** in the pane header to switch from **Chat** to **Planno
 
 On desktop, the lock beside a single permission request in **Needs attention** opens **Review permission**. The same action is available in **Inbox**. Check the agent, any requesting child, the host and the full path before answering. The dialog stays on that request. If another client answers first or the host disconnects, the old choices are disabled. Press Esc to return to the field you left. When several requests are waiting on one agent, open the conversation to review them individually.
 
-If an acknowledgement is lost, the browser can check the original request once for a message, a one-time delegation grant, a delegation, a report request or a permission decision. The host keeps receipts for the latest 2,048 successful operations in memory. A receipt confirms that the host accepted the request. Check the transcript and tool results separately.
+If an acknowledgement is lost, the browser can check the original request once for a message, a settings change, a one-time delegation grant, a delegation, a report request or a permission decision. The host keeps receipts for the latest 2,048 successful operations in memory. A receipt confirms that the host accepted the request. Check the new settings, transcript or tool results separately.
 
 If delivery remains uncertain, expand **Delivery unconfirmed** to read the original text and target. Closing a permission dialog leaves the notice in **Needs attention** on this page. In the inbox choose **View unconfirmed delivery** to focus the notice in the original conversation. **Check delivery** only looks up that request. You can keep editing, handle other permissions or switch to another pane. A confirmed message clears its original draft only if you haven’t edited it. The notice and edits stay on this page until you resolve them, reload or sign out.
 
 After a host restart or cache eviction, you may have to check the conversation yourself. **I’ve checked** dismisses the notice and keeps your draft. It sends nothing. A new delegation needs an explicit recipient. Review the original turn before sending anything again.
 
 If the working directory has moved or been replaced, check the original path before continuing. A running agent can still be in the old directory even when a clean checkout of the same commit is available at that path. You can reject a pending permission, stop the turn or end the agent. Restore the original directory or start a new conversation in the intended checkout. A response from a reviewer whose directory has changed appears as an incomplete review.
+
+### Conversation controls
+
+Choose **Message** in Chat or Plannotator. The bottom of the input shows the choices reported by that conversation. Choose **Model**, **Reasoning effort** or **Working mode** while the agent is idle and free of delegated work. In a narrow split, click the model name to open **Session settings**. The sliders button opens the same panel on a wider screen. The current permissions are read-only.
+
+Changing a setting keeps your draft and reading position. You can type while you wait. Sending becomes available after the agent responds. Check the confirmed values before sending, especially after a model change, which can replace the available reasoning levels. If a change times out, wait for confirmation or end the conversation. A change applies to that conversation across devices. The program controls which settings survive a restore.
+
+When the program reports usage, the ring shows the share of context **remaining**. Open **Session settings** for the exact used and total token counts. Weekly and five-hour percentages refer to separate account limits. Missing figures mean the program has not reported them. No account lookup is required.
+
+Type `/` at the start of a message to filter the agent's commands. For example, try `/status` in Codex or `/session` in Pi if listed. Type `$` for named Codex skills when available. Click a result or press Tab to complete the draft. Arrow keys followed by Enter also complete the selected item. Escape dismisses the list. With no item selected, Enter keeps its usual send behavior. Check the completed command and its arguments before sending. Some commands can start work or change the account. A command from the terminal UI may be unavailable or treated as plain text by the adapter.
+
+Older execution hosts need an [update](host.md#upgrade-roll-back-or-uninstall) for these controls. An adapter may expose only some of them.
 
 ### Follow a plan
 

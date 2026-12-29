@@ -1,0 +1,249 @@
+/* Use the space left by Message, Stop and Send, even in a split pane. */
+.agentSession {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  container: session / inline-size;
+  gap: 4px;
+}
+.agentSessionInline {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.agentSessionInline label {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.agentSessionInline label:has([data-category="model"]) {
+  flex: 1 2 auto;
+}
+.agentSessionInline label::after {
+  position: absolute;
+  right: 8px;
+  top: calc(50% - 4px);
+  content: "";
+  width: 5px;
+  height: 5px;
+  border: solid var(--sub);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.agentSessionInline select {
+  field-sizing: content;
+  appearance: none;
+  padding: 4px 20px 4px 5px;
+  text-overflow: ellipsis;
+  background: transparent;
+  font-weight: 520;
+  cursor: pointer;
+}
+.agentSessionInline select:enabled:hover {
+  background: var(--hover);
+}
+.agentSessionInline select[data-category="model"],
+.agentSessionCompact {
+  font-weight: 600;
+  color: var(--accent);
+}
+.agentSessionInline select:disabled {
+  cursor: default;
+  opacity: 1;
+  color: var(--sub);
+}
+.agentSessionInline label:has(select:disabled)::after {
+  visibility: hidden;
+}
+.agentSessionInline option {
+  background: var(--card);
+  color: var(--fg);
+}
+.agentSessionSummary {
+  flex: none;
+  min-width: 0;
+  margin-left: auto;
+  padding-inline: 5px;
+  font-size: 12px;
+  gap: 8px;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.agentSessionSummary svg {
+  order: 1;
+  width: 15px;
+  height: 15px;
+}
+.agentSessionSummary[aria-expanded="true"] {
+  color: var(--accent);
+  background: var(--tint);
+}
+.agentSessionCompact {
+  display: none;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+}
+.agentSessionCompact bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agentSessionCompact bdi + bdi:not(:empty) {
+  flex: none;
+  max-width: 48%;
+  color: var(--text);
+  font-weight: 500;
+}
+.agentSessionCompact bdi + bdi:not(:empty)::before {
+  content: "· ";
+  color: var(--sub);
+}
+.agentSession [data-low] {
+  --meter: var(--green);
+}
+.agentSession [data-low="true"] {
+  --meter: var(--amber);
+  color: var(--amber);
+}
+.agentContext {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text);
+}
+.agentContext i + span {
+  display: none;
+}
+.agentContext i {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: conic-gradient(var(--meter) var(--left), var(--rule) 0);
+  mask: radial-gradient(transparent 43%, black 49%);
+}
+.agentWindow {
+  color: var(--sub);
+}
+.agentWindow::before {
+  content: "·";
+  margin-right: 5px;
+}
+.agentSessionDetails {
+  width: min(320px, calc(100vw - 16px));
+  padding: 12px 14px 14px;
+}
+.agentSessionDetails :is(header,p) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.agentSessionDetails header {
+  margin: -4px -5px 8px 0;
+  font-size: 14px;
+}
+.agentSessionDetails header button {
+  color: var(--sub);
+}
+.agentSessionDetails label {
+  grid-template-columns: 32% minmax(0, 1fr);
+  align-items: center;
+  margin-block: 6px;
+}
+.agentSessionDetails label select {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.agentSessionDetails p {
+  color: var(--text);
+  margin-block: 10px 4px;
+}
+.agentSessionDetails p bdi {
+  text-align: right;
+}
+.agentSessionDetails small {
+  display: block;
+  color: var(--sub);
+  margin-top: 6px;
+  font-size: 12px;
+}
+.agentSessionDetails small:empty {
+  display: none;
+}
+.agentSessionDetails small.problem {
+  color: var(--danger);
+}
+.agentMeters {
+  font-variant-numeric: tabular-nums;
+  padding-top: 1px;
+}
+.agentSessionDetails > div:not(:empty) + .agentMeters {
+  border-top: 1px solid var(--rule);
+  margin-top: 12px;
+}
+.agentMeters > div > div {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--rule);
+}
+.agentMeters i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--meter);
+}
+.agentMeters b {
+  font-weight: 550;
+  color: var(--meter);
+}
+@container session (max-width: 579px) {
+  .agentWeekly {
+    display: none;
+  }
+}
+@container session (max-width: 479px) {
+  .agentWindow, .agentContextLabel {
+    display: none;
+  }
+  .agentContext i + span {
+    display: inline;
+  }
+}
+@container session (max-width: 395px) {
+  .agentSessionInline {
+    display: none;
+  }
+  .agentSessionSummary {
+    flex: 1;
+    justify-content: flex-start;
+    padding-inline: 5px;
+    gap: 6px;
+  }
+  .agentSessionCompact {
+    display: flex;
+    margin-right: auto;
+  }
+}
+@container session (max-width: 200px) {
+  .agentContext {
+    display: none;
+  }
+}
+@container session (max-width: 135px) {
+  .agentSessionCompact bdi + bdi {
+    display: none;
+  }
+}
+@container session (max-width: 90px) {
+  .agentSessionCompact {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .agentSession :is(button,select), .agentSend {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

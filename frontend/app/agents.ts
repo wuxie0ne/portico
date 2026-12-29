@@ -1,6 +1,9 @@
 import { agentReader, unplacedNotes } from "./agent-reader.ts";
 import { acceptsDraft, addToDraft } from "./draft-target.ts";
 import { agentAnswer } from "./agent-answer.ts";
+import { agentCompletion } from "./agent-completion.ts";
+import { agentSession } from "./agent-session.ts";
+import { configurationChange } from "../agents/session.ts";
 import { agentTarget, isAgent, paneKey, samePane, validResource } from "../workspace/target.ts";
 import { agentDelivery } from "./agent-delivery.ts";
 import { agentUI } from "./agent-dialog.ts";
@@ -47,7 +50,7 @@ export function initAgents() {
 
 
   const states = {
-    starting: "启动中", running: "运行中", idle: "空闲", waiting: "待授权",
+    starting: "启动中", running: "运行中", idle: "空闲", waiting: "待授权", configuring: "正在调整设置",
     cancelling: "停止中", ended: "已结束", failed: "出现错误",
   };
   const messageStates = {
@@ -505,6 +508,7 @@ export function initAgents() {
       if (!sent) return;
       const row = host.rows.get(id);
       if (sent.signal === host.lifetime.signal && row && row.turn === sent.turn) {
+        if (sent.action === "configure" && row.revision < sent.revision) return sent.action;
         if (sent.action === "prompt" && row.state === "idle") return sent.action;
         if (sent.action === "cancel" && ["running", "waiting"].includes(row.state)) return sent.action;
         if (sent.action === "reply" && row.state === "waiting" &&
@@ -524,9 +528,9 @@ export function initAgents() {
       draft.error = "";
       refresh();
       try {
-        await agentStore.post(host, { action, id, ...extra });
-        if (["prompt", "reply", "cancel"].includes(action))
-          draft.accepted = { action, turn, permission: extra.permission, signal: host.lifetime.signal };
+        const receipt = await agentStore.post(host, { action, id, ...extra });
+        if (["prompt", "reply", "cancel", "configure"].includes(action))
+          draft.accepted = { action, turn, revision: receipt.revision, permission: extra.permission, signal: host.lifetime.signal };
         delivery?.();
         if (["prompt", "delegate", "request_report"].includes(action) &&
             draft.text === extra.text && draft.mode === mode && draft.peer === recipient)
@@ -535,6 +539,14 @@ export function initAgents() {
         return true;
       } catch (reason) {
         delivery?.(reason);
+        if (action === "configure") {
+          // No replay. A poll already in flight might predate this write.
+          host.revision = null;
+          agentStore.refresh(host);
+          draft.error = tr(reason.message === "unconfirmed"
+            ? "未确认设置是否生效，请核对当前对话设置。" : "未能更改设置，请核对当前对话后重试。");
+          return;
+        }
         if (attempt && reason.message === "unconfirmed") {
           agentDelivery.hold(draft, attempt, reason.receipt);
           return;
@@ -638,7 +650,16 @@ export function initAgents() {
       input.setSelectionRange(start, end, direction);
     }
     delete draft.caret;
+    const completion = agentCompletion(composer, input);
     const controls = node(composer, "div", "agentControls");
+    const session = agentSession(controls, (revision, option, value) => {
+      const agent = host.rows.get(id);
+      if (!agent || !valid() || !host.online || page !== "panes" || !form.hidden ||
+          active !== panel || panel.target !== target || draft.mode !== "prompt" ||
+          !host.capabilities.session_config || agentDelivery.blocked(draft)) return;
+      const change = configurationChange(agent, revision, option, value);
+      if (change) void submit("configure", change);
+    });
     const mode = node(controls, "select", "agentMode");
     const choose = node(controls, "select", "agentChoose");
     const addPeer = action(controls, "agentAddPeer", "", "plus", () => {
@@ -770,6 +791,7 @@ export function initAgents() {
       if (host.online === false) return tr("主机连接中断，正在重试");
       if (!host.online || (!agent && view.detail === undefined)) return tr("加载中…");
       if (!agent) return tr("上次对话已被移除");
+      if (draft.pending === "configure" || accepted === "configure") return tr("正在调整设置");
       if (postingPrompt) return tr("发送中");
       if (accepted === "prompt") return tr("主机已接收");
       if (accepted === "reply") return tr("已提交决定");
@@ -859,7 +881,7 @@ export function initAgents() {
       const canReview = online && !!agent && !!host.capabilities.report_review && !draft.pending && !accepted;
       conversation.render(view.detail, canReview, canSummarize(agent));
       reader.render(view.detail?.messages || [], agent?.turn,
-        !!agent && ((!finished(agent) && agent.state !== "idle") ||
+        !!agent && ((!finished(agent) && agent.state !== "idle" && agent.state !== "configuring") ||
           view.detail?.revision !== agent.revision));
       if (picker?.dialog.open) picker.update();
       if (revealReport && view.detail) {
@@ -887,14 +909,25 @@ export function initAgents() {
       const manual = draft.mode === "request_report" || fixed;
       const direct = draft.mode === "delegate" || manual;
       const sharing = draft.mode !== "prompt";
-      const problem = draft.error || (agent?.error ? failure(agent.error) : "");
+      const busy = draft.pending === "configure" || accepted === "configure" || agent?.state === "configuring";
+      const configError = live && draft.pending !== "configure" && accepted !== "configure" && view.detail?.config_error;
+      const problem = draft.error || (agent?.error ? failure(agent.error)
+        : configError === "config_rejected" ? tr("Agent 拒绝了这项设置，请选择其他选项。")
+        : configError === "config_timeout" ? tr("仍在等待 Agent 确认设置。可以继续等待或结束此对话。")
+        : configError === "config_unconfirmed" ? tr("未确认设置是否生效，请核对当前对话设置。") : "");
       if (error.textContent !== problem) error.textContent = problem;
       if (input.value !== draft.text) input.value = draft.text;
       if (mode.value !== draft.mode) mode.value = draft.mode;
       quotedDraft.render(origin, draft, host, target);
-      input.readOnly = !!draft.pending || (host.online && !live) || (!agent && view.detail === null);
+      input.readOnly = (!!draft.pending && draft.pending !== "configure") || (host.online && !live) ||
+        (!agent && view.detail === null);
+      const detail = live && !sharing && host.capabilities.session_config ? view.detail : undefined;
+      const commands = !detail || input.readOnly || permissions.childElementCount ||
+        draft.deliveries?.length || draft.error || agent?.error ? null : detail.available_commands;
+      completion.update(commands);
       input.placeholder = tr(direct ? "描述要委派的工作"
-        : accepted === "prompt" || working ? "可先写下一条消息" : "输入消息");
+        : accepted === "prompt" || working || busy ? "可先写下一条消息"
+        : commands?.length ? "输入消息，按 / 查看命令" : "输入消息");
       if (!small.matches) input.title = tr(fixed ? "选择评审者" : "按 Enter 发送，Shift+Enter 换行");
       effect.hidden = !sharing;
       choose.hidden = addPeer.hidden = !sharing || fixed;
@@ -930,6 +963,8 @@ export function initAgents() {
       stop.disabled = locked;
       stop.textContent = tr("停止本轮");
       const blocked = agentDelivery.blocked(draft);
+      const canChange = !locked && !blocked && available && modeFree && detail?.revision === agent?.revision;
+      session.update(detail, canChange, busy, configError ? problem : "");
       // A transcript update can beat the receipt or come from another
       // browser. Keep this local progress indication with the locked draft.
       const posting = ["prompt", "delegate", "request_report", "request_review"].includes(draft.pending);
@@ -1026,6 +1061,7 @@ export function initAgents() {
       if (changed) renderControls();
     };
     input.onkeydown = (e) => {
+      if (completion.keydown(e)) return;
       if (e.key !== "Enter" || e.isComposing || e.keyCode === 229 || e.shiftKey || e.altKey)
         return;
       if (small.matches && !e.ctrlKey && !e.metaKey) return;
@@ -1071,6 +1107,8 @@ export function initAgents() {
         };
       }
       picker?.close();
+      session.dispose();
+      completion.dispose();
       unsubscribe();
       reader.dispose();
       conversation.dispose();

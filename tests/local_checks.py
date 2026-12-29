@@ -58,6 +58,7 @@ INDEPENDENT = {
     "agents": "agents_e2e",
     "agent-setup": "agent_setup_e2e",
     "agent-latency": "agent_latency_e2e",
+    "agent-controls": "agent_controls_e2e",
     "agent-wheel": "agent_wheel_e2e",
     "prompt-receipt": "prompt_receipt_e2e",
     "permission-peek": "permission_peek_e2e",

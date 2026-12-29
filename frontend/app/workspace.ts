@@ -468,7 +468,7 @@ export function positionPopup(box, x, y, above = y) {
   box.style.top =
     Math.max(6, Math.min(top, innerHeight - box.offsetHeight - 6)) + "px";
 }
-export function showPopup(box, anchor, fallback?) {
+export function showPopup(box, anchor, fallback?, align: "start" | "end" = "start") {
   box.showPopover();
   const place = () => {
     if (!box.matches(":popover-open")) return;
@@ -478,11 +478,12 @@ export function showPopup(box, anchor, fallback?) {
       return positionPopup(box, r.left, r.top);
     }
     const r = anchor.getBoundingClientRect();
-    positionPopup(box, r.left, r.bottom + 5, r.top - 5);
+    positionPopup(box, align === "end" ? r.right - box.offsetWidth : r.left, r.bottom + 5, r.top - 5);
   };
   place();
   const observer = new ResizeObserver(place);
   observer.observe(box);
+  if (align === "end") observer.observe(anchor);
   window.addEventListener("resize", place);
   document.addEventListener("scroll", place, true);
   box.addEventListener(

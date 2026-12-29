@@ -336,6 +336,16 @@ In the [desktop conversation check](../tests/agents_e2e.py), a 1440 × 900 brows
 
 The same two-pane probe now measures time from the start of the scripted send to the first answer DOM change. Loading both readers before any text arrived gave one sample of 938 ms against 757 ms for Chat. Deferring the reader request until text arrives gave 856–906 ms with `--split --reader` and 828–831 ms with `--split` over two runs each. All four runs showed seven updates. Median gaps were 354–363 ms with readers and 311–314 ms in Chat. Agent GETs transferred 68,384–68,460 and 70,084–70,119 bytes respectively, excluding reader assets. Python CPU times were 78–79 and 33–36 ms. Variable machine load and the small sample limit comparisons. These numbers exclude browser CPU and paint. A [separate gated check](../tests/agents_e2e.py) blocks the reader response through the last chunk and checks the first heading, subsequent emphasis and final text in the visible transcript.
 
+### Conversation controls
+
+On Linux ARM64 we ran Codex ACP 2.18.0 and pi-acp 0.0.36 against loopback models with separate temporary homes. Both adapters confirmed a model change and sent the selected model and `high` reasoning effort on the next request. Restoring the conversation returned those selections. Codex also offered a collaboration mode. In a separate check the bundled Codex runtime acknowledged `persistent` but sent `disabled` for the test provider. The picker reports the adapter's selection. We did not verify how a paid provider interprets it.
+
+Scripted readings of 123,840 out of 258,400 tokens for Codex and 30,720 out of 64,000 for Pi each showed 52% remaining. Only Codex reported account limits. Its simulated weekly and five-hour usage of 36% and 8% showed 64% and 92% remaining. The browser requested no account details.
+
+The [split-pane check](../tests/agent_controls_e2e.py) holds a setting change while the user types, then moves focus to the other conversation. The original Plannotator document, both drafts and focus survived confirmation. Dropping a successful response produced one receipt lookup without a second change. At 1024 pixels the settings panel opened above the composer and Escape returned focus to the opener. At 360 pixels simulated taps reached the panel, command list and Send. Physical touch and native mobile pickers remain unverified.
+
+In headless Chromium at 1366 × 820, the [typing probe](../tests/agent_latency_e2e.py) appended 150 characters to a nonempty draft three times per build. With the offline adapter offering session controls, total synchronous input handling took 1.6–3.3 ms on `3e6f113` and 3.4–4.4 ms with the controls visible. Neither build changed form attributes or children during typing. These small samples exclude browser paint, network time and model latency.
+
 ## Desktop ACP interaction
 
 Tested on a Linux ARM64 host using disposable Go services, an offline ACP adapter and headless Chromium. The comparison build was `9ff808f`. Machine load varied considerably across runs. These are local measurements of the indicated stages, with no inference time or physical display measurement.
