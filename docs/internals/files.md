@@ -16,6 +16,12 @@ The sidebar groups hosts, workspaces and interruptions. The inspector follows th
 
 Each desktop file tree can reserve its own preview area. Changing files in that area stays local to the browser. Reserving the space explicitly avoids moving the clicked row and delivering a second click to a link or image. The existing read-only renderer handles both this view and a separate preview. Before detaching a tab, save visible scroll offsets synchronously. Scroll events can lag a frame and detachment can reset an offset even for a pane reused in the next arrangement.
 
+## Markdown file previews
+
+A README can mix Markdown screenshots with HTML headings, navigation and groups of images. Escaping all HTML exposed markup and hid the layout. The [file renderer](../../markdown.ts) parses into an inert template and copies only selected elements and attributes into new nodes. Keep document IDs, event handlers, arbitrary CSS and resource URLs out of the workspace. Conversation and Inbox rendering keep their existing HTML and image restrictions.
+
+Automatic reads cost bandwidth and can reach files the reader did not explicitly open. Restrict them to visible paths under the document directory on its original host. The [image loader](../../frontend/files/images.ts) shares raster signature checks with read-only panes and decodes small SVGs as detached images. Revoke object URLs before insertion and cancel reads on replacement or disposal. Revisit the limits if ordinary project documentation regularly falls back to alternative text. Check both [Files](../../tests/file_e2e.py) and [read-only panes](../../tests/resources_e2e.py).
+
 ## Static site previews
 
 [Opening a preview](../../frontend/transport/site.ts) probes the entry on the original execution host. The [gateway](../../server/internal/web/site.go) binds an in-memory view to the login, registered endpoint and directory identity. Up to 64 views can exist at once. Closing a view, revoking its login or retiring the endpoint cancels reads. An idle view expires after 30 minutes. The browser closes a late grant even if its pane disappeared during the request.

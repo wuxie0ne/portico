@@ -159,13 +159,34 @@ async def reading_position(pg, base):
     for name in ("one", "two"):
         folder = base / name
         folder.mkdir()
-        (folder / "readme.md").write_text("Paragraph\n\n" * 150)
+        Image.new("RGB", (632, 80), "red").save(folder / "screen.png")
+        (folder / "logo.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+            '<rect width="32" height="32"/></svg>'
+        )
+        (folder / "readme.md").write_text(
+            '<h1 align="center"><img src="logo.svg" width="36" alt=""> Project</h1>\n\n'
+            '<p align="center"><a href="#quick-start">Start</a></p>\n\n'
+            "![Workspace](screen.png)\n\n"
+            '<p align="center"><img src="screen.png" width="30%" onload="window.untrusted=true"></p>\n\n'
+            + "Paragraph\n\n" * 70
+            + "## Quick start\n\n"
+            + "Paragraph\n\n" * 80
+        )
     await pg.click("#treeReload")
     await tree.get_by_text("one", exact=True).click()
     rows = tree.get_by_text("readme.md", exact=True)
     await rows.first.click()
     preview = pg.locator("#preview.markdown")
     await preview.locator("p").first.wait_for()
+    await expect(preview.locator("h1")).to_have_css("text-align", "center")
+    await expect(preview.locator("h1 img")).to_have_js_property("width", 36)
+    await expect(preview.locator('img[alt="Workspace"]')).to_have_js_property("naturalWidth", 632)
+    await expect(preview.locator("img")).to_have_count(3)
+    assert await preview.locator("img").last.evaluate("el => el.style.width") == "30%"
+    await expect(preview.locator("[onload]")).to_have_count(0)
+    await preview.get_by_role("link", name="Start").press("Enter")
+    await expect(preview.locator("h2")).to_be_in_viewport()
     await preview.evaluate("el => el.scrollTop = 550")
     await pg.evaluate("updateFileHosts()")
     await expect(preview).to_have_js_property("scrollTop", 550)

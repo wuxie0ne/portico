@@ -30,10 +30,12 @@ def samples(root):
     repository(root)
     docs = root / "docs"
     docs.mkdir()
+    (docs / "z-local.png").write_bytes(PNG)
     (docs / "guide.md").write_text(
         "# Review\n\n[Source](source%20file.py)\n\n"
         "<script>window.untrusted=true</script>\n\n"
-        "![hidden](https://example.invalid/remote.png)\n"
+        "![hidden](https://example.invalid/remote.png)\n\n"
+        '<img src="../image.png"><img src="z-local.png" alt="Local" srcset="/bad" onerror="bad()">'
     )
     (docs / "source file.py").write_text("print('sample')\n")
     (root / "blocked").symlink_to("docs")
@@ -118,7 +120,9 @@ async def files_and_reload(browser):
         await guide.press("Enter")
         await expect(focused(pg).get_by_role("heading", name="Review")).to_be_visible()
         rendered = pg.locator(".resourceMarkdown")
-        await expect(rendered.locator("img,script")).to_have_count(0)
+        await expect(rendered.get_by_role("img", name="Local")).to_be_visible()
+        await expect(rendered.locator("img")).to_have_count(1)
+        await expect(rendered.locator("script,[srcset],[onerror]")).to_have_count(0)
         assert not await pg.evaluate("Boolean(window.untrusted)")
         await expect(pg.locator("#filesDialog")).to_be_hidden()
         await focused(pg).get_by_role("button", name="Source").click()

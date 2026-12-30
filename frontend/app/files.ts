@@ -1,3 +1,4 @@
+import { markdownImages } from "../files/images.ts";
 import { agents } from "./agents.ts";
 import { hasInboxWork, showInbox } from "./inbox.ts";
 import { mac } from "./shortcuts.ts";
@@ -553,9 +554,12 @@ export function initFiles() {
     if (preview.firstChild !== t.content) preview.replaceChildren(t.content);
     syncDocument();
     if (md && t.rendered && t.renderDoc !== t.cm.view.state.doc) {
-      t.lib.render(t.content, t.cm.text(), t.path, (path) =>
-        select(path, t.host),
-      );
+      t.images?.abort();
+      t.images = new AbortController();
+      const signal = AbortSignal.any([t.images.signal, t.controller.signal]);
+      const host = t.host;
+      t.lib.render(t.content, t.cm.text(), t.path, (path) => select(path, host),
+        markdownImages(host, signal, (file) => read("preview", file, signal, host)));
       t.renderDoc = t.cm.view.state.doc;
     }
     if (enteringPreview) {

@@ -1,3 +1,4 @@
+import { imageBlob, markdownImages } from "../files/images.ts";
 import { matchesComparison } from "../files/comparison.ts";
 import { resourcePatch } from "../files/patch.ts";
 import { joinPath } from "../files/paths.ts";
@@ -614,34 +615,6 @@ export function initResources() {
     }, errors);
   }
 
-  async function imageBlob(host, path, data, signal) {
-    const invalid = (status) => Object.assign(Error(), { status });
-    if (!["image/png", "image/jpeg", "image/gif", "image/webp"].includes(data.image))
-      throw invalid(415);
-    if (!Number.isSafeInteger(data.size) || data.size <= 0) throw invalid(409);
-    if (data.size > 12 << 20) throw invalid(413);
-    const res = await fetch(url(host, "download", path), {
-      signal, cache: "no-store", redirect: "error",
-    });
-    if (res.status !== 200 || Number(res.headers.get("Content-Length")) !== data.size) {
-      await res.body?.cancel();
-      throw res.ok ? invalid(409) : res;
-    }
-    const blob = await res.blob();
-    // Preview and download are separate reads. A same-size replacement can
-    // even have a different format. Match the host's raster signatures.
-    const header = String.fromCharCode(...new Uint8Array(await blob.slice(0, 12).arrayBuffer()));
-    const matches = {
-      "image/png": header.startsWith("\x89PNG\r\n\x1a\n"),
-      "image/jpeg": header.startsWith("\xff\xd8\xff"),
-      "image/gif": /^GIF8[79]a/.test(header),
-      "image/webp": header.startsWith("RIFF") && header.slice(8) === "WEBP",
-    };
-    signal.throwIfAborted();
-    if (blob.size !== data.size || !matches[data.image]) throw invalid(409);
-    return blob.slice(0, blob.size, data.image);
-  }
-
   async function image(area, host, path, data, signal, state) {
     let blob;
     try {
@@ -761,7 +734,8 @@ export function initResources() {
           position(rendered, state, "markdownScroll", signal);
           rendered.tabIndex = 0;
           lib.render(node(rendered, "div", ""), data.text, path,
-            (next) => openResource(panel, "preview", next, host));
+            (next) => openResource(panel, "preview", next, host),
+            markdownImages(host, signal, (file) => read(host, "preview", file, signal)));
         }
         const display = () => {
           source.hidden = wrap.hidden = !state.source;
