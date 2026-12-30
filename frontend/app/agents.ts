@@ -1016,7 +1016,7 @@ export function initAgents() {
       if (!agent || !view.detail || view.detail.revision === agent.revision)
         reader.render(view.detail?.messages || [],
           !!agent && !finished(agent) && agent.state !== "idle" && agent.state !== "configuring",
-          !!view.detail?.truncated, view.detail?.summary_turn);
+          !!view.detail?.truncated, view.detail?.summary_turn, agent?.turn);
       if (picker?.dialog.open) picker.update();
       if (revealReport && view.detail) {
         const { report } = revealReport;

@@ -10,13 +10,17 @@ export interface ReaderMessage {
   summary_turn?: number;
 }
 
-export interface ConversationPage extends ReaderThread {
+export interface ConversationThread extends ReaderThread {
+  turnOffset?: number;
+}
+
+export interface ConversationPage extends ConversationThread {
   live?: ReaderTurn;
 }
 
 export interface ConversationReading {
   enabled?: boolean;
-  snapshot?: Reading & { thread: ReaderThread };
+  snapshot?: Reading & { thread: ConversationThread };
   position?: ReaderPosition;
   appended?: string;
   detached?: string;
@@ -125,14 +129,19 @@ export function conversationTurns<T>(
 // The host can replay previous conversations, omit an old prefix and split a
 // reply around tool calls. The host's current turn number is not a message ID.
 export function readerPage(
-  messages: readonly ReaderMessage[], busy: boolean, truncated: boolean, summaryTurn?: number,
+  messages: readonly ReaderMessage[], busy: boolean, truncated: boolean, summaryTurn?: number, turn?: number,
 ): ConversationPage {
   const turns = conversationTurns<ReaderTurn>(messages,
     (_, prompt, origin) => origin ? { prompt, answer: "", origin } : { prompt, answer: "" },
     (turn, _, text) => { turn.answer += (turn.answer ? "\n\n" : "") + text; },
     busy ? summaryTurn : undefined);
+  // Two long, identical replies can leave byte-for-byte identical tails.
+  // Compare the window's movement, including a live turn, as a guard
+  // against reusing old marks. A restored provider history may start at
+  // any offset, so this cannot serve as an absolute reply identifier.
+  const turnOffset = truncated && turn !== undefined ? turn - turns.length : undefined;
   const live = busy ? turns.pop() : undefined;
-  return { turns, truncated, live };
+  return { turns, truncated, live, turnOffset };
 }
 
 export function sameReply(a?: ReaderTurn, b?: ReaderTurn) {
@@ -141,7 +150,8 @@ export function sameReply(a?: ReaderTurn, b?: ReaderTurn) {
 
 // A highlight belongs to the exact document in which it was made. No fuzzy
 // reattachment if replay or truncation changed even one earlier block.
-export function extendsThread(previous: ReaderThread, page: ReaderThread) {
-  return previous.truncated === page.truncated && previous.turns.length <= page.turns.length &&
+export function extendsThread(previous: ConversationThread, page: ConversationThread) {
+  return previous.truncated === page.truncated && previous.turnOffset === page.turnOffset &&
+    previous.turns.length <= page.turns.length &&
     previous.turns.every((entry, i) => sameReply(entry, page.turns[i]));
 }

@@ -227,17 +227,19 @@ function Reader({ text, name, draft, language, update, resumePending, thread, su
       observer.disconnect();
       setCompact(innerWidth < 820);
       setOutline(canNavigate && innerWidth >= 1060);
-      setComments(!!saved?.edit || (innerWidth >= 820 && (!thread || !!draft.annotations.length)));
+      setComments(!!saved?.edit || (innerWidth >= 820 && (!thread || !!annotations.length)));
       setReady(true);
     });
     observer.observe(viewport);
     return () => observer.disconnect();
-  }, [viewport, draft, canNavigate, ready, thread]);
+  }, [viewport, annotations.length, canNavigate, ready, thread]);
 
+  // The parent may acknowledge delivery after mount but before the first
+  // visible layout. Restore only the marks that survived that receipt.
+  const restoreMarks = useEffectEvent(() => viewer.current?.applySharedAnnotations(annotations));
   useLayoutEffect(() => {
-    if (!viewport || !ready) return;
-    viewer.current?.applySharedAnnotations(draft.annotations as Annotation[]);
-  }, [viewport, draft, ready]);
+    if (viewport && ready) restoreMarks();
+  }, [viewport, ready]);
   const { latest, saved: position, scroll, visit } = useReadingPosition(viewport, ready, thread, book, draft, update);
 
   function switchView() {

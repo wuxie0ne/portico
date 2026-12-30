@@ -36,6 +36,16 @@ test("an active reply cannot move completed anchors or be mistaken for a complet
   assert.ok(!extendsThread(before, clipped));
 });
 
+test("identical clipped replies cannot inherit the previous window's marks", () => {
+  const window = readerPage([reply], false, true, undefined, 5);
+  assert.ok(extendsThread(window, readerPage([reply, ask], true, true, undefined, 6)));
+  assert.ok(extendsThread(window, readerPage([reply, ask, reply], false, true, undefined, 6)));
+  assert.ok(!extendsThread(window, readerPage([reply], false, true, undefined, 6)));
+  // A provider can load old history before the host's first local turn.
+  const loaded = readerPage(history, false, true, undefined, 0);
+  assert.ok(extendsThread(loaded, readerPage([...history, ask], true, true, undefined, 1)));
+});
+
 test("confirmation consumes only the exact submitted notes and preserves later edits", () => {
   const first = { id: "1", text: "first" };
   const second = { id: "2", text: "second" };

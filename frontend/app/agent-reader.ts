@@ -1,8 +1,8 @@
-import type { ReaderPlace, ReaderThread, ReaderTurn } from "../transport/reader.ts";
+import type { ReaderPlace, ReaderTurn } from "../transport/reader.ts";
 import { hasNotes, type Reading } from "../workspace/readings.ts";
 import {
   extendsThread, outdatedNotes, pendingReceipt, readerPage, sameReply, trackCopy, unplacedNotes,
-  type ConversationPage, type ConversationReading,
+  type ConversationPage, type ConversationReading, type ConversationThread,
 } from "../workspace/reader-thread.ts";
 import { annotationReply } from "../workspace/reply-review.ts";
 import { element } from "./dom.ts";
@@ -10,7 +10,7 @@ import { tr } from "./i18n.ts";
 import { mountReader } from "./reader-frame.ts";
 import { findKey } from "./shortcuts.ts";
 
-type Snapshot = Reading & { thread: ReaderThread };
+type Snapshot = Reading & { thread: ConversationThread };
 
 const openPanes = new Map<HTMLElement, () => void>();
 let sequence = 0;
@@ -99,7 +99,7 @@ export function agentReader(
   let stale = false;
   let retained = false;
   let preview = false;
-  let proposed: ReaderThread | undefined;
+  let proposed: ConversationThread | undefined;
   let page: ConversationPage | undefined;
   let tail: ReaderTurn | undefined;
   let posted: unknown[] | undefined;
@@ -108,6 +108,7 @@ export function agentReader(
   let busy = false;
   let truncated = false;
   let summary: number | undefined;
+  let hostTurn: number | undefined;
   const scroll = history.querySelector<HTMLElement>(".agentScroll")!;
   const label = (node: HTMLElement, text: string) => {
     if (node.textContent !== text) node.textContent = text;
@@ -244,7 +245,7 @@ export function agentReader(
 
   function replace(explicit: boolean) {
     if (!page || proposed) return;
-    proposed = { turns: page.turns, truncated };
+    proposed = { turns: page.turns, truncated, turnOffset: page.turnOffset };
     update?.({ replace: proposed, explicit });
   }
 
@@ -261,7 +262,7 @@ export function agentReader(
     mode.setAttribute("aria-label", tr("对话视图"));
     retireSentNotes();
     if (!state.enabled) return controls();
-    if (!page) page = readerPage(messages, busy, truncated, summary);
+    if (!page) page = readerPage(messages, busy, truncated, summary, hostTurn);
     let item = state.snapshot;
     if (item && messages.length) stale = !extendsThread(item.thread, page);
     const hasAnswer = !item && page.turns.some(t => t.answer);
@@ -274,7 +275,7 @@ export function agentReader(
       // block number may now belong to a completely different reply.
       if (truncated) state.position = undefined;
       const name = tr("Agent 回复");
-      const thread = { turns: page.turns, truncated, restore: state.position !== undefined };
+      const thread = { turns: page.turns, truncated, turnOffset: page.turnOffset };
       item = state.snapshot = {
         text: "", name, source: name, thread,
         draft: { annotations: [], feedback: "", scrollTop: 0, ...state.position },
@@ -387,11 +388,12 @@ export function agentReader(
         if (!hasNotes(state.snapshot)) state.snapshot = undefined;
       }
     },
-    render(rows: typeof messages, running: boolean, clipped: boolean, summarizing?: number) {
+    render(rows: typeof messages, running: boolean, clipped: boolean, summarizing?: number, turn?: number) {
       messages = rows;
       busy = running;
       truncated = clipped;
       summary = summarizing;
+      hostTurn = turn;
       page = undefined;
       sync();
     },

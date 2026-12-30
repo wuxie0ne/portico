@@ -299,6 +299,26 @@ async def undo_and_receipt(pg, root):
     await expect(bar).to_be_hidden()
     await expect(passage.locator("[data-highlight-id]")).to_have_count(0)
 
+    # A receipt can arrive while the tab is away. On return, keep the
+    # iframe unmeasured until it has received the acknowledgement.
+    await place(pg, passage, "Sent while switching tabs")
+    await add.click()
+    async with delayed(pg, AGENTS, method="POST") as held:
+        await field.press("Enter")
+        await asyncio.wait_for(held.wait(), 5)
+        await pg.click("#addTab")
+        await expect(pg.locator(".agentReading iframe")).to_have_count(0)
+    hidden = await pg.add_style_tag(
+        content=".agentReading iframe{display:none!important}"
+    )
+    await pg.locator("#terminalTabs [role=tab]").first.click()
+    await expect(reader.locator("[data-question]")).to_have_count(3, timeout=15000)
+    await expect(listing.locator("[data-annotation-id]")).to_have_count(0)
+    await hidden.evaluate("el => el.remove()")
+    await expect(passage).to_be_visible()
+    await expect(bar).to_be_hidden()
+    await expect(passage.locator("[data-highlight-id]")).to_have_count(0)
+
 
 async def cross_turn(pg, root):
     # A browser without moveBefore rebuilds the frame during a split.
