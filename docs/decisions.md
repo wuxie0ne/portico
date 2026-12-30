@@ -82,6 +82,8 @@ A user should be able to follow a report from a phone through the same accelerat
 
 A sandbox that runs scripts without same-origin access can lose the strict login cookie on subrequests. Keep the main login unchanged. Require an explicit trust decision for the selected directory and use a separate read-only cookie scoped to one preview. Some browsers may block that cookie. Revisit the approach if [multi-page report tests](../tests/documents_e2e.py) fail on supported devices. Never grant both scripts and same-origin access to a report.
 
+A saved Three.js page can stay on its loading message even with local scripts enabled. Its import map may refer to a public package CDN. Let the reader approve each recognized script source for one preview. The browser contacts that CDN directly and gives its code the same access as other preview scripts. Keep sources unchecked by default and limit the permission to script loading. This avoids adding a URL proxy to the gateway. Revisit the [supported sources](files.md#read-html-and-pdf-files) when another saved document provides a reproducible use case.
+
 ## Give ACP conversations their own workspace view
 
 Use the existing [ACP service](internals/agents.md) for Portico’s native conversation interface. Keep the terminal responsible for a CLI’s own UI. Terminal output mixes answers, progress and tool output. Capturing answers separately previously required program-specific launchers. ACP already provides structured conversation events, tool actions and permission requests with an identifiable owner. On a desktop this lets someone read a long answer, inspect an action and keep a second pane available for a terminal or another conversation.

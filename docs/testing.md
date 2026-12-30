@@ -44,7 +44,7 @@ Use `mise run setup` and `mise run ade-setup` for the clients, server and dispos
 | Forward TCP from desktop and stop it on a phone | `mise run check ports` and `mise run test tests.test_ports` |
 | Phone replies across hosts | `mise run check reply` |
 | Silent socket loss and host restart | `mise run check stall host-return` |
-| Multi-page HTML, script isolation, PDF reading and touch controls | `mise run check documents` |
+| Multi-page HTML, optional CDN modules, script isolation, PDF reading and touch controls | `mise run check documents` |
 | File transfers and pinned comparisons | `mise run check write commit-pane` |
 | Agent delivery and permissions | `mise run check prompt-receipt permission-peek` |
 | Terminal focus and composition | [Input checks](#terminal-focus-and-ime) |

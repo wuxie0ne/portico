@@ -65,9 +65,17 @@ Open an HTML or PDF file from **Files**, a file tree's preview area or a separat
 
 **HTML.** Open `index.html` and follow relative links in the preview. The folder selector starts at the file's parent. For example, if `pages/detail.html` needs `../images/chart.png`, select the folder containing both `pages` and `images`. Choose the smallest folder containing the site. The refresh button returns to the entry page. Switch to **Source** to inspect the markup. Save edits before previewing them.
 
-Scripts start off. For an interactive report, choose **Scripts**, check the host and directory, then enable scripts only if you trust that directory and its subfolders. Use a dedicated output folder. The filesystem root is unavailable and scripting is disabled at the account home. Changing the root or returning from source starts a fresh preview with scripts off. If a preview expires, reopen the entry page. Upgrade the target ADE Server if prompted.
+Scripts start off. A page that draws a chart or a 3D scene with JavaScript may keep showing its own loading message. Use a dedicated output folder. The filesystem root is unavailable and scripting is disabled at the account home.
 
-Use relative URLs for local styles, images and classic JavaScript. Hidden paths, links on disk, remote embeds, module imports, JavaScript network requests and site-root URLs such as `/assets/app.js` fall outside this preview. Browser restrictions on cross-site cookies can prevent interactive previews from loading resources. For an app that needs a server, start it yourself and [forward its port](guide.md#forward-a-tcp-port).
+1. Choose **Enable scripts…** and check the host and folder. Only proceed if you trust the files in this folder and its subfolders.
+2. If the page references a supported external script source, check it only if you trust the code. For example, a Three.js demo may need `cdn.jsdelivr.net/npm/`. The browser contacts that service directly. Its scripts have the same access to site resources as the page's own scripts.
+3. Choose **Trust and enable**. You can leave all sources unchecked and choose **Enable local scripts only**. If a source is still blocked, use **Choose sources…** to review it.
+
+**Disable scripts** returns to a static preview. Refreshing the entry page keeps the current permissions. Changing the root, reopening the file or returning from source starts with scripts off. If a preview expires, reopen the entry page. Upgrade the target ADE Server if prompted.
+
+Portico recognizes HTTPS script URLs in script tags, import maps and inline modules for `cdn.jsdelivr.net/npm/`, `cdnjs.cloudflare.com/ajax/libs/`, `unpkg.com/` and `esm.sh/`. A module must allow cross-origin imports. If enabling scripts shows **Preview unavailable** on a local HTTP connection, try the [HTTPS gateway](setup.md#private-https-for-ade-web). Some browsers reject the secure preview cookie over HTTP or restrict cross-site cookies.
+
+Use relative URLs for local styles, images and classic JavaScript. Hidden paths, links on disk, remote embeds, local module imports, requests such as `fetch()` and site-root URLs such as `/assets/app.js` fall outside this preview. For an app that needs a server, start it yourself and [forward its port](guide.md#forward-a-tcp-port).
 
 **PDF.** Use the arrows or enter a page number. Zoom from 50% to 400% and select the percentage to fit the page width. The reader loads files up to 32 MiB and draws one page at a time. Download larger, password-protected or unsupported PDFs. Use a local reader for text search and selection.
 

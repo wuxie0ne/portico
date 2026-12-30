@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -38,6 +39,9 @@ func TestSitePreview(t *testing.T) {
 		}
 		w.Header().Set("X-Root-ID", "root")
 		if q.Get("probe") == "1" {
+			if q.Get("path") == "home.html" {
+				w.Header().Set("X-Site-Home", "1")
+			}
 			return
 		}
 		if q.Get("rootID") != "root" {
@@ -64,10 +68,31 @@ func TestSitePreview(t *testing.T) {
 		}
 		return w.Header().Get("Content-Security-Policy")
 	}
-	for _, scripts := range []bool{false, true} {
-		request, _ := json.Marshal(object{"action": "open", "host": "studio", "root": "/site", "path": "a b.htm", "scripts": scripts})
-		w := f.call(t, "POST", origin+"/api/site", origin, cookie, string(request), 200)
-		var result struct{ ID, URL string }
+	const jsDelivr = "https://cdn.jsdelivr.net/npm/"
+	open := func(path string, scripts bool, sources []string, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		request, _ := json.Marshal(object{"action": "open", "host": "studio", "root": "/site", "path": path, "scripts": scripts, "scriptSources": sources})
+		return f.call(t, "POST", origin+"/api/site", origin, cookie, string(request), status)
+	}
+	open("a.htm", false, []string{jsDelivr}, 400)
+	for _, sources := range [][]string{{jsDelivr, jsDelivr}, {jsDelivr, "https://unknown.example/"}, {"https://cdn.jsdelivr.net/"}, {jsDelivr + "; connect-src *"}} {
+		open("a.htm", true, sources, 400)
+	}
+	open("home.html", true, []string{jsDelivr}, 403)
+	home := open("home.html", false, nil, 200)
+	if !strings.Contains(home.Body.String(), `"scriptsAllowed":false`) || strings.Contains(home.Body.String(), jsDelivr) {
+		t.Fatal("offered scripts for the account home")
+	}
+	for _, mode := range []struct {
+		scripts bool
+		sources []string
+	}{{false, nil}, {true, nil}, {true, []string{jsDelivr}}} {
+		scripts := mode.scripts
+		w := open("a b.htm", scripts, mode.sources, 200)
+		var result struct {
+			ID, URL                string
+			AvailableScriptSources []string
+		}
 		if json.Unmarshal(w.Body.Bytes(), &result) != nil || result.URL != "/preview/"+result.ID+"/a%20b.htm" {
 			t.Fatal("invalid preview address")
 		}
@@ -83,6 +108,9 @@ func TestSitePreview(t *testing.T) {
 			get(base+"app.js", credential, "script", 200)
 			f.call(t, "GET", origin+"/api/auth", "", credential, "", 401)
 		} else {
+			if !slices.Contains(result.AvailableScriptSources, jsDelivr) {
+				t.Fatal("preview did not advertise supported script sources")
+			}
 			if len(w.Result().Cookies()) != 0 {
 				t.Fatal("unexpected additional cookie")
 			}
@@ -98,10 +126,17 @@ func TestSitePreview(t *testing.T) {
 		if strings.Contains(policy, "allow-scripts") != scripts || strings.Contains(policy, "allow-same-origin") == scripts || !strings.Contains(policy, "default-src 'none'") {
 			t.Fatal("sandbox changed")
 		}
+		want := "script-src 'unsafe-inline' " + origin + base
+		if len(mode.sources) > 0 {
+			want += " " + jsDelivr
+		}
+		if scripts && !strings.HasSuffix(policy, "; "+want) || strings.Contains(policy, jsDelivr) != (len(mode.sources) > 0) || strings.Contains(policy, "connect-src") {
+			t.Fatalf("unexpected script permissions: %s", policy)
+		}
 		closeBody := `{"action":"close","id":"` + result.ID + `"}`
 		f.call(t, "POST", origin+"/api/site", origin, other, closeBody, 204)
 		get(base+"index.html", credential, "iframe", 200)
-		if scripts {
+		if len(mode.sources) > 0 {
 			f.call(t, "POST", origin+"/api/logout", origin, cookie, "", 204)
 		} else {
 			f.call(t, "POST", origin+"/api/site", origin, cookie, closeBody, 204)

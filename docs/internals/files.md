@@ -22,6 +22,8 @@ Each desktop file tree can reserve its own preview area. Changing files in that 
 
 The URL identifies a view. Reads also require the original login cookie in static mode or the per-view HttpOnly cookie in script mode. Both modes check the browser's fetch destination and set a response sandbox in addition to the iframe sandbox. Preserve `Sec-Fetch-Dest`, `Host`, `Origin` and cookies at reverse proxies. Keep preview responses private and out of shared caches.
 
+The [HTML viewer](../../frontend/app/html-preview.ts) inspects the inert frame after it loads. Only prefixes advertised by the gateway can appear as optional script sources. The viewer discards pending choices on navigation. Enabling scripts creates a fresh opaque frame. The gateway checks every requested prefix against its fixed list and adds selected prefixes only to that view's `script-src`. No external URL goes to the execution host. The [browser test](../../tests/documents_e2e.py) intercepts module requests offline and checks that an unselected CDN, another path and ordinary network requests remain blocked.
+
 The [execution route](../../server/internal/disk/site.go) checks the [resource allowlist](../../server/internal/api/site.go) and opens regular files beneath a verified directory descriptor. It rejects hidden components, symbolic links, hard-linked files and nested mounts. Directory URLs ending in a slash select `index.html`. The route admits 64 requests with eight concurrent reads, separately from file tools. Each request sees the current saved file. A view does not snapshot the entire directory.
 
 ## Write conditions

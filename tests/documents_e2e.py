@@ -94,6 +94,13 @@ async def desktop(browser):
         await frame.get_by_role("link", name="Details").click()
         await expect(frame.locator("h1")).to_have_text("Details")
         await expect(frame.locator("img")).to_have_js_property("naturalWidth", 1)
+        await scripts.press("Enter")
+        await expect(frame.locator("h1")).to_have_text("Report")
+        await expect(scripts).to_be_enabled()
+        await expect(scripts).to_be_focused()
+        await scripts.press("Enter")
+        await site.locator("[data-action=trust]").click()
+        await expect(frame.locator("h1")).to_have_text("Interactive report")
         # The next mount must require fresh consent, even for the same file.
         source = pane.locator(".resourceSourceToggle")
         await source.press("Enter")
@@ -138,6 +145,110 @@ async def desktop(browser):
         )
 
 
+async def external_modules(browser):
+    """A saved report imports two CDN modules in the opaque preview frame."""
+    async with environment(browser) as (pg, root):
+        reports = documents(root)
+        demo = reports / "demo.html"
+        demo.write_text(
+            """<!doctype html><h1>Loading</h1><a href="index.html">Home</a>
+            <script>document.querySelector("h1").textContent = "Local only"</script>
+            <script type="importmap">{"imports":{
+              "plot": "https://cdn.jsdelivr.net/npm/plot@1/main.js",
+              "extras/": "https://cdn.jsdelivr.net/npm/plot@1/extras/"
+            }}</script>
+            <script type="module">
+              import { name } from "plot";
+              import { draw } from "extras/controls.js";
+              let isolated = false;
+              try { void parent.document.title } catch { isolated = true }
+              const denied = await Promise.allSettled([
+                fetch("https://cdn.jsdelivr.net/npm/plot@1/data"),
+                import("https://unpkg.com/other.js"),
+                import("https://unknown.invalid/app.js"),
+                import("https://cdn.jsdelivr.net/other.js")
+              ]);
+              if (isolated && denied.every(r => r.status === "rejected"))
+                document.querySelector("h1").textContent = draw(name);
+            </script>"""
+        )
+        modules = {
+            "https://cdn.jsdelivr.net/npm/plot@1/main.js": 'export const name = "Chart"',
+            "https://cdn.jsdelivr.net/npm/plot@1/extras/controls.js": (
+                'import { name } from "plot"; export const draw = s => s === name ? "Chart ready" : "Error";'
+            ),
+        }
+        requests = []
+
+        async def serve(route):
+            request = route.request
+            requests.append(request.url)
+            if request.url not in modules:
+                return await route.abort()
+            headers = await request.all_headers()
+            assert headers.get("origin") == "null"
+            assert "cookie" not in headers and "referer" not in headers
+            await route.fulfill(
+                body=modules[request.url],
+                content_type="text/javascript",
+                headers={"Access-Control-Allow-Origin": "*"},
+            )
+
+        site = focused(pg).locator(".htmlPreview")
+        frame = site.frame_locator("iframe")
+        heading = frame.locator("h1")
+        hint = site.locator(".siteHint")
+        scripts = site.locator("[data-action=scripts]")
+        trust = site.locator("[data-action=trust]")
+        source = site.get_by_role("checkbox", name="cdn.jsdelivr.net/npm/")
+        pending = []
+
+        async def before_document(route):
+            # Keep the browser's original navigation and fetch destination.
+            pending.append(await scripts.is_disabled())
+            await route.continue_()
+
+        await pg.context.route("https://**/*", serve)
+        await pg.route("**/preview/*/demo.html", before_document, times=1)
+        await open_pane(pg, "preview", demo)
+        await expect(heading).to_have_text("Loading")
+        assert pending == [True]
+        await expect(hint).to_contain_text("cdn.jsdelivr.net")
+        await scripts.press("Enter")
+        await expect(source).to_be_focused()
+        await expect(source).not_to_be_checked()
+        await source.press("Space")
+        await pg.keyboard.press("Escape")
+        await expect(scripts).to_be_focused()
+        await scripts.click()
+        await expect(source).not_to_be_checked()
+        await trust.click()
+        await expect(heading).to_have_text("Local only")
+        await expect(hint).to_be_visible()
+        assert not requests
+        await hint.get_by_role("button").click()
+        await source.check()
+        await trust.click()
+        await expect(heading).to_have_text("Chart ready")
+        await expect(scripts).to_be_focused()
+        await expect(hint).to_contain_text("unpkg.com")
+        await expect(hint).not_to_contain_text("cdn.jsdelivr.net")
+        assert sorted(requests) == sorted(modules)
+        await site.locator("select[name=root]").select_option(str(root))
+        await expect(heading).to_have_text("Loading")
+        await expect(hint).to_be_visible()
+        await scripts.click()
+        await expect(source).not_to_be_checked()
+        await source.check()
+        await frame.get_by_role("link", name="Home").click()
+        await expect(heading).to_have_text("Report")
+        await expect(trust).to_be_hidden()
+        await expect(hint).to_be_hidden()
+        await scripts.click()
+        await expect(site.locator('input[type="checkbox"]')).to_have_count(0)
+        assert sorted(requests) == sorted(modules)
+
+
 async def phone(browser):
     async with environment(browser, touch=True) as (pg, root):
         reports = documents(root)
@@ -176,6 +287,7 @@ async def main():
         await p.chromium.launch(env=browser_env()) as browser,
     ):
         await desktop(browser)
+        await external_modules(browser)
         await phone(browser)
 
 

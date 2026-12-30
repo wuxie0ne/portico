@@ -19,6 +19,15 @@ const (
 	previewCookie = "__Secure-portico-preview"
 )
 
+// Only the browser loads these scripts. The static viewer can suggest a
+// source, but enabling local scripts alone never opts into a third party.
+var siteScriptSources = []string{
+	"https://cdn.jsdelivr.net/npm/",
+	"https://cdnjs.cloudflare.com/ajax/libs/",
+	"https://unpkg.com/",
+	"https://esm.sh/",
+}
+
 // An iframe can see its own URL. Never put a directory credential in it.
 // Only the authenticated control route can create or release a view.
 type sitePreviews struct {
@@ -30,6 +39,7 @@ type siteView struct {
 	login                *browserLogin
 	endpoint             *Endpoint
 	root, rootID, secret string
+	scriptSources        []string
 	ctx                  context.Context
 	cancel               context.CancelFunc
 	expires              time.Time
@@ -58,6 +68,7 @@ func (p *sitePreviews) manage(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Action, ID, Host, Root, Path string
 		Scripts                      bool
+		ScriptSources                []string
 	}
 	err := readJSON(r, 32<<10, &req)
 	if !authorized(r) {
@@ -86,6 +97,12 @@ func (p *sitePreviews) manage(w http.ResponseWriter, r *http.Request) {
 		relayError(w, 400, "portico.site_invalid")
 		return
 	}
+	for i, src := range req.ScriptSources {
+		if !req.Scripts || !slices.Contains(siteScriptSources, src) || slices.Contains(req.ScriptSources[:i], src) {
+			relayError(w, 400, "portico.site_invalid")
+			return
+		}
+	}
 	ep := p.hosts.Endpoint(req.Host)
 	if ep == nil {
 		relayError(w, 410, "portico.site_unavailable")
@@ -110,8 +127,8 @@ func (p *sitePreviews) manage(w http.ResponseWriter, r *http.Request) {
 	}
 	defer res.Body.Close()
 	rootID := res.Header.Get("X-Root-ID")
-	if res.StatusCode != 200 || rootID == "" || len(rootID) > 256 ||
-		(req.Scripts && (req.Root == "~" || res.Header.Get("X-Site-Home") == "1")) {
+	home := req.Root == "~" || res.Header.Get("X-Site-Home") == "1"
+	if res.StatusCode != 200 || rootID == "" || len(rootID) > 256 || (req.Scripts && home) {
 		relayError(w, 403, "portico.site_invalid")
 		return
 	}
@@ -123,6 +140,7 @@ func (p *sitePreviews) manage(w http.ResponseWriter, r *http.Request) {
 	v := &siteView{login: login, endpoint: ep, root: req.Root, rootID: rootID}
 	if req.Scripts {
 		v.secret = registryID(32)
+		v.scriptSources = req.ScriptSources
 	}
 	if !p.add(id, v) {
 		relayError(w, 429, "portico.site_limit")
@@ -132,7 +150,11 @@ func (p *sitePreviews) manage(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, siteCookie(id, v.secret))
 	}
 	entry := url.URL{Path: "/preview/" + id + "/" + req.Path}
-	writeJSON(w, 200, object{"id": id, "url": entry.EscapedPath()})
+	result := object{"id": id, "url": entry.EscapedPath(), "scriptsAllowed": !home}
+	if !req.Scripts && !home {
+		result["availableScriptSources"] = siteScriptSources
+	}
+	writeJSON(w, 200, result)
 }
 
 func (p *sitePreviews) add(id string, v *siteView) bool {
@@ -200,6 +222,9 @@ func (v *siteView) policy(id string) string {
 	mode := "allow-same-origin"
 	if v.secret != "" {
 		mode = "allow-scripts; script-src 'unsafe-inline' " + prefix
+		for _, src := range v.scriptSources {
+			mode += " " + src
+		}
 	}
 	return "default-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; worker-src 'none'; " +
 		"img-src data: " + prefix + "; font-src data: " + prefix + "; style-src 'unsafe-inline' " + prefix + "; sandbox " + mode
