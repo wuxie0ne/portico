@@ -24,7 +24,7 @@ Make desktop work the first priority. Optimize the browser for long sessions wit
 
 Make the path back to work part of the design of each [page and interaction](page-design.md). A control should be discoverable without learning a command. Opening a tool, receiving an update or changing the window size should preserve the user's target, draft and place in the task. Protect that continuity before adding visual detail or saving space.
 
-Treat [Files as a peer of Terminal](decisions.md#give-files-its-own-pane). Unify file browsing, preview and editing in one Files view using the existing split layout. A user should be able to work in another terminal without losing their place in Files.
+Treat [Files as a peer of Terminal](decisions.md#give-files-its-own-pane). Unify file browsing, preview and editing in one Files view using the existing split layout. Let people open Files directly on a host, compare folders side by side and browse on a phone without redirecting the desktop view. Each pane keeps a clear host identity throughout its lifetime.
 
 ## Scope today
 

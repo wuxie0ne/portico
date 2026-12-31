@@ -22,11 +22,27 @@ See [layout synchronization](../frontend/workspace/sync.ts), [template tests](..
 
 ## Give Files its own pane
 
-Today the [Files inspector](files.md) can change directories when terminal focus changes, while the separate file tree needs the inspector for editing. In a split workspace, checking a command in a second project can interrupt work in the first.
+**Accepted design, pending implementation.** Today the [Files inspector](files.md) can change directories when terminal focus changes, while the separate file tree needs the inspector for editing. In a split workspace, checking a command in a second project can interrupt work in the first.
 
-Use the existing split system for a single Files pane type with the full file management and editing controls. When creating a Files pane, use the active terminal’s host and working directory as defaults. The pane then owns its location and editing state. Switching terminals, changing shell directories or closing the original terminal must leave that state intact.
+Upgrade saved file trees in place, preserving their hosts, paths and layout positions. Give them the full file management and editing controls. Retire both floating and docked Files inspectors. Keep Quick Look and standalone file previews. Leave Git Changes and Terminal Details unchanged in this migration.
 
-Returning to a terminal’s new directory may take an extra action. Revisit navigation shortcuts if that becomes a frequent interruption.
+### Create and place a pane
+
+Every click on the top Files button creates a fresh pane, even when the same folder is already open. Reusing a matching view could unexpectedly take someone to another tab. Use an empty pane in the current tab first. Otherwise split the whole tab on the right, giving Files about 30% of the width. Open a new tab if space is tight or all four panes are occupied. Keep explicit splits local to the selected pane. Revisit the four-pane limit if ordinary comparisons frequently force a new tab.
+
+Use the active pane’s host and directory as initial defaults. Offer Files directly from a host’s menu even when it has no running terminal. Keep the host fixed for the lifetime of the pane so the destination of a save or upload stays clear. Open another pane to work on another host. Switching terminals, changing shell directories or closing the original terminal leaves Files alone.
+
+Use a folder icon in the host color and the current directory name unless the user supplies a title. Group Files separately in the sidebar so opening or moving a folder leaves terminal numbering intact.
+
+### Read and edit within the pane
+
+Single-click a file to reuse a temporary preview tab. Double-click or start editing to keep it. Support middle-click to close a file tab and an explicit action to open a separate preview pane. In narrow panes, switch between tree and content. In wide panes, show both side by side. Allow toggling the tree and maximizing the pane. Respect manual adjustments where space permits. Opening or editing a file must leave the outer split unchanged to avoid reflowing terminal output.
+
+### Restore views and protect drafts
+
+Share the pane identity, host, initial directory and split layout through the workspace. Remember the current directory, expanded folders, open file tabs, reading and cursor positions and internal widths per device. A new device starts at the initial directory. This costs a navigation step on first use but lets someone check a different folder on a phone without moving the desktop reader.
+
+Within one page, share one in-memory draft per host and file path across panes. Keep scrolling, cursor positions and preview modes independent. Confirm before closing the last view of an unsaved draft. Preserve drafts across tab switches, pane moves and incoming layout changes. Keep transfers independent of pane lifetime. Separate pages and devices rely on the existing [file version checks](internals/files.md#write-conditions) for conflicting saves.
 
 ## Return to the task that opened a tool
 
