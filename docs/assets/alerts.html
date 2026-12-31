@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portico · 提醒试听 / Alert preview</title>
+<style>
+:root{color-scheme:dark;--line:#303441;--light:#acb4c7;--blue:#a9bcff;--bg:#171a22}
+*{box-sizing:border-box}
+body{margin:auto;max-width:1060px;padding:32px 28px 48px;background:#101116;color:#f0f2fa;font:15px/1.55 system-ui,sans-serif}
+header,.row,nav,label,.status,.bar,.play,.brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.row,.status{justify-content:space-between}
+.brand{font-size:17px;font-weight:650}
+.brand svg{width:27px}
+small,.muted,footer{color:var(--light);font-size:13px}
+small{font-weight:400}
+h1{font-size:clamp(24px,4vw,32px);margin:30px 0 4px;letter-spacing:-.03em}
+h2{font-size:19px;margin:0}
+p{margin:0}
+button,select{font:inherit;font-size:14px;color:inherit;cursor:pointer;border:1px solid var(--line);background:#20232e;padding:8px 13px;border-radius:8px;min-height:40px}
+button:hover,select:hover{background:#2a2e3d}
+:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+button[aria-pressed=true]{background:#2b3450;color:#dbe4ff;border-color:#536493}
+.primary{background:#b6c6ff;color:#12192e;font-weight:650}
+.primary:hover{background:#cad6ff}
+input{accent-color:var(--blue);margin:0;width:17px;height:17px}
+input[type=range]{width:110px}
+output{min-width:40px;font-variant-numeric:tabular-nums}
+label{gap:7px;font-size:14px;cursor:pointer}
+section{margin-top:25px}
+#sounds{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
+.play{background:var(--bg);padding:16px;gap:10px;flex-wrap:nowrap;text-align:left}
+.play span{flex:1;font-size:16px;font-weight:600}
+.play small{display:block;margin-top:2px}
+.play svg{width:33%;color:var(--tone)}
+.play b{display:grid;place-items:center;color:var(--tone);background:color-mix(in srgb,var(--tone) 12%,transparent);width:34px;height:34px;border-radius:50%;font-size:13px}
+[data-kind="1"]{--tone:#ffb761}
+[data-kind="2"]{--tone:#ff7887}
+[data-kind="3"]{--tone:#6adbb1}
+.bar{gap:14px 24px}
+#config{padding:14px 0;border-block:1px solid var(--line);margin:18px 0 28px}
+#workspace{display:grid;grid-template-columns:20% 1fr;background:#121419;border:1px solid #373c4c;border-radius:11px;overflow:hidden;margin:14px 0 12px}
+#workspace button{border-radius:0;display:flex;align-items:center;gap:8px;min-width:0;text-align:left;border:0;background:none;font-size:13px}
+#workspace button:hover{background:#252935}
+#workspace button[aria-pressed=true]{background:#242939;color:#fff}
+#sidebar{border-right:1px solid var(--line);padding:10px 0}
+#sidebar button{width:100%;min-height:49px}
+.group{padding:6px 13px;color:var(--light);font-size:12px;letter-spacing:.08em}
+#tabs{gap:0;background:#191c24;border-bottom:1px solid var(--line)}
+#tabs button[aria-pressed=true]{box-shadow:inset 0 -2px var(--blue)}
+#panes{display:flex;gap:4px;padding:5px}
+#workspace .pane{display:block;flex:1;padding:0;background:#181b21;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+#workspace .pane[aria-pressed=true]{border-color:#778cd3;background:#181b21}
+.title{display:flex;align-items:center;gap:8px;background:#20232c;padding:10px}
+.host{font:700 12px monospace;background:var(--host);padding:3px;border-radius:5px;color:white}
+.dot{flex:none;border-radius:100%;background:var(--tone,transparent);width:6px;height:6px}
+.pulse{animation:breathe 1.5s ease-in-out 10}
+@keyframes breathe{0%,100%{opacity:1;box-shadow:0 0 5px var(--tone)}50%{opacity:.32;box-shadow:none}}
+@media(prefers-reduced-motion:reduce){.pulse{animation:none}}
+.terminal{display:flex;flex-direction:column;padding:20px 14px;min-height:190px;gap:14px;font:14px/1.5 ui-monospace,monospace}
+.prompt{color:var(--light);background:#292d36;padding:6px 10px;margin-top:auto}
+.result{color:var(--tone,var(--light))}
+.status{margin-top:14px;font-size:14px;min-height:42px}
+#info{color:var(--blue)}
+footer{margin-top:18px}
+@media(max-width:760px){
+body{padding:16px}
+#sounds{grid-template-columns:1fr;gap:6px}
+.play{padding:9px 12px}
+.play small{display:inline;margin-left:8px}
+#workspace{display:block}
+#sidebar{display:grid;grid-template-columns:1fr 1fr;border:0;padding:0}
+.group{display:none}
+#panes{flex-direction:column}
+.terminal{min-height:80px;gap:5px;padding:10px;font-size:12px}
+.prompt{display:none}
+#workspace button,button,label,select{min-height:44px}
+#config{gap:0 14px}
+}
+</style>
+<header><div class="brand">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="blue" x2=".65" y2="1">
+      <stop stop-color="#518aff"/>
+      <stop offset="1" stop-color="#303dc5"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#blue)" d="M1 16a15 15 0 0 1 30 0v11q0 4-4 4H5q-4 0-4-4Z"/>
+  <path fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="m9 11 6 6-6 6"/>
+  <rect x="17" y="21" width="9" height="4" rx="2" fill="#71ffdc"/>
+</svg>
+Portico <small data-en="Interaction prototype">交互原型</small></div><button id="lang">English</button></header>
+<h1 data-en="Session alerts">会话提醒</h1>
+<p class="muted" data-en="Choose a sound set. Each preview also sends an event to the selected pane.">切换音色，点击下方卡片试听。每次试听也会向选中的窗格发送模拟事件。</p>
+<section>
+<div class="row">
+<nav id="themes" aria-label="音色 / Sound set">
+<button aria-pressed="true">Glass</button><button aria-pressed="false">Soft</button><button aria-pressed="false">Digital</button>
+</nav>
+<label><span data-en="Volume">音量</span><input id="volume" type="range" value="45"><output id="level">45%</output></label>
+</div>
+<div id="sounds"></div>
+<div id="config" class="bar">
+<label><input type="checkbox" id="sound"><span data-en="Sound">提示音</span></label>
+<label><input type="checkbox" checked id="focused"><span data-en="Include focused pane">包含聚焦窗格</span></label>
+<label><input type="checkbox" checked id="visual"><span data-en="Visual indicators">圆点提醒</span></label>
+<small data-en="Previews always play at the chosen volume.">试听仅受音量控制</small>
+</div>
+</section>
+<section>
+<div class="row"><h2 data-en="Workspace simulation">工作区模拟</h2>
+<div class="bar"><button id="reset" data-en="Reset">重置</button><button id="burst" class="primary" data-en="Simulate 4 events">模拟 4 个并发事件</button></div></div>
+<div id="workspace">
+<div id="sidebar"></div>
+<div><nav id="tabs" aria-label="标签页 / Tabs"></nav><div id="panes"></div></div>
+</div>
+<div class="bar">
+<label><span data-en="Send to selected pane">向选中窗格发送</span><select id="kind"></select></label>
+<button id="send" data-en="Send event">触发事件</button>
+<button id="resolve" data-en="Resolve">标记已解决</button>
+</div>
+<div class="status"><span id="info" role="status"></span></div>
+<footer data-en="Click a session to acknowledge it. Completions clear, while requests and failures stay lit until resolved. Pulsing stops after 15 seconds. This offline demo uses simulated sessions only.">点击会话表示已查看。完成后绿点消失，待处理和失败转为常亮，直到解决。呼吸动画最多持续 15 秒。原型只使用模拟会话，不连接真实终端。</footer>
+</section>
+<script>
+const $ = id => document.getElementById(id);
+let en = false, theme = 0, audio, selected = 0;
+const t = (zh, english) => en ? english : zh;
+const names = ['portico-dev','search-hub','envoy-pilot','docs'];
+const groups = [[0,1],[2],[3]];
+const states = names.map(() => ({kind:0, seen:false, time:0}));
+const labels = () => [t('执行中','Running'),t('待处理','Request'),t('失败','Failure'),t('完成','Done')];
+const messages = () => [t('正在运行测试…','Running tests…'),t('需要授权以继续','Permission required'),t('构建失败','Build failed'),t('测试全部通过','All tests passed')];
+function initCards(){
+  const cards = $('sounds'), select = $('kind'), previous = select.value;
+  cards.replaceChildren();
+  select.replaceChildren();
+  for (const k of [1,2,3]) {
+    const btn = document.createElement('button');
+    btn.className = 'play';
+    btn.dataset.kind = k;
+    const duration = [0,300,280,220][k];
+    const peaks = [[],[.12,.59],[.12,.53],[.16]][k];
+    let lines = '';
+    for(let i=0;i<30;i++){
+      const x = i/30;
+      const h = 1 + Math.max(...peaks.map(p=>Math.exp(-Math.abs(x-p)*(x<p?18:7))))*(12+6*Math.sin(i*1.6+theme));
+      lines += '<path d="M'+(i*3+2)+' '+(20-h)+'v'+(h*2)+'"/>';
+    }
+    btn.innerHTML = '<b aria-hidden="true">▶</b><span>'+labels()[k]+'<small>'+duration+' ms</small></span><svg aria-hidden="true" viewBox="0 0 92 40" stroke="currentColor" stroke-width="2">'+lines+'</svg>';
+    btn.onclick = () => send([[selected,k]],true);
+    cards.append(btn);
+    select.add(new Option(labels()[k],k));
+  }
+  select.value = previous || 1;
+}
+async function play(k){
+  try {
+    audio ||= new AudioContext();
+    if(audio.state !== 'running') await audio.resume();
+    const start = audio.currentTime+.01;
+    const notes = [[],[[0,660,.13],[.14,880,.16]],[[0,415,.12],[.15,311,.13]],[[0,740,.22]]][k];
+    const partials = [[[1,1],[2.73,.16],[4.1,.04]],[[1,1],[2,.07]],[[1,.88],[3,.13],[5,.055]]][theme];
+    for(const [offset,hz,len] of notes){
+      for(const [ratio,weight] of partials){
+        const o = audio.createOscillator(), g = audio.createGain();
+        const at = start+offset, attack = [.004,.018,.005][theme];
+        o.frequency.value = hz * ratio * [1,.8,1.1][theme];
+        const peak = Math.max(.00001,weight*.18*Number($('volume').value)/100);
+        g.gain.setValueAtTime(0,at);
+        g.gain.linearRampToValueAtTime(peak,at+attack);
+        g.gain.exponentialRampToValueAtTime(.00001,at+len);
+        o.connect(g).connect(audio.destination);
+        o.start(at);
+        o.stop(at+len);
+      }
+    }
+  } catch { $('info').textContent = t('浏览器未能播放提示音','Audio playback unavailable'); }
+}
+function send(events,preview=false){
+  for(const [i,k] of events) states[i] = {kind:k,seen:false,time:performance.now()};
+  draw();
+  const audible = events.filter(([i])=>preview || ($('sound').checked && ($('focused').checked || selected!==i)));
+  const k = Math.min(...audible.map(e=>e[1]));
+  const cue = k===Infinity || !$('volume').valueAsNumber ? t('静音','Muted') : labels()[k]+' · '+$('themes').children[theme].textContent;
+  $('info').textContent = (preview?t('试听','Preview'):t(events.length+' 个事件',events.length+' event(s)'))+' / '+cue;
+  if(k!==Infinity && $('volume').valueAsNumber) play(k);
+}
+function visit(i){
+  selected=i;
+  states[i].seen=true;
+  draw();
+  $('info').textContent=names[i]+' · '+labels()[states[i].kind];
+}
+function summary(ids){
+  return ids.map(i=>states[i]).filter(s=>s.kind && !(s.kind===3 && s.seen))
+    .sort((a,b)=>a.kind-b.kind || Number(a.seen)-Number(b.seen) || b.time-a.time)[0];
+}
+function draw(){
+  const focus = document.activeElement.id;
+  const group = groups.find(g=>g.includes(selected));
+  const links = (parent,id,ids,name,pane=false)=>{
+    const i=ids.find(j=>states[j]===summary(ids)) ?? (ids.includes(selected)?selected:ids[0]);
+    const b=document.createElement('button');
+    b.id=id;
+    b.setAttribute('aria-pressed',ids.includes(selected));
+    b.onclick=()=>visit(i);
+    const state = $('visual').checked && summary(ids);
+    const dot=document.createElement('i');
+    dot.className='dot';
+    if(state){
+      dot.dataset.kind=state.kind;
+      const age=performance.now()-state.time;
+      if(!state.seen && age<15000){
+        dot.classList.add('pulse');
+        dot.style.animationDelay=-age+'ms';
+      }
+    }
+    const title = document.createElement('span');
+    title.className='title';
+    const icon = document.createElement('span');
+    icon.className='host';
+    icon.style.setProperty('--host',i<2?'#525fc7':'#247c71');
+    icon.textContent='>_';
+    icon.ariaHidden='true';
+    const status = state ? ' · '+labels()[state.kind] : '';
+    b.title = name+status;
+    b.setAttribute('aria-label',b.title);
+    if(pane){
+      b.className='pane';
+      title.append(dot,icon,name+' · '+(i===3?'pi':'codex'));
+      b.append(title);
+      const term=document.createElement('span');
+      term.className='terminal';
+      term.innerHTML='<span>~/src/'+names[i]+'</span><span class="result" data-kind="'+states[i].kind+'">'+messages()[states[i].kind]+'</span><span class="prompt">› _</span>';
+      b.append(term);
+    }else b.append(dot,icon,name);
+    parent.append(b);
+  };
+  const side=$('sidebar'), tabs=$('tabs'), panes=$('panes');
+  side.replaceChildren(); tabs.replaceChildren(); panes.replaceChildren();
+  names.forEach((n,i)=>{
+    if(i%2===0){
+      const h=document.createElement('div');
+      h.className='group';
+      h.textContent=i?'Build':'Studio';
+      side.append(h);
+    }
+    links(side,'session'+i,[i],n);
+  });
+  groups.forEach((g,i)=>links(tabs,'tab'+i,g,i?names[g[0]]:'Studio · 2'));
+  group.forEach(i=>links(panes,'pane'+i,[i],names[i],true));
+  if(focus && $(focus) && document.activeElement.id!==focus) $(focus).focus({preventScroll:true});
+}
+$('volume').oninput=()=>$('level').value=$('volume').value+'%';
+Array.from($('themes').children).forEach((btn,i)=>btn.onclick=()=>{
+  theme=i;
+  for(const option of $('themes').children) option.setAttribute('aria-pressed',option===btn);
+  initCards();
+});
+$('lang').onclick=()=>{
+  en=!en;
+  document.documentElement.lang=en?'en':'zh-CN';
+  $('lang').textContent=en?'中文':'English';
+  for(const el of document.querySelectorAll('[data-en]')){
+    el.dataset.zh ||= el.textContent;
+    el.textContent=en?el.dataset.en:el.dataset.zh;
+  }
+  initCards(); draw(); $('info').textContent='';
+};
+$('visual').onchange=draw;
+$('sound').onchange=()=>$('focused').disabled=!$('sound').checked;
+$('sound').onchange();
+$('send').onclick=()=>send([[selected,Number($('kind').value)]]);
+$('burst').onclick=()=>send([[0,3],[1,1],[2,2],[3,3]]);
+$('resolve').onclick=()=>{
+  states[selected]={kind:0,seen:true,time:0};
+  draw(); $('info').textContent=names[selected]+' · '+t('已解决','Resolved');
+};
+$('reset').onclick=()=>{
+  selected=0;
+  states.forEach((_,i)=>states[i]={kind:0,seen:false,time:0});
+  draw(); $('info').textContent='';
+};
+initCards(); draw();
+</script>
+</html>

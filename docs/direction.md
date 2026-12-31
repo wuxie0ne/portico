@@ -32,6 +32,8 @@ Terminals and multi-machine continuity take priority over breadth of tooling. A 
 
 AI tools remain optional. Build on the existing [Agents view](agents.md#run-and-review) for native ACP interaction. Keep a CLI’s own interface available in an ordinary terminal. Neither path requires creating a task. Expanding agent orchestration is **deferred**. The product must remain useful without an agent service, model subscription or credentials. ADE means *Agentic Development Environment* and remains in host names and commands.
 
+Help someone returning to a busy workspace spot what needs attention. A focused pane can finish while its user is away. Keep visual signals useful with sound off, and let each browser opt into short, distinct cues. See [attention and acknowledgement](decisions.md#separate-attention-from-focus).
+
 Give each ACP pane a choice between Chat and Plannotator. Let people read several turns as one conversation, find an earlier passage and reply to it while keeping newer work in view. Give priority to immediate typing feedback, the first readable text and continuity during streaming, scrolling and view changes. Moving through received answers must work locally while the connection is stalled. The reader chooses when to bring feedback into the original draft and send it.
 
 Offer program setup on the selected machine using names people recognize. Let people inspect and change the current conversation's [model and reasoning settings](agents.md#conversation-controls) where they write their next message. Keep the terminal independent of these controls.

@@ -20,6 +20,16 @@ Revision conflicts can require a choice between local and shared changes. Prefer
 
 See [layout synchronization](../frontend/workspace/sync.ts), [template tests](../frontend/workspace/templates.test.ts) and [page input](../frontend/app/page-input.ts).
 
+## Separate attention from focus
+
+**Accepted design, available as a [standalone prototype](assets/alerts.html).** Open the downloaded HTML in a browser to compare cues. The live workspace still uses its existing status indicators and desktop notifications.
+
+Someone can leave a focused Codex pane running and return after several other sessions finish. Keep host colors on the icons. Use a small orange dot for a request, red for failure and green for completion in the sidebar, pane header and tab. A split tab summarizes the highest priority in that order. Keep text labels available. Pulse new dots for up to 15 seconds, then hold them steady. Respect reduced motion. This bounds distraction while keeping a missed event visible.
+
+A deliberate visit or interaction acknowledges only the target pane. Acknowledging a completion clears its dot. A request or failure stays steady until resolved. Focus alone, layout restoration and automatic navigation acknowledge nothing. A new event can draw attention again. Indicators never move focus or submit input.
+
+Keep sound and visual cues independent. Sound starts off per browser. When enabled, include the focused pane by default and allow opting out. Use a rising pair for a request, a lower pair for failure and a single soft tap for completion. Combine bursts over roughly one second. Ignore progress, initial snapshots and reconnect replays. Avoid duplicate sound from multiple pages or system alerts. The extra distinction between failure and a request earns its place only if listeners can tell them apart. Revisit the sounds after listening on speakers and headphones. Timbre and background browser delivery are still open.
+
 ## Give Files its own pane
 
 The previous [Files](files.md) inspector could change directories when terminal focus changed, while a separate file tree needed the inspector for editing. In a split workspace, checking a command in a second project can interrupt work in the first.
