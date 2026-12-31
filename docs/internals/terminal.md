@@ -76,6 +76,8 @@ Keep wheel events, mouse reports and cell coordinates under Ghostty control. The
 
 The icon font loads after the first terminal mounts. Changing the font family clears the Ghostty selection, which can lose a selection made before the download finishes. Defer the switch on that terminal until the selection clears. Try the delayed font case in `mise run check prompts` without the deferral on engine upgrades. Remove it when the selection survives.
 
+When the editable grid receives focus, Chromium can paint a native caret at the old textarea position even after the terminal cursor moves. The grid uses a transparent caret so Ghostty owns the visible cursor. Keep the focus path intact for input and composition. On upgrade, remove the CSS rule and run `mise run check input`. Retire it when [the native caret comparison](../../tests/terminal_input_e2e.py) passes without it.
+
 Native IME candidates follow the browser textarea. Ghostty leaves that element at the origin. The adapter follows the cursor in CSS pixels on focus, composition start and render, including horizontal moves and hidden cursors. It leaves the native context menu in control while open. On upstream changes, remove each workaround in turn and run [the focus and IME checks](../testing.md#terminal-focus-and-ime). Retire the workaround when those cases pass without it.
 
 The adapter also limits ghostty-web’s 100 ms composition duplicate check to the commit task. A repeated character in the next task can be intentional. On upgrades, run `mise run check input` with that private field access removed first. Both native paste and `beforeinput` with `insertFromPaste` go through the same multiline confirmation and page input check.

@@ -846,6 +846,9 @@ nav button {
   pointer-events: none;
 }
 [data-part="screen"] .ghostty {
+  /* The editable grid can take focus at the old IME anchor. Only Ghostty
+     should paint a cursor. Remove when the native_caret check passes without it. */
+  caret-color: transparent;
   position: relative;
   width: max-content;
   height: max-content;

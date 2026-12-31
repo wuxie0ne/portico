@@ -12,6 +12,26 @@ from tests.scroll_motion import scroll_motion
 from tests.ui import browser_env
 
 
+async def native_caret(page):
+    # When the editable grid takes focus, Chromium can leave its caret at
+    # the previous textarea position while Ghostty moves the block cursor.
+    await page.evaluate(r"""async () => {
+      const write = data => new Promise(done => term.write(data, done));
+      await write("\x1b[2 q\x1b[23;2H");
+      term.grid.focus();
+      await write("\x1b[5;32H");
+      if (document.activeElement !== term.grid || !term.renderer.lastCursorShown)
+        throw Error("Expected the grid to own focus with a steady Ghostty cursor");
+    }""")
+    # Playwright hides native carets by default, masking a second cursor.
+    clip = await page.locator(".ghostty").bounding_box()
+    grid = await page.screenshot(clip=clip, caret="initial")
+    await page.evaluate("term.focus()")
+    focused = await page.screenshot(clip=clip, caret="initial")
+    assert grid == focused, "Grid focus painted a second caret"
+    await page.evaluate(r"""() => new Promise(done => term.write("\x1b[H", done))""")
+
+
 async def cursor_focus(page):
     # Exercise both the frozen frame and the live display. Focus changes must
     # not override a TUI's cursor style or duplicate its focus reports.
@@ -239,6 +259,7 @@ async def exercise(root):
           bindTerminalKeys(term, text => copies.push(text), () => activePane);
           bindTerminalInput(term, msg => keys.push(msg.data), () => epoch);
         }""")
+        await native_caret(page)
         await cursor_focus(page)
         # OSC 52 writes need no drag. Queries must never generate PTY replies.
         await page.evaluate(r"""async () => {
