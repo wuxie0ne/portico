@@ -200,6 +200,14 @@ async def foreground(pg, root):
     await pg.keyboard.type("./codex")
     await pg.keyboard.press("Enter")
     await expect(tab).to_have_text("demo · codex", timeout=15000)
+    await pg.keyboard.press("Control+Shift+Period")
+    query = pg.locator("#quickQuery")
+    option = pg.locator("#quickResults [role=option]").filter(has_text="demo · codex")
+    await expect(option.locator(".hostBadge")).to_have_attribute(
+        "data-program", "codex"
+    )
+    await query.fill("@codex")
+    await expect(option).to_have_attribute("aria-selected", "true")
     # Restyle a running program without a new foreground event.
     await pg.evaluate("""async () => {
         const {revision} = await machineRequest();
@@ -207,13 +215,16 @@ async def foreground(pg, root):
         await syncFleet(true);
     }""")
     await expect(row.locator(".tile")).to_have_attribute("data-badge", "rose-bolt")
-    for button in (other, tab):
+    for button in (other, tab, option):
         await expect(button.locator("[data-program]")).to_have_attribute(
             "data-badge", "rose-codex"
         )
     await expect(
         pg.locator('#hosts [data-host="C"] .tile').first
     ).not_to_have_attribute("data-badge", re.compile("rose-.*"))
+    await expect(query).to_be_focused()
+    await expect(option).to_have_attribute("aria-selected", "true")
+    await query.press("Escape")
     await pg.click("#byWorkspace")
     entry = pg.locator(".workspaceSession").filter(has_text="demo · codex")
     await expect(entry).not_to_contain_text("终端 8")

@@ -41,7 +41,7 @@ Numbers follow the shared host order. Moving or ending a session can change them
 
 The host still stores a label. Exact defaults like **Terminal 1**, **终端 1** and **Shell** are treated as automatic, including on existing installations. You can search for the saved label and see it when renaming the session.
 
-The sidebar and tab strip use a hexagonal prompt for Codex, a diamond for Vi and Vim, π for Pi and sparkles for other recognized agents such as Claude. The symbol follows the foreground process reported by the host. Its background keeps the host color you selected in Settings. The activity dot still shows progress.
+The sidebar, tab strip and **Quick switch** use a hexagonal prompt for Codex, a diamond for Vi and Vim, π for Pi and sparkles for other recognized agents such as Claude. The symbol follows the foreground process reported by the host. Its background keeps the host color you selected in Settings. The activity dot still shows progress.
 
 The pane header identifies the host and terminal. When a single pane's tab already shows its custom name, the header can use that space for the folder and program. Drag a pane title to move it.
 

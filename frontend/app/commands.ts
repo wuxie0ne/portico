@@ -20,6 +20,7 @@ import { activeHosts, displayHost, fleet, hostBadge, hostSection, machine } from
 import { waitingPanes, workInfo } from "./overview.ts";
 import { paneHistory } from "./pane-history.ts";
 import { pickPaths } from "./paths.ts";
+import { programIcon } from "./program-icon.ts";
 import { openReadings } from "./reading.ts";
 import { paneLabel, previousTarget, recent, refresh, routeName } from "./session-list.ts";
 import { createHere, createSession, lastClosedView, terminalPrograms, undoNotice } from "./sessions.ts";
@@ -223,6 +224,7 @@ export function initCommands() {
             title,
             detail,
             programDetail,
+            programGlyph: programIcon(info?.program),
             programs,
             state: info?.state,
             hint: info?.status,
@@ -682,7 +684,7 @@ export function initCommands() {
         }
         if (option.id !== "quickResult" + i) option.id = "quickResult" + i;
         const glyph = option.firstElementChild || element("i", "", option);
-        if (row.target) hostBadge(glyph, machine(row.target.host));
+        if (row.target) hostBadge(glyph, machine(row.target.host), row.programGlyph);
         else if (!existing) icon(glyph, row.glyph);
         const label = glyph.nextElementSibling || element("div", "", option);
         const title = row.title;
