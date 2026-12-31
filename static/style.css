@@ -698,15 +698,6 @@ article {
 .split article.focused {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
 }
-article[data-state="blocked"]::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 2.5px;
-  background: var(--amber);
-  pointer-events: none;
-  z-index: 8;
-}
 @container (max-width: 440px) {
   nav [data-part="latency"],
   nav [data-part="programTitle"] {
@@ -4085,21 +4076,6 @@ nav [data-part="historyBottom"] {
   color: var(--accent);
   font-weight: 600;
 }
-#terminalTabs > div[data-panes]::after {
-  content: attr(data-panes);
-  background: var(--hover);
-  color: var(--sub);
-  border-radius: 5px;
-  text-align: center;
-  min-width: 17px;
-  font-size: 11px;
-  margin-right: 2px;
-  font-weight: 600;
-}
-#terminalTabs > div.selected[data-panes]::after {
-  background: var(--tint);
-  color: var(--accent);
-}
 #terminalTabs > div > button:last-of-type {
   order: 1;
   padding: 4px;
@@ -4113,28 +4089,52 @@ nav [data-part="historyBottom"] {
 #terminalTabs > div:has(.rowRename) {
   min-width: 190px;
 }
-#terminalTabs [data-state="blocked"] {
-  --dot: var(--amber);
-}
-#terminalTabs [data-state="working"] {
-  --dot: var(--accent);
-}
-#terminalTabs [data-state="done"] {
-  --dot: var(--green);
-}
-#terminalTabs [data-state="error"] {
-  --dot: var(--danger);
-}
-#terminalTabs [data-state]:not([data-state=""]) [role="tab"]::before {
-  content: "";
-  display: inline-block;
+/* A tab owns one fixed-size indicator, independent of live event count. */
+.tabMap, .tabMap span {
+  display: flex;
+  justify-content: center;
+  align-items: center;
   flex: none;
-  width: 7px;
-  height: 7px;
+  gap: 2px;
+  pointer-events: none;
+}
+.tabMap { width: 8px; order: -1; margin-right: 5px; }
+.tabMap[data-axis] { width: 22px; height: 22px; }
+.tabMap [data-axis="vertical"], .tabMap[data-axis="vertical"] { flex-direction: column; }
+.signalSlot[data-signal="blocked"] { --cue: color-mix(in srgb, var(--amber) 65%, #ff9700); }
+.signalSlot[data-signal="error"] { --cue: var(--danger); }
+.signalSlot[data-signal="working"] { --cue: var(--accent); }
+.signalSlot[data-signal="done"] { --cue: var(--green); }
+.tabMap .signalSlot { --empty: color-mix(in srgb, var(--sub) 44%, transparent); }
+:is(.tile, .paneGlyph).signalSlot { position: relative; }
+.tabMap.signalSlot::before, .tabMap .signalSlot::before,
+:is(.tile, .paneGlyph).signalSlot:not([data-signal=""], [data-signal="working"])::before {
+  content: "";
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--dot);
-  margin-right: 7px;
-  vertical-align: 2px;
+  background: var(--cue, var(--empty, transparent));
+  pointer-events: none;
+}
+.tabMap .signalSlot::before { width: 5px; height: 5px; flex: none; }
+/* Even four consecutive splits on one axis fit the same 22px slot. */
+[data-panes="4"] .tabMap, [data-panes="4"] .tabMap span { gap: 1px; }
+[data-panes="4"] .tabMap .signalSlot::before { width: 4.5px; height: 4.5px; }
+:is(.tile, .paneGlyph).signalSlot::before {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  box-shadow: 0 0 0 1.5px var(--bg);
+}
+.agentRow i.signalSlot { background: var(--cue, var(--sub)); }
+@media (prefers-reduced-motion: no-preference) {
+  .signalSlot.pulsing::before, .agentRow i.signalSlot.pulsing {
+    animation: signalPulse 1.5s ease-in-out var(--delay) 10;
+  }
+}
+@keyframes signalPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .48; }
 }
 @media (width > 760px) and ((width > 960px) or (not (pointer: coarse))) and (hover: hover) {
   .split

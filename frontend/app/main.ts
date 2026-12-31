@@ -1,3 +1,4 @@
+import { initAlerts } from "./alerts.ts";
 import { importWorkspaceData } from "../workspace/storage.ts";
 import { initAgentDelivery } from "./agent-delivery.ts";
 import { initAgentDialog } from "./agent-dialog.ts";
@@ -59,6 +60,7 @@ import { initWorkspaces } from "./workspaces.ts";
 // Initialize synchronously in dependency order. The document is parsed before this module runs.
 importWorkspaceData(localStorage, sessionStorage);
 initI18n();
+initAlerts();
 initTerminalCache();
 initWorkspace();
 initTransfers();

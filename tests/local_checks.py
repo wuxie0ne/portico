@@ -52,6 +52,7 @@ INDEPENDENT = {
     "program-records": "program_records_e2e",
     "pairing": "pairing_e2e",
     "settings": "settings_e2e",
+    "alerts": "alerts_e2e",
     "ports": "ports_e2e",
     "plannotator": "plannotator_e2e",
     "reply-reader": "reply_reader_e2e",

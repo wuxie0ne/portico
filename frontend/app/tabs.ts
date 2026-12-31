@@ -1,3 +1,4 @@
+import { acknowledge, tabSignals } from "./alerts.ts";
 import { mapLayout, tabLeaves, type Leaf, type Tab } from "../workspace/layout.ts";
 import { createWorkspaceModel, ensureSelection, reorderTab } from "../workspace/model.ts";
 import { isAgent, isHostTerminal, paneKey, samePane, type Target } from "../workspace/target.ts";
@@ -336,6 +337,7 @@ function adjacentTab(tab, step) {
 }
 export function cycleTab(step) {
   selectTab(adjacentTab(selectedTab, step));
+  acknowledge(active?.target);
 }
 function renameTab(tab) {
   tabPreview.hide();
@@ -425,6 +427,7 @@ function buildTab(tab) {
     button.blur();
     if (tab === selectedTab) active.focus();
     else selectTab(tab);
+    acknowledge(active?.target);
   };
   row.onclick = (e) => {
     if (e.target === row) button.click();
@@ -466,6 +469,7 @@ function buildTab(tab) {
       requestTabClose(tab);
     } else return;
     e.preventDefault();
+    acknowledge(active?.target);
     selectedTab.button.focus();
   };
   row.draggable = true;
@@ -521,10 +525,11 @@ export function renderTabs() {
       records.some((record) => record.state === key),
     );
     const status = records.find((record) => record.state === state)?.status;
+    tabSignals(button, tab.layout);
     const [mark, name, context] = button.children;
     if (anchor === undefined &&
         (name.textContent !== title || context.textContent !== suffix ||
-          (mark.dataset.program || "") !== glyph || !!row.dataset.state !== !!state))
+          (mark.dataset.program || "") !== glyph))
       anchor = visibleTabAnchor();
     row.dataset.state = state || "";
     if (leaves.length > 1) row.dataset.panes = leaves.length;

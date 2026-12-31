@@ -1,3 +1,4 @@
+import { acknowledge, bindSignal } from "./alerts.ts";
 import { InputReview } from "../terminal/input-review.ts";
 import { TerminalTraffic } from "../terminal/network.ts";
 import { scheduleReconnect } from "../transport/reconnect.ts";
@@ -249,6 +250,7 @@ export function makePane(root) {
       const hint = terminalHint(current, true);
       const caption = hint ? name + " · " + hint : name;
       root.dataset.state = info?.state || "";
+      bindSignal(root.querySelector(".paneGlyph"), current);
       const owned = isHostTerminal(current) && !panel.missing;
       $("#hidePane").hidden = !owned;
       const close = $("#closePane");
@@ -360,6 +362,10 @@ export function makePane(root) {
     },
     true,
   );
+  for (const action of ["click", "keydown", "wheel", "beforeinput"])
+    root.addEventListener(action, event => {
+      if (event.isTrusted) acknowledge(current);
+    }, { capture: true, passive: true });
   root.addEventListener("focusin", () => {
     if (active !== panel) focusPane(panel);
   });

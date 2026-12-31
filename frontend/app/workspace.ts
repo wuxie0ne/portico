@@ -1,3 +1,4 @@
+import { acknowledge } from "./alerts.ts";
 import type { makePane } from "./pane.ts";
 import { mapLayout } from "../workspace/layout.ts";
 import { isAgent, samePane } from "../workspace/target.ts";
@@ -397,6 +398,7 @@ export function openPane(target) {
   return visitPane(target, { fillSplit: !small.matches });
 }
 export function visitPane(target, { fillSplit = false } = {}) {
+  acknowledge(target);
   const match = [...panels].find((p) => samePane(p.target, target));
   // selectTab handles navigation and inspector sync for every tab switch.
   if (!match) {
@@ -562,6 +564,7 @@ export function focusPaneIndex(index) {
   if (p) {
     focusPane(p);
     p.focus();
+    acknowledge(p.target);
   }
 }
 export function focusPaneDirection(direction) {
@@ -600,6 +603,7 @@ export function focusPaneDirection(direction) {
   if (best) {
     focusPane(best);
     best.focus();
+    acknowledge(best.target);
   }
 }
 export function inlineRename(row, trigger, value, title, limit, commit, { keepDraft = false } = {}) {

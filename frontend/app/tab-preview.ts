@@ -1,3 +1,4 @@
+import { acknowledge } from "./alerts.ts";
 import { tabLeaves } from "../workspace/layout.ts";
 import { isAgent } from "../workspace/target.ts";
 import { form } from "./auth.ts";
@@ -69,6 +70,7 @@ export function initTabPreview() {
     if (tab !== selectedTab) selectTab(tab, { focus: leaf });
     else if (rows.length === 1) active.focus();
     else focusPaneIndex(index);
+    acknowledge(leaf.target);
   }
   function position() {
     const rect = shown.tab.button.getBoundingClientRect();

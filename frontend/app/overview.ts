@@ -1,3 +1,4 @@
+import { bindSignal, resetSignals, soundEnabled, updateSignal } from "./alerts.ts";
 import { isAgent, isResource, paneKey, samePane } from "../workspace/target.ts";
 import { agents as agentsApi } from "./agents.ts";
 import { form, login } from "./auth.ts";
@@ -170,6 +171,7 @@ export function initOverview() {
         const records = item?.records || [];
         const btn = el.querySelector<HTMLButtonElement>("button[data-session]");
         hostBadge(btn.querySelector(".tile"), machine(host), programIcon(item?.program));
+        bindSignal(btn.querySelector(".tile"), item);
         const { label, detail } = btn.dataset;
         const check = ade?.checkFor(item);
         const hint = terminalHint(item, true);
@@ -326,11 +328,12 @@ export function initOverview() {
       }
       setToggle();
     };
-    function alertPane(item, text) {
+    function alertPane(item, text, silent) {
       if (!document.hidden || !enabled() || !form.hidden) return;
       try {
         // Keep program messages, conversation titles and paths off the lock screen.
         const notification = new Notification("Portico · " + text, {
+          ...(silent ? { silent: true } : {}),
           tag: "portico-" + item.host + "-" + item.block_id,
         });
         const target = activityTarget(item);
@@ -368,15 +371,20 @@ export function initOverview() {
       return item.records.find((r) =>
         r.state === "done" && earlier.get(r.id)?.state !== "done");
     }
-    function transitions(previous, items) {
+    function transitions(previous, items, live) {
+      for (const [id, old] of previous || []) {
+        if (items.get(id)?.session_id !== old.session_id) updateSignal(old, "");
+      }
       for (const [id, item] of items) {
         const old = previous?.get(id);
         const before = old?.session_id === item.session_id ? old : null;
         const changed = changeInActivity(before, item);
+        const fresh = !!before && live && !!changed && changed.state === item.state;
+        const audible = updateSignal(item, item.state, fresh);
         if (!before) continue;
         if (changed) {
           notifyWorkChanged?.(item.host, item.cwd);
-          if (document.hidden && enabled()) alertPane(item, recordLabel(changed));
+          if (live && document.hidden && enabled()) alertPane(item, recordLabel(changed), audible);
         }
       }
     }
@@ -768,13 +776,16 @@ export function initOverview() {
     $("#nextWaiting").onclick = () => nextWaitingPane?.(1);
     window.addEventListener("portico-language", () => renderView());
     small.addEventListener("change", () => renderView());
+    function background() { return enabled() || soundEnabled(); }
     window.addEventListener("storage", (e) => {
-      if (e.key !== "porticoNotifications") return;
+      if (e.key !== "porticoNotifications" && e.key !== "porticoAlerts") return;
       setToggle();
       if (!document.hidden || !form.hidden) return;
-      if (enabled()) refreshOverview();
+      if (background()) refreshOverview();
       else pause();
     });
+    // A fresh transport establishes a baseline, even when old rows remain visible.
+    const baselines = new Set<string>();
     async function update(host, serial, pushed?) {
       const request = Symbol();
       const disconnected = feeds.get(host)?.ws.readyState === WebSocket.CLOSED;
@@ -810,7 +821,8 @@ export function initOverview() {
           describe({ ...b, host }),
         ]),
       );
-      transitions(previous, items);
+      transitions(previous, items, baselines.has(host) && !disconnected);
+      if (!data.error && !disconnected) baselines.add(host);
       meta.set(host, { version: data.version, error: data.error });
       cache.set(host, items);
       // A progress frame with unchanged names and paths does not require
@@ -837,6 +849,7 @@ export function initOverview() {
     function stop(host) {
       const feed = feeds.get(host);
       if (!feed) return;
+      baselines.delete(host);
       feeds.delete(host);
       clearTimeout(feed.retry);
       clearTimeout(feed.defer);
@@ -871,6 +884,7 @@ export function initOverview() {
     function watch(host, delay = 1000) {
       const url = new URL("/api/" + host + "/events", location.href);
       url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+      baselines.delete(host);
       const ws = new WebSocket(url);
       const feed: Feed = { ws };
       feeds.set(host, feed);
@@ -900,7 +914,7 @@ export function initOverview() {
       clearTimeout(pending.get(host));
       pending.delete(host);
       if (deniedHosts.has(host)) update(host, cycle, { error: "credentials" });
-      else if (!document.hidden || enabled()) watch(host);
+      else if (!document.hidden || background()) watch(host);
     });
 
     scheduleWorkUpdate = (host) => {
@@ -928,6 +942,8 @@ export function initOverview() {
       closePreview();
       triage?.clear();
       cache.clear();
+      baselines.clear();
+      resetSignals();
       lastVisit = undefined;
       refreshTerminalHints([], displayHost);
       meta.clear();
@@ -948,12 +964,13 @@ export function initOverview() {
       clearTimeout(refreshTimer);
       for (const h of cache.keys())
         if (!machine(h)?.available) {
+          for (const item of cache.get(h).values()) updateSignal(item, "");
           cache.delete(h);
           meta.delete(h);
         }
       refreshTerminalHints(terminalActivity(), displayHost);
       for (const host of feeds.keys()) if (!machine(host)?.available) stop(host);
-      if (document.hidden && !enabled()) return;
+      if (document.hidden && !background()) return;
       await Promise.all(
         activeHosts().map(({ id }) => {
           if (deniedHosts.has(id)) return;
@@ -1009,7 +1026,7 @@ export function initOverview() {
     }
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
-        if (!enabled()) pause();
+        if (!background()) pause();
       } else poll();
     });
   })();

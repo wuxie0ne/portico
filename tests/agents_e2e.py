@@ -58,6 +58,8 @@ async def permissions(pg, phone):
     await send(pg, "permission")
     card = chat(pg).locator(".agentRequest")
     await expect(card).to_contain_text("example.txt")
+    dot = pg.locator("article.focused .paneGlyph")
+    await expect(dot).to_have_attribute("data-signal", "blocked")
     await expect(card.locator(".agentScope")).to_contain_text("Studio · /")
     await expect(card.locator("dt")).to_have_text(["File path", "Text"])
     await expect(card.locator("dd")).to_have_text(["./example.txt", "hello"])
@@ -86,6 +88,7 @@ async def permissions(pg, phone):
     await expect(card).to_have_count(0)
     approval = chat(pg).locator("[data-kind=permission] summary")
     await expect(approval).to_contain_text("Allow once")
+    await expect(dot).to_have_attribute("data-signal", "done")
     await approval.click()
     await expect(chat(pg).locator("[data-kind=permission] pre")).to_contain_text(
         "example.txt"

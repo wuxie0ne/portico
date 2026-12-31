@@ -1,3 +1,4 @@
+import { bindSignal } from "./alerts.ts";
 import { agentReader } from "./agent-reader.ts";
 import { outdatedNotes, unplacedNotes } from "../workspace/reader-thread.ts";
 import { acceptsDraft, addToDraft } from "./draft-target.ts";
@@ -156,6 +157,7 @@ export function initAgents() {
           buttons.set(key, row);
         }
         row.target = target;
+        bindSignal(row.querySelector("i"), target);
         const group = finished(agent) ? past : list;
         if (row.parentNode !== group || row.previousElementSibling === past)
           group.insertBefore(row, group === list ? past : null);

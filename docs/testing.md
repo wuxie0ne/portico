@@ -28,7 +28,7 @@ Use `mise run setup` and `mise run ade-setup` for the clients, server and dispos
 | Workflow | Example |
 | --- | --- |
 | Shared layout, tab switching and dragging | `mise run check sync tabs drag` |
-| Same-name terminals, live result updates and returning from Overview | `mise run check terminal-names notifications tab-preview` |
+| Same-name terminals, live result updates and returning from Overview | `mise run check terminal-names notifications alerts tab-preview` |
 | Native pickers, same-name hosts, focus during launch and connection, keys held across panes | `mise run check choices launch-focus terminal-focus switch-focus reader-focus` |
 | First-time Agent setup, delayed receipts and online wheel traffic | `mise run check agent-setup agent-latency agent-wheel` |
 | ACP session settings, lost configuration receipts, command completion and usage in a split pane | `mise run check agent-controls` |

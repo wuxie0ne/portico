@@ -70,6 +70,10 @@ async def settings(pg, lang, *, touch):
     await expect_reachable(ports, touch=touch)
 
     if touch:
+        for selector in ("#alert-sound", "#listen-blocked", "#listen-done"):
+            control = pg.locator(selector)
+            await control.evaluate("el => el.scrollIntoView({block: 'center'})")
+            await expect_reachable(control, touch=True)
         # Motion and desktop fitting are hidden on a phone.
         await expect(pg.locator("#smoothScroll")).to_be_hidden()
         field = pg.get_by_role(

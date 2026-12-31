@@ -1,5 +1,18 @@
 // Only UI labels are translated. Keep host data out of this dictionary.
 export const messages = Object.freeze({
+  "会话提醒": "Session alerts",
+  "状态圆点": "Status dots",
+  "提示音": "Sound",
+  "聚焦窗格也播放": "Include focused pane",
+  "音色": "Sound set",
+  "音量": "Volume",
+  "等待处理": "Needs attention",
+  "执行失败": "Failed",
+  "任务完成": "Completed",
+  "试听": "Preview",
+  "试听等待处理": "Preview request sound",
+  "试听执行失败": "Preview failure sound",
+  "试听任务完成": "Preview completion sound",
   "用 Plannotator 批注": "Annotate in Plannotator",
   "审阅器加载失败，请重新打开文档": "Could not load the reader. Reopen the document.",
   "Plannotator 加载失败，可继续使用普通对话": "Couldn’t load Plannotator. Chat is still available.",

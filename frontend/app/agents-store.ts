@@ -1,3 +1,4 @@
+import { agentSignals } from "./alerts.ts";
 import { agentPollViews, agentReceiptLookup, agentSnapshot, agentSummariesChanged } from "../agents/conversations.ts";
 import { login } from "./auth.ts";
 import { activeHosts, deniedHosts, setHostDenied } from "./machines.ts";
@@ -127,6 +128,7 @@ export function initAgentsStore() {
       redraw = !host.online || summariesChanged ||
         JSON.stringify(host.profiles) !== JSON.stringify(snapshot.profiles) ||
         JSON.stringify(host.capabilities) !== JSON.stringify(capabilities);
+      if (redraw) agentSignals(host.id, host.online, host.rows, snapshot.agents);
       if (!host.online) host.connection = Symbol();
       host.online = true;
       host.revision = snapshot.revision;
@@ -226,6 +228,7 @@ export function initAgentsStore() {
     host.lifetime.abort();
     clearTimeout(host.timer);
     host.poll?.abort();
+    agentSignals(host.id, false, host.rows, []);
     hosts.delete(host.id);
   }
 

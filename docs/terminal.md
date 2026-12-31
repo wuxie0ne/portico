@@ -128,6 +128,14 @@ Terminal programs can send [program status reports](https://www.superlogical.com
 
 Answer a terminal's authorization, question or sign-in prompt in the original program. Its status text cannot grant permission. Only an ACP conversation can display an actionable agent permission request. Missing reports appear as unknown. A terminal bell briefly highlights its row.
 
+## Session alerts
+
+Open **Settings → Session alerts** to preview Soft, Glass and Digital at the chosen volume. Sound starts off. Turn it on to hear requests, failures and completions, including those in the focused pane. Each sound can be disabled independently. **Preview** works with sound off. These settings apply to this browser.
+
+A tab with several panes shows one dot per pane in the same arrangement. The positions follow splits even if you resize them. Blue indicates work in progress. Gray preserves an inactive position. New orange requests, red failures and green completions pulse for up to 15 seconds, then stay steady. Reduced motion skips the pulse. Click or interact with the relevant pane to clear a completion or steady a request or failure. Acknowledging one pane leaves the others alone. Turn off **Status dots** to keep only the underlying status labels and split positions.
+
+Portico uses reported terminal states and agent updates. A shell returning to its prompt does not by itself announce success. An agent returning to idle after a turn signals the end of that turn. Check its reply for the outcome. A burst plays one sound, prioritizing requests over failures and failures over completions. Loading and reconnecting do not replay old sounds. Interact with the page after loading to allow audio. A suspended browser or muted tab can prevent playback.
+
 The bell in Overview enables background notifications for this browser. Allow notifications when prompted. While the browser tab is hidden, newly blocked, completed and failed tasks can trigger generic alerts. Terminal notification events also produce a generic alert. No terminal text, host label, path or task title appears in the notification. Click the alert to locate the pane. Browser and operating system settings affect delivery.
 
 Visible pages and hidden pages with notifications enabled share one status control connection per host. Updates are batched for about 180 ms. After 45 seconds without relevant events, the service checks a snapshot. Host configuration is checked about every 20 seconds. If the subscription fails, the browser uses HTTP while retrying. The last subscriber leaving closes the connection. These subscriptions cannot send terminal input.
