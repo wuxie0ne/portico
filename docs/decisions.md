@@ -20,6 +20,14 @@ Revision conflicts can require a choice between local and shared changes. Prefer
 
 See [layout synchronization](../frontend/workspace/sync.ts), [template tests](../frontend/workspace/templates.test.ts) and [page input](../frontend/app/page-input.ts).
 
+## Give Files its own pane
+
+Today the [Files inspector](files.md) can change directories when terminal focus changes, while the separate file tree needs the inspector for editing. In a split workspace, checking a command in a second project can interrupt work in the first.
+
+Use the existing split system for a single Files pane type with the full file management and editing controls. When creating a Files pane, use the active terminal’s host and working directory as defaults. The pane then owns its location and editing state. Switching terminals, changing shell directories or closing the original terminal must leave that state intact.
+
+Returning to a terminal’s new directory may take an extra action. Revisit navigation shortcuts if that becomes a frequent interruption.
+
 ## Return to the task that opened a tool
 
 Someone who opens port forwarding from a filtered Overview expects to find the same subset on return. Someone arriving through Settings expects the first step back to lead to Settings. Keep this history local to the visit. Restore focus only if the original target survives. When it disappears, focus a surviving filter or tab instead of transferring keyboard input to the next result.

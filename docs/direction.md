@@ -24,6 +24,8 @@ Make desktop work the first priority. Optimize the browser for long sessions wit
 
 Make the path back to work part of the design of each [page and interaction](page-design.md). A control should be discoverable without learning a command. Opening a tool, receiving an update or changing the window size should preserve the user's target, draft and place in the task. Protect that continuity before adding visual detail or saving space.
 
+Treat [Files as a peer of Terminal](decisions.md#give-files-its-own-pane). Unify file browsing, preview and editing in one Files view using the existing split layout. A user should be able to work in another terminal without losing their place in Files.
+
 ## Scope today
 
 Terminals and multi-machine continuity take priority over breadth of tooling. A file tree, lightweight edits, diffs and checks help answer questions about running work. A general IDE extension platform, a parallel phone UI and a second set of project-management features would each need evidence that they improve the everyday workflow enough to justify their cost.
