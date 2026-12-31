@@ -2,6 +2,7 @@
 
 import asyncio
 import re
+import shutil
 
 from playwright.async_api import async_playwright, expect
 
@@ -148,6 +149,49 @@ async def long_titles(pg, root):
     await expect(preview).to_be_focused()
 
 
+async def foreground(pg, root):
+    project = root / "demo"
+    project.mkdir()
+    # Stand-ins exercise real foreground process changes without a model account.
+    for program in ("codex", "vi"):
+        shutil.copy("/bin/cat", project / program)
+    socket = root / "left" / "host.sock"
+    sid = await launch_terminal(socket, "Terminal 7", "sh", cwd=project)
+    peer = await launch_terminal(socket, "终端 8", "sh", cwd=project)
+    await pg.reload()
+    await select_session(pg, sid, host="B")
+    tab = pg.locator("#terminalTabs .selected [role=tab]")
+    row = session_button(pg, sid, "B")
+    await expect(tab.locator("bdi")).to_have_text("demo")
+    for program, glyph in (("codex", "codex"), ("vi", "vim")):
+        await pg.keyboard.type("./" + program)
+        await pg.keyboard.press("Enter")
+        await expect(tab).to_contain_text(program, timeout=15000)
+        for button in (tab, row):
+            await expect(button.locator(f'[data-program="{glyph}"]')).to_be_visible()
+        await pg.keyboard.press("Control+d")
+        await expect(tab).to_have_text("demo", timeout=15000)
+        await expect(row.locator(".tile")).to_be_visible()
+    await tab.press("F2")
+    field = pg.locator("#terminalTabs .rowRename input")
+    await expect(field).to_have_value("Terminal 7")
+    await field.press("Escape")
+    await select_session(pg, peer, host="B")
+    await expect(tab).to_have_text("demo · #8")
+    await expect(pg.locator("#terminalTabs")).to_contain_text("demo · #7")
+    await pg.keyboard.type("./codex")
+    await pg.keyboard.press("Enter")
+    await expect(tab).to_have_text("demo · codex", timeout=15000)
+    await pg.click("#byWorkspace")
+    entry = pg.locator(".workspaceSession").filter(has_text="终端 8")
+    mark = entry.locator('[data-program="codex"]')
+    await expect(mark).to_be_visible()
+    bounds = await mark.bounding_box()
+    assert (
+        bounds["x"] + bounds["width"] < (await entry.locator("b").bounding_box())["x"]
+    )
+
+
 async def main():
     async with (
         paired_ade("B", "C") as (root, _),
@@ -171,6 +215,7 @@ async def main():
             ids.append(sid)
         await check(pg, *ids)
         await long_titles(pg, root)
+        await foreground(pg, root)
         assert not errors, errors
 
 

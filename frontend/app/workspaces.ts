@@ -1,6 +1,7 @@
 import { ensureSelection } from "../workspace/model.ts";
 import {
   isAgent,
+  isHostTerminal,
   isResource,
   paneKey,
   samePane,
@@ -18,6 +19,7 @@ import { deniedHosts, displayHost, machine } from "./machines.ts";
 import { terminalActivity, workInfo } from "./overview.ts";
 import { routeName } from "./session-list.ts";
 import { filterSessions, sessionActions } from "./sessions.ts";
+import { paintProgram, programIcon } from "./program-icon.ts";
 import { terminalHint, terminalHost } from "./terminal-identity.ts";
 import {
   appendWorkspaceTab,
@@ -243,6 +245,7 @@ function workspaceRow(target) {
   row.className = "workspaceSession";
   const open = element("button", "", row);
   open.draggable = !small.matches;
+  element("i", "", open).className = "programIcon";
   const title = element("b", "", open),
     detail = element("small", "", open);
   open.ondragstart = (e) => {
@@ -405,6 +408,7 @@ export function renderWorkspaces({ primeGit = true } = {}) {
     row.classList.toggle("active", samePane(t, currentTarget()));
     row.classList.toggle("opened", opened.has(key));
     const info = workInfo?.(t);
+    paintProgram(open.querySelector(".programIcon"), programIcon(isHostTerminal(t) && info?.program || ""));
     row.dataset.state = info?.state || "";
     if (small.matches) item.status.textContent = info?.progressLabel || "";
     const name = info?.conversation || t.label;

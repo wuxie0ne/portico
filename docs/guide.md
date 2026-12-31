@@ -35,7 +35,11 @@ Two clients can type into the same terminal. Their keystrokes can interleave. [C
 
 Two terminals called **deploy** may both be running in a directory called `dist`. Look for a distinguishing path such as `api/dist` or `web/dist`. If they share the directory too, use the short ID shown beside the name. Type it directly in **Quick switch**. These hints adapt as sessions change. Renaming a terminal or a tab starts with its saved name.
 
-Portico saves a name such as **Terminal 1** on the host using the first unused number across listed hosts. In a split, the pane header shows the host and saved name first, then the directory if space permits. A single pane can show the folder and program when its tab already shows the name. Drag a pane title to move it.
+Portico saves a name such as **Terminal 1** on the host using the first unused number across listed hosts. Tabs with a default name such as **Terminal 1** or **终端 1** show the current folder and foreground program when available. If two tabs would look alike, look for the session number. Rename a tab to keep a fixed title. A split tab follows its first populated pane.
+
+The sidebar and tab strip use a hexagonal prompt for Codex, a green diamond for Vi and Vim, and sparkles for other recognized agent programs such as Claude and Pi. These icons follow the foreground process reported by the host. The activity dot still shows progress.
+
+In a split, the pane header shows the host and saved name first, then the directory if space permits. A single pane can show the folder and program when its tab already shows the name. Drag a pane title to move it.
 
 Click the terminal or the empty part of its title bar to type there. Dragging a divider keeps keyboard focus. Only the focused writable Ghostty terminal shows a cursor. An application can still hide it or choose a steady cursor. Opening search, drafting a message or leaving the browser hides the terminal cursor until focus returns.
 
@@ -45,7 +49,7 @@ When two hosts share a name, check the host ID beside the label. When two [manag
 
 - **Check several terminals** in **Overview**. Filter by activity and group by host, workspace or priority. On desktop, use the eye button to inspect the last output. Esc inside the preview returns to its button. Open a terminal, then reopen Overview from that terminal to resume the filtered list. If the row no longer matches, focus returns to the filter.
 - **Reorder sessions** on desktop by dragging a row above or below another on the same host. The insertion line shows where it will land. In the session menu, choose **Move to top**, **Move up** or **Move down**. The host stores the order for all clients. A session's panes move together. New sessions can still appear above a session moved to the top.
-- **Find** a session by its saved name, working directory or conversation title. When a recognized agent such as Codex or Pi publishes a title, the first line shows it and the second keeps the folder, program and saved name. The title comes from the foreground program's terminal title or status report and may depend on its settings. Without a title, the first line shows the folder and program as usual. Hover for more detail.
+- **Find** a session by its saved name, working directory or conversation title. The host list normally shows the folder and foreground program above the saved name. Hover for more detail.
 - **Rename** by clicking a pane title or choosing **Rename** in the session menu. Press Enter to save or Esc to cancel. Program titles sent over OSC 0/2 do not rename the session.
 
 When several entries share the same folder and program, the host list puts their saved names first. Right-click the sidebar or use **Refresh sessions** in the command palette to update the list.

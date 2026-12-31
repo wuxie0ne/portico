@@ -19,6 +19,7 @@ import { createSession, endTerminal, rememberClosedView } from "./sessions.ts";
 import { mac } from "./shortcuts.ts";
 import { tabPreview } from "./tab-preview.ts";
 import { terminalCache } from "./terminal-cache.ts";
+import { paintProgram, programIcon } from "./program-icon.ts";
 import { terminalHint } from "./terminal-identity.ts";
 import { localizeResources } from "./views.ts";
 import {
@@ -392,6 +393,7 @@ function requestTabClose(tab) {
 function buildTab(tab) {
   const row = (tab.row = element("div", "", tabStrip));
   const button = (tab.button = element("button", "", row));
+  element("i", "", button).className = "programIcon";
   element("bdi", "", button);
   element("small", "", button);
   button.id = "terminalTab" + ++nextTabID;
@@ -472,16 +474,26 @@ function buildTab(tab) {
 export function renderTabs() {
   if (!layoutReady) return;
   let anchor: HTMLElement | null | undefined;
-  terminalTabs.forEach((tab, index) => {
+  const counts = new Map<string, number>();
+  const captions = terminalTabs.map((tab) => {
+    const leaves = tabLeaves(tab.layout);
+    const targets = leaves.map((item) => item.target).filter(Boolean);
+    const target = targets[0];
+    const info = isHostTerminal(target) && workInfo?.(target);
+    const saved = tabTitle(tab, target);
+    const automatic = !tab.name && info?.work && /^(Terminal|终端) [1-9]\d*$/.test(saved);
+    const title = automatic ? info.work : saved;
+    counts.set(title, (counts.get(title) || 0) + 1);
+    return { tab, leaves, targets, saved, title, automatic, glyph: programIcon(info?.program) };
+  });
+  captions.forEach(({ tab, leaves, targets, saved, title, automatic, glyph }, index) => {
     if (!tab.row) buildTab(tab);
     const { row, button, close } = tab;
     const selected = tab === selectedTab;
-    const leaves = tabLeaves(tab.layout);
-    const targets = leaves.map((item) => item.target).filter(Boolean);
-    const title = tabTitle(tab, targets[0]);
     const hint = tab.name ? "" : isHostTerminal(targets[0]) ? terminalHint(targets[0]) :
       isAgent(targets[0]) ? workInfo?.(targets[0])?.hostHint : "";
-    const suffix = hint ? " · " + hint : "";
+    const number = automatic && counts.get(title)! > 1 ? "#" + saved.split(" ")[1] : "";
+    const suffix = [number, hint].filter(Boolean).map(text => " · " + text).join("");
     const caption = title + suffix;
     if (selected) {
       $("#terminalPanel").classList.toggle(
@@ -494,9 +506,10 @@ export function renderTabs() {
       records.some((record) => record.state === key),
     );
     const status = records.find((record) => record.state === state)?.status;
-    const [name, context] = button.children;
+    const [mark, name, context] = button.children;
     if (anchor === undefined &&
-        (name.textContent !== title || context.textContent !== suffix || !!row.dataset.state !== !!state))
+        (name.textContent !== title || context.textContent !== suffix ||
+          (mark.dataset.program || "") !== glyph || !!row.dataset.state !== !!state))
       anchor = visibleTabAnchor();
     row.dataset.state = state || "";
     if (leaves.length > 1) row.dataset.panes = leaves.length;
@@ -504,6 +517,7 @@ export function renderTabs() {
     row.classList.toggle("selected", selected);
     button.setAttribute("aria-selected", selected);
     button.tabIndex = close.tabIndex = selected ? 0 : -1;
+    paintProgram(mark, glyph);
     setCompactLabel(name, title);
     setCompactLabel(context, suffix);
     button.setAttribute("aria-description", tabPreview.description(targets));

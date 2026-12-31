@@ -22,6 +22,7 @@ import { list, renderSessionTree } from "./session-list.ts";
 import { terminalSnapshot } from "./sessions.ts";
 import { renderTabs, workspaceOf } from "./tabs.ts";
 import { ade } from "./tasks.ts";
+import { paintProgram, programIcon } from "./program-icon.ts";
 import { refreshTerminalHints, terminalHint, terminalHost } from "./terminal-identity.ts";
 import { refreshTerminalSize } from "./terminal-tools.ts";
 import { nextWaitingPane, triage } from "./triage.ts";
@@ -78,6 +79,7 @@ export function initOverview() {
         );
       return {
         ...item,
+        program: name,
         block: clean(item.block),
         records,
         state: records[0]?.state || "unknown",
@@ -171,6 +173,7 @@ export function initOverview() {
         const item = rows?.get(el.dataset.block);
         const records = item?.records || [];
         const btn = el.querySelector<HTMLButtonElement>("button[data-session]");
+        paintProgram(btn.querySelector(".programIcon"), programIcon(item?.program));
         const { label, detail } = btn.dataset;
         const check = ade?.checkFor(item);
         const hint = terminalHint(item, true);

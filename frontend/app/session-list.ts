@@ -36,6 +36,7 @@ function createSessionRow(box, host, session, block) {
   row.classList.toggle("active", samePane(target, currentTarget()));
   btn.dataset.session = session.session_id;
   element("i", "", btn).className = "tile";
+  element("i", "", btn).className = "programIcon";
   element("b", "", btn);
   element("small", "", btn);
   element("span", "", btn).className = "activity";
