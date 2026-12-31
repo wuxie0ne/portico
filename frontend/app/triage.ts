@@ -1,4 +1,6 @@
 import { isAgent, samePane } from "../workspace/target.ts";
+import { bindSignal } from "./alerts.ts";
+import { programIcon } from "./program-icon.ts";
 import { agents } from "./agents.ts";
 import { checkPeek } from "./check-peek.ts";
 import { setCompactLabel } from "./compact-label.ts";
@@ -132,7 +134,10 @@ export function initTriage() {
       const item = urgent[0];
       const host = alert?.source.host || item?.host || task?.targets[0]?.host;
       row.dataset.state = group.state;
-      hostBadge(badge, host && machine(host));
+      // A grouped task has no single pane to acknowledge.
+      const paneTarget = !multiple && !alert ? item : undefined;
+      bindSignal(row, paneTarget);
+      hostBadge(badge, host && machine(host), programIcon(paneTarget?.program));
       name.textContent = [title, multiple].filter(Boolean).join(" · ");
       const pane = item?.session;
       const context = [

@@ -1,6 +1,8 @@
 import { isAgent, isHostTerminal, samePane, validTarget, type Target } from "../workspace/target.ts";
 import { agents } from "./agents.ts";
+import { bindSignal } from "./alerts.ts";
 import { login } from "./auth.ts";
+import { setCompactLabel } from "./compact-label.ts";
 import { $, element, icon, storedJSON } from "./dom.ts";
 import { setMessage, tr } from "./i18n.ts";
 import { syncInspectorActions } from "./inspector.ts";
@@ -27,7 +29,17 @@ export function sessionHeading(button: HTMLElement) {
   heading.className = "sessionHeading";
   const number = element("span", "", heading);
   number.className = "sessionNumber";
-  return { number, title: element("b", "", heading) };
+  element("b", "", heading);
+  element("small", "", button);
+  return number;
+}
+
+// Keep both sidebar groupings on the same per-pane signal as a tab leaf.
+// The activity label is still useful after a completion has been read.
+export function paintSessionRow(button: HTMLElement, target: Target | undefined, name: string, detail: string) {
+  bindSignal(button, target);
+  setCompactLabel(button.querySelector("b"), name);
+  setCompactLabel(button.querySelector("small"), detail);
 }
 
 function createSessionRow(box, host, session, block) {
@@ -46,7 +58,6 @@ function createSessionRow(box, host, session, block) {
   btn.dataset.session = session.session_id;
   element("i", "", btn).className = "tile";
   sessionHeading(btn);
-  element("small", "", btn);
   element("span", "", btn).className = "activity";
   const menu = element("button", "", row);
   menu.dataset.msgTitle = "管理会话";
@@ -261,6 +272,7 @@ export function drawRecent() {
       button.onclick = () => visitPane(button.target);
     }
     button.target = target;
+    bindSignal(button, target);
     const name = routeName(target);
     if (button.textContent !== name) button.textContent = name;
     button.title = tr("重新打开关闭的视图") + " · " + name;

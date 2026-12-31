@@ -1,10 +1,9 @@
-import { bindSignal, resetSignals, soundEnabled, updateSignal } from "./alerts.ts";
+import { resetSignals, soundEnabled, updateSignal } from "./alerts.ts";
 import { isAgent, isResource, paneKey, samePane } from "../workspace/target.ts";
 import { agents as agentsApi } from "./agents.ts";
 import { form, login } from "./auth.ts";
 import { notifyWorkChanged } from "./changes.ts";
 import { updateQuick } from "./commands.ts";
-import { setCompactLabel } from "./compact-label.ts";
 import { $, bindRefresh, element, icon, localKey, storedJSON } from "./dom.ts";
 import { setMessage, tr } from "./i18n.ts";
 import {
@@ -19,7 +18,7 @@ import {
   setHostDenied,
   syncFleet,
 } from "./machines.ts";
-import { list, paneLabel, renderSessionTree } from "./session-list.ts";
+import { list, paintSessionRow, paneLabel, renderSessionTree } from "./session-list.ts";
 import { terminalSnapshot } from "./sessions.ts";
 import { renderTabs, workspaceOf } from "./tabs.ts";
 import { ade } from "./tasks.ts";
@@ -171,7 +170,6 @@ export function initOverview() {
         const records = item?.records || [];
         const btn = el.querySelector<HTMLButtonElement>("button[data-session]");
         hostBadge(btn.querySelector(".tile"), machine(host), programIcon(item?.program));
-        bindSignal(btn.querySelector(".tile"), item);
         const { label, detail } = btn.dataset;
         const check = ade?.checkFor(item);
         const hint = terminalHint(item, true);
@@ -180,8 +178,7 @@ export function initOverview() {
         const heading = check?.name || (automatic ? work || tr("终端") : label);
         const description = check ? check.cwd || (automatic ? "" : label) :
           hint || (!automatic && work && work !== heading ? work : "");
-        setCompactLabel(btn.querySelector("b"), heading);
-        setCompactLabel(btn.querySelector("small"), description);
+        paintSessionRow(btn, item, heading, description);
         btn.dataset.cwd = item?.cwd || "";
         const tooltip = [
           hint,

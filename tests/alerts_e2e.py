@@ -37,6 +37,24 @@ async def run(case, browser, root, path):
     def advance(n):
         (root / f"worker-{n}" / "next").touch()
 
+    async def check_sidebar(pg, selector):
+        # Each sidebar entry is one leaf, even when it belongs to a split tab.
+        style = """el => {
+            const dot = getComputedStyle(el, "::before");
+            return [dot.backgroundColor, dot.animationName];
+        }"""
+        for n in range(4):
+            row = pg.locator(selector).filter(
+                has=pg.locator(".sessionHeading b", has_text=f"worker-{n}")
+            )
+            row = row.locator("button").first
+            await expect(row).to_be_visible()
+            leaf = pg.locator("#terminalTabs .signalSlot").nth(n)
+            state = await leaf.get_attribute("data-signal")
+            await expect(row).to_have_attribute("data-signal", state)
+            if state:
+                assert await row.evaluate(style) == await leaf.evaluate(style)
+
     errors = []
     async with await browser.new_context(
         viewport={"width": 1640, "height": 840}
@@ -100,22 +118,39 @@ async def run(case, browser, root, path):
             1408,
         ]
         await other.close()
+        await check_sidebar(pg, "#hosts .paneRow")
+        for n in (1, 2):
+            entry = pg.locator(".attentionRow").filter(has_text=f"worker-{n}")
+            await expect(entry).to_have_attribute(
+                "data-signal", await dots.nth(n).get_attribute("data-signal")
+            )
+        await pg.click("#byWorkspace")
+        await check_sidebar(pg, ".workspaceSession")
         assert (
             await strip.locator("[role=tab]").evaluate_all(
                 "els=>els.map(e=>e.offsetWidth)"
             )
             == before
         )
-        await strip.locator("[role=tab]").last.click()
+        await (
+            pg.locator(".workspaceSession")
+            .filter(has_text="worker-3")
+            .locator("button")
+            .first.click()
+        )
         await expect(dots.last).to_have_attribute("data-signal", "")
         await strip.locator("[role=tab]").first.click()
         await expect(strip.locator(".pulsing")).to_have_count(2)
         await expect(strip.locator('[data-signal="error"]')).to_have_count(1)
+        await check_sidebar(pg, ".workspaceSession")
+        await pg.click("#byHost")
+        await check_sidebar(pg, "#hosts .paneRow")
         await pg.click("#machineOpen")
         await pg.locator("#alertSettings").scroll_into_view_if_needed()
         await pg.uncheck("#alert-visual")
         await pg.click("#machineClose")
         await expect(strip.locator(".pulsing")).to_have_count(0)
+        await check_sidebar(pg, "#hosts .paneRow")
         await pg.reload()
         await expect(strip.locator(".signalSlot")).to_have_count(4)
         await expect(strip.locator(".pulsing")).to_have_count(0)
@@ -131,6 +166,7 @@ async def run(case, browser, root, path):
         await pg.emulate_media(reduced_motion="reduce")
         advance(2)
         await expect(dots.nth(2)).to_have_attribute("data-signal", "working")
+        await check_sidebar(pg, "#hosts .paneRow")
         advance(2)
         await expect(dots.nth(2)).to_have_attribute("data-signal", "done")
         assert (

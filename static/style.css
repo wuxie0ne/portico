@@ -447,6 +447,7 @@ section p {
   padding: 7px;
 }
 .paneRow {
+  position: relative;
   border-radius: 6px;
   gap: 0;
   padding-right: 3px;
@@ -564,11 +565,11 @@ nav b {
 }
 .workspaceSession > button:first-child:has(> [data-program]) {
   position: relative;
-  padding-left: 26px;
+  --label-start: 38px;
 }
 .workspaceSession .programIcon {
   position: absolute;
-  left: 4px;
+  left: 16px;
 }
 .hostBadge {
   display: inline-grid;
@@ -3228,9 +3229,6 @@ mark.diffWord {
   margin: 4px 6px;
 }
 
-.paneRow {
-  position: relative;
-}
 .rowRename {
   position: absolute;
   inset: 2px;
@@ -4106,9 +4104,7 @@ nav [data-part="historyBottom"] {
 .signalSlot[data-signal="working"] { --cue: var(--accent); }
 .signalSlot[data-signal="done"] { --cue: var(--green); }
 .tabMap .signalSlot { --empty: color-mix(in srgb, var(--sub) 44%, transparent); }
-:is(.tile, .paneGlyph).signalSlot { position: relative; }
-.tabMap.signalSlot::before, .tabMap .signalSlot::before,
-:is(.tile, .paneGlyph).signalSlot:not([data-signal=""], [data-signal="working"])::before {
+.signalSlot::before {
   content: "";
   width: 6px;
   height: 6px;
@@ -4120,15 +4116,33 @@ nav [data-part="historyBottom"] {
 /* Even four consecutive splits on one axis fit the same 22px slot. */
 [data-panes="4"] .tabMap, [data-panes="4"] .tabMap span { gap: 1px; }
 [data-panes="4"] .tabMap .signalSlot::before { width: 4.5px; height: 4.5px; }
-:is(.tile, .paneGlyph).signalSlot::before {
+/* The two lists reserve the same leading space even when a dot clears. */
+#sessionSidebar button.signalSlot {
+  position: relative;
+  padding-left: var(--label-start, 18px);
+}
+#sessionSidebar button.signalSlot::before {
+  position: absolute;
+  left: 6px;
+  top: calc(50% - 3px);
+}
+.workspaceSession.opened { --empty: var(--rule); }
+.agentRow i.signalSlot {
+  display: grid;
+  width: 7px;
+  flex: none;
+  place-items: center;
+}
+.paneGlyph.signalSlot { position: relative; }
+.paneGlyph.signalSlot::before {
   position: absolute;
   top: -2px;
   right: -2px;
   box-shadow: 0 0 0 1.5px var(--bg);
 }
-.agentRow i.signalSlot { background: var(--cue, var(--sub)); }
+.paneGlyph.signalSlot:is([data-signal=""], [data-signal="working"])::before { content: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .signalSlot.pulsing::before, .agentRow i.signalSlot.pulsing {
+  .signalSlot.pulsing::before {
     animation: signalPulse 1.5s ease-in-out var(--delay) 10;
   }
 }
@@ -4301,32 +4315,6 @@ aside:has(#workspaceList:not([hidden])) #recent {
   position: relative;
   margin: 2px 0 2px 10px;
   border-radius: 8px;
-  padding-left: 15px;
-}
-.workspaceSession::before {
-  content: "";
-  position: absolute;
-  left: 7px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--rule);
-}
-.workspaceSession.opened::before {
-  background: var(--sub);
-}
-.workspaceSession.active::before,
-.workspaceSession[data-state="working"]::before {
-  background: var(--accent);
-}
-.workspaceSession[data-state="blocked"]::before {
-  background: var(--amber);
-}
-.workspaceSession[data-state="error"]::before {
-  background: var(--danger);
-}
-.workspaceSession[data-state="done"]::before {
-  background: var(--green);
 }
 .workspaceSession:hover {
   background: var(--hover);

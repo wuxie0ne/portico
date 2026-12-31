@@ -10,14 +10,13 @@ import {
 } from "../workspace/target.ts";
 import { agents } from "./agents.ts";
 import { form } from "./auth.ts";
-import { setCompactLabel } from "./compact-label.ts";
 import { $, addSelectedContent, element, icon } from "./dom.ts";
 import { gitStatus } from "./git-status.ts";
 import { tr } from "./i18n.ts";
 import { bindLayoutPresets } from "./layout-presets.ts";
 import { deniedHosts, displayHost, machine } from "./machines.ts";
 import { terminalActivity, workInfo } from "./overview.ts";
-import { routeName, sessionHeading, sessionNumber } from "./session-list.ts";
+import { paintSessionRow, routeName, sessionHeading, sessionNumber } from "./session-list.ts";
 import { filterSessions, sessionActions } from "./sessions.ts";
 import { paintProgram, programIcon } from "./program-icon.ts";
 import { defaultTerminalName, terminalHint, terminalHost } from "./terminal-identity.ts";
@@ -246,8 +245,7 @@ function workspaceRow(target) {
   const open = element("button", "", row);
   open.draggable = !small.matches;
   element("i", "", open).className = "programIcon";
-  const { number, title } = sessionHeading(open);
-  const detail = element("small", "", open);
+  const number = sessionHeading(open);
   open.ondragstart = (e) => {
     movingSession = target;
     e.dataTransfer.effectAllowed = "move";
@@ -269,7 +267,7 @@ function workspaceRow(target) {
   contextActions(row, () => sessionActions(row, more, { target }), more);
   const status = element("span", "", open);
   status.className = "phoneState";
-  return { row, open, number, title, detail, target, more, status };
+  return { row, open, number, target, more, status };
 }
 
 // Use one membership snapshot for the sidebar and Git badges. An inspector
@@ -399,7 +397,7 @@ export function renderWorkspaces({ primeGit = true } = {}) {
     const item = groupedRows.get(key) ?? workspaceRow(t);
     groupedRows.set(key, item);
     seen.add(key);
-    const { row, open, title, detail, target } = item;
+    const { row, open, target } = item;
     item.more.title = tr(isResource(t) ? "管理视图" : "管理会话");
     item.more.setAttribute("aria-label", item.more.title);
     target.label = t.label;
@@ -428,8 +426,7 @@ export function renderWorkspaces({ primeGit = true } = {}) {
       .join(" · ");
     const number = terminal ? sessionNumber(t) : "";
     if (item.number.textContent !== number) item.number.textContent = number;
-    setCompactLabel(title, name);
-    setCompactLabel(detail, description);
+    paintSessionRow(open, t, name, description);
     const caption = [number, name, description, small.matches && item.status.textContent].filter(Boolean).join(" ");
     if (open.ariaLabel !== caption) open.ariaLabel = caption;
     open.title = [routeName(t), tab && tr("标签页") + " · " + tab, info?.status]

@@ -94,7 +94,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.agentRow i,
 .agentMeta strong::before {
   content: "";
   width: 7px;
@@ -103,16 +102,16 @@
   border-radius: 50%;
   background: var(--indicator, var(--sub));
 }
-:is(.agentRow, .agentMeta)[data-state="idle"] {
+.agentMeta[data-state="idle"] {
   --indicator: var(--green);
 }
-:is(.agentRow, .agentMeta):is([data-state="starting"], [data-state="running"]) {
+.agentMeta:is([data-state="starting"], [data-state="running"]) {
   --indicator: var(--accent);
 }
-:is(.agentRow, .agentMeta)[data-state="waiting"] {
+.agentMeta[data-state="waiting"] {
   --indicator: var(--amber);
 }
-:is(.agentRow, .agentMeta)[data-state="failed"] {
+.agentMeta[data-state="failed"] {
   --indicator: var(--danger);
 }
 .agentHistory summary {
