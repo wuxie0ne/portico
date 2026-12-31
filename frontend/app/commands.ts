@@ -629,6 +629,10 @@ export function initCommands() {
       const query = input.value.slice(prefix.length);
       const opened = openFileEntries();
       const editors = prefix ? [] : editorRows(opened);
+      // A pane already in this tab cannot fill another split. Keep explicit
+      // navigation commands available even when the destination is empty.
+      const occupied = !small.matches && page === "panes" && panels.size > 1 && !currentTarget()
+        ? new Set([...panels].filter(p => p.target).map(p => paneKey(p.target))) : null;
       modes.hidden = editorsOnly;
       dialog.classList.toggle("editorList", editorsOnly);
       modes.querySelector('[data-mode=""]').textContent = tr(opened.length ? "全部" : "会话");
@@ -651,6 +655,7 @@ export function initCommands() {
       const terms = files ? [] : searchTerms(query);
       rows = matches?.rows ?? (history ? prompts() : actions ? commands(terms, opened.length)
         : editorsOnly ? editors : sessions().concat(editors)).filter((row) => {
+        if (occupied && row.target && occupied.has(paneKey(row.target))) return false;
         if (apps && !row.programs.length) return false;
         if (attention && !["blocked", "error"].includes(row.state)) return false;
         return matchesSearch(terms, apps ? row.programs : row.text);
@@ -659,7 +664,9 @@ export function initCommands() {
         const last = previous(rows);
         if (last) {
           rows.splice(rows.indexOf(last), 1);
-          rows.unshift({ ...last, hint: tr("上一个窗格"), run: () => visitPrevious(last) });
+          // Promote the result without replacing its normal open action.
+          // Only the Previous pane command should force navigation.
+          rows.unshift({ ...last, hint: tr("上一个窗格") });
         }
       }
       $("#quickEmpty").hidden = !!rows.length || !!matches?.waiting;

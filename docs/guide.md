@@ -75,7 +75,7 @@ While you choose a session, live updates keep surviving results in place. If the
 | Files | `#` | [Files in the current Git repository](files.md#find-a-file-by-name) on desktop |
 | Command history | `%` | Recent prompt lines in desktop Ghostty scrollback when available |
 
-With an empty search, the previous pane appears first when available. Press Enter to return to it. Use ↑ and ↓ to select another result or Esc to cancel. If a selected result disappears during an update, choose again before pressing Enter. Opening a terminal keeps the page input setting.
+With an empty search, the previous pane appears first when available. Press Enter to return to it. In an empty desktop split, choosing a session fills that split, even for the first result. Sessions already visible in the same tab are omitted. Use ↑ and ↓ to select another result or Esc to cancel. If a selected result disappears during an update, choose again before pressing Enter. Opening a terminal keeps the page input setting.
 
 ### Customize keyboard shortcuts
 
@@ -97,7 +97,7 @@ Put a web server and its logs side by side in a **Development** workspace and ke
 
 A terminal, conversation or resource can sit beside any other kind of pane. Opening the same terminal again takes you to its existing view.
 
-To put an existing log stream beside a build, open the build and drag the log session from either sidebar view to the right edge of the build pane. Release when **Split right** appears. You can also click **Split left and right** on the tab bar, then click the log session to fill the empty pane. This works even if the logs are already open in another tab.
+To put an existing log stream beside a build, open the build and drag the log session from either sidebar view to the right edge of the build pane. Release when **Split right** appears. You can also click **Split left and right** on the tab bar, then choose **Find a session** in the empty pane and select the logs, or click the log session in the sidebar. This works even if the logs are already open in another tab.
 
 | On desktop | Result |
 | --- | --- |

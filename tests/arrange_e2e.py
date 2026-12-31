@@ -298,6 +298,21 @@ async def menu_actions(pg, ids):
     await part(pg, "paneMenu").click()
     await pg.keyboard.press("Escape")
     await expect(part(pg, "paneMenu")).to_be_focused()
+    # Find a session promotes the previous pane when the query is empty.
+    # Clicking that result must place it just like a filtered match.
+    await pane_action(pg, "Move to new tab")
+    await layout(pg, "tests")
+    await pg.click("#splitX")
+    await part(pg, "choose").click()
+    await expect(pg.locator("#quickQuery")).to_have_value("")
+    results = pg.locator("#quickResults [role=option]")
+    await expect(results.filter(has_text="tests")).to_have_count(0)
+    await expect(results.first).to_contain_text("build")
+    await expect(results.first).to_contain_text("Previous pane")
+    await results.first.click()
+    await ready(pg, ids["build"], False)
+    await layout(pg, "tests", "build")
+    await expect(tabs).to_have_count(1)
     print("Keyboard placement, pane actions, cancellation, merge and focus OK")
 
 
@@ -314,7 +329,7 @@ async def transfer(pg, ids):
     await expect(panes).to_have_count(1)
     # The split name "tests" also appears in the build session's details.
     row = pg.locator(".workspaceSession").get_by_role(
-        "button", name=re.compile(r"^tests\b")
+        "button", name=re.compile(r"^#\d+ tests\b")
     )
     await drag(pg, row, panes.first, "Fill pane")
     confirmation = pg.get_by_role("alertdialog")
