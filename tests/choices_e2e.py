@@ -153,21 +153,17 @@ async def peer_update(browser, pg):
 
 async def file_hosts(pg):
     await pg.locator("#filesButton").click()
-    picker = pg.locator("#fileHost")
-    await picker.press("Space")
-    selected = picker.locator(":scope > option:checked")
-    await expect(selected).to_be_focused()
+    address = pg.locator("article.focused [data-file=target]")
+    await address.focus()
     await pg.evaluate("updateFileHosts()")
-    await expect(selected).to_be_focused()
+    await expect(address).to_be_focused()
     await pg.evaluate("""() => {
       machine("studio").label = "Renamed";
       updateFileHosts();
     }""")
-    await expect(selected).to_have_text("Renamed")
-    await expect(selected).to_be_focused()
-    await pg.keyboard.press("Escape")
-    await expect(picker).to_be_focused()
-    await pg.locator("#inspectorClose").click()
+    await expect(address).to_be_focused()
+    await expect(pg.locator("#fileHost")).to_have_count(0)
+    await pg.locator("article.focused [data-part=closePane]").click()
 
 
 async def same_names(pg, peer, root):
@@ -219,8 +215,8 @@ async def same_names(pg, peer, root):
         await expect_suffix(row.locator("b"), label.split()[-1])
     await pg.keyboard.press("Escape")
     await pg.click("#filesButton")
-    await expect(pg.locator("#fileHost option")).to_have_text(labels)
-    await pg.locator("#inspectorClose").click()
+    await expect(pg.locator("article.focused .paneHost")).to_have_text(labels[1])
+    await pg.locator("article.focused [data-part=closePane]").click()
 
     async def rename(label):
         await peer.evaluate(

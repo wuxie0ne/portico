@@ -16,20 +16,25 @@ async def narrow_folder(pg, root):
     base = root / ("project-" * 8) / "发布"
     base.mkdir(parents=True)
     await sign_in(pg, "zh-CN")
-    await pg.tap("#filesButton")
-    await pg.fill("#target", str(base))
-    await pg.press("#target", "Enter")
-    await expect(pg.locator("#target")).to_have_attribute("title", str(base))
-    await pg.tap("#mkdir")
-    await expect(pg.locator("#folderSource")).to_have_text(f"Studio · {base}")
-    assert await pg.locator("#newFolder").evaluate(
+    if await pg.locator("article.focused .phoneBack").is_visible():
+        await pg.locator("article.focused .phoneBack").tap()
+    if not await pg.locator(".filesView").count():
+        await pg.tap("#filesButton")
+    else:
+        await pg.locator("#openViews button").first.tap()
+    await pg.fill("[data-file=target]", str(base))
+    await pg.press("[data-file=target]", "Enter")
+    await expect(pg.locator("[data-file=target]")).to_have_attribute("title", str(base))
+    await pg.tap("[data-file=mkdir]")
+    await expect(pg.locator("[data-file=folderSource]")).to_have_text(f"Studio · {base}")
+    assert await pg.locator("[data-file=newFolder]").evaluate(
         "el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight"
     )
-    for selector in ("#newFolder input", "#folderAccept", "#folderCancel"):
+    for selector in ("[data-file=newFolder] input", "[data-file=folderAccept]", "[data-file=folderCancel]"):
         await expect_reachable(pg.locator(selector), touch=True)
-    await pg.fill("#newFolder input", "draft")
-    await pg.tap("#folderAccept")
-    await expect(pg.locator("#fileTree")).to_contain_text("draft")
+    await pg.fill("[data-file=newFolder] input", "draft")
+    await pg.tap("[data-file=folderAccept]")
+    await expect(pg.locator("[data-file=fileTree]")).to_contain_text("draft")
     assert (base / "draft").is_dir()
 
 
@@ -38,29 +43,29 @@ async def run(pg, root):
     base = root / folder
     await sign_in(pg, "zh-CN")
     await pg.click("#filesButton")
-    await pg.fill("#target", str(root))
-    await pg.press("#target", "Enter")
-    await expect(pg.locator("#target")).to_have_value(str(root))
-    await expect(pg.locator("#mkdir")).to_be_enabled(timeout=15000)
-    tree = pg.locator("#modalBody")
+    await pg.fill("[data-file=target]", str(root))
+    await pg.press("[data-file=target]", "Enter")
+    await expect(pg.locator("[data-file=target]")).to_have_value(str(root))
+    await expect(pg.locator("[data-file=mkdir]")).to_be_enabled(timeout=15000)
+    tree = pg.locator("[data-file=modalBody]")
     before = await tree.bounding_box()
-    await pg.click("#mkdir")
-    await expect(pg.locator("#newFolder input")).to_be_focused()
+    await pg.click("[data-file=mkdir]")
+    await expect(pg.locator("[data-file=newFolder] input")).to_be_focused()
     assert await tree.bounding_box() == before
     await pg.keyboard.press("Escape")
-    await expect(pg.locator("#newFolder")).to_be_hidden()
-    await pg.click("#mkdir")
-    await pg.fill("#newFolder input", folder)
-    await pg.click("#folderAccept")
-    await expect(pg.locator("#result")).to_contain_text("已创建", timeout=12000)
+    await expect(pg.locator("[data-file=newFolder]")).to_be_hidden()
+    await pg.click("[data-file=mkdir]")
+    await pg.fill("[data-file=newFolder] input", folder)
+    await pg.click("[data-file=folderAccept]")
+    await expect(pg.locator("[data-file=result]")).to_contain_text("已创建", timeout=12000)
     assert await tree.bounding_box() == before
-    await pg.fill("#target", str(base))
-    await pg.press("#target", "Enter")
-    await expect(pg.locator("#upload")).to_be_enabled(timeout=15000)
+    await pg.fill("[data-file=target]", str(base))
+    await pg.press("[data-file=target]", "Enter")
+    await expect(pg.locator("[data-file=upload]")).to_be_enabled(timeout=15000)
 
     async def upload(name, data):
         await pg.set_input_files(
-            "#pick",
+            "[data-file=pick]",
             {"name": name, "mimeType": "application/octet-stream", "buffer": data},
         )
 
@@ -118,16 +123,16 @@ async def run(pg, root):
     assert list(base.iterdir()) == [base / "check.bin"]
     print("Local mkdir, upload, conflict and cancellation OK")
     for old, new in [("check.bin", "rename.bin"), ("rename.bin", "check.bin")]:
-        await pg.locator("#fileTree").get_by_text(old, exact=True).click(button="right")
+        await pg.locator("[data-file=fileTree]").get_by_text(old, exact=True).click(button="right")
         await pg.locator("#contextActions").get_by_text("重命名").click()
-        await pg.fill("#newFolder input", new)
-        await pg.click("#folderAccept")
+        await pg.fill("[data-file=newFolder] input", new)
+        await pg.click("[data-file=folderAccept]")
         await (
-            pg.locator("#fileTree").get_by_text(new, exact=True).wait_for(timeout=15000)
+            pg.locator("[data-file=fileTree]").get_by_text(new, exact=True).wait_for(timeout=15000)
         )
     print("Local rename round trip OK")
     await (
-        pg.locator("#fileTree")
+        pg.locator("[data-file=fileTree]")
         .get_by_text("check.bin", exact=True)
         .click(button="right")
     )
@@ -136,7 +141,7 @@ async def run(pg, root):
     await expect(dialog).to_contain_text(str(base / "check.bin"))
     await expect(dialog).to_contain_text("无法撤销")
     await dialog.get_by_text("永久删除", exact=True).click()
-    await expect(pg.locator("#result")).to_contain_text("已永久删除", timeout=15000)
+    await expect(pg.locator("[data-file=result]")).to_contain_text("已永久删除", timeout=15000)
     assert not any(base.iterdir())
     print("Local permanent file removal OK")
     # An empty upload goes directly from the initial acknowledgement to commit.
@@ -151,16 +156,16 @@ async def run(pg, root):
     png = io.BytesIO()
     Image.new("RGB", (57, 18), "blue").save(png, "PNG")
     await upload("preview.png", png.getvalue())
-    await pg.locator("#fileTree").get_by_text("preview.png", exact=True).click()
-    await pg.wait_for_selector("#preview img")
-    assert await pg.eval_on_selector("#preview img", "el=>el.naturalWidth") == 57
+    await pg.locator("[data-file=fileTree]").get_by_text("preview.png", exact=True).click()
+    await pg.wait_for_selector("[data-file=preview] img")
+    assert await pg.eval_on_selector("[data-file=preview] img", "el=>el.naturalWidth") == 57
     print("Local uploaded PNG preview OK")
     await upload("draft.txt", b"original")
     await expect(pg.locator(".transferItem").first).to_contain_text(
         "上传完成", timeout=12000
     )
-    await pg.locator("#fileTree").get_by_text("draft.txt", exact=True).click()
-    editor = pg.locator("#editor .cm-content")
+    await pg.locator("[data-file=fileTree]").get_by_text("draft.txt", exact=True).click()
+    editor = pg.locator("[data-file=editor] .cm-content")
     actions = pg.locator("#contextActions")
     await editor.click(button="right")
     await actions.get_by_text("编辑文件").click()
@@ -178,8 +183,8 @@ async def run(pg, root):
     await pg.click("#machineClose")
     await expect(editor).to_have_text("浏览器草稿")
     await expect(editor).to_have_attribute("aria-label", "File contents")
-    await expect(pg.locator("#fileInfo")).to_contain_text("Unsaved")
-    await expect(pg.locator("#save")).to_have_text("Save")
+    await expect(pg.locator("[data-file=fileInfo]")).to_contain_text("Unsaved")
+    await expect(pg.locator("[data-file=save]")).to_have_text("Save")
     await pg.click("#machineOpen")
     await pg.select_option("#language", "zh-CN")
     await pg.click("#machineClose")
@@ -189,27 +194,27 @@ async def run(pg, root):
         await pg.select_option("#placement", placement)
         await pg.click("#machineClose")
         await expect(editor).to_have_text("浏览器草稿")
-        await expect(pg.locator("#fileTree")).to_be_visible()
-        await pg.locator("#fileTree").get_by_text("preview.png", exact=True).click()
-        await expect(pg.locator("#preview img")).to_be_visible()
-        await pg.locator("#fileTree").get_by_text("draft.txt", exact=True).click()
+        await expect(pg.locator("[data-file=fileTree]")).to_be_visible()
+        await pg.locator("[data-file=fileTree]").get_by_text("preview.png", exact=True).click()
+        await expect(pg.locator("[data-file=preview] img")).to_be_visible()
+        await pg.locator("[data-file=fileTree]").get_by_text("draft.txt", exact=True).click()
         await expect(editor).to_have_text("浏览器草稿")
     print("Top and bottom navigation preserve drafts across tree selections OK")
-    await expect(pg.locator("#fileOrigin")).to_have_text("Studio")
+    await expect(pg.locator("[data-file=fileOrigin]")).to_have_text("Studio")
     (base / "draft.txt").write_text("external")
-    await pg.click("#save")
-    await expect(pg.locator("#diskText")).to_have_text("external", timeout=12000)
+    await pg.click("[data-file=save]")
+    await expect(pg.locator("[data-file=diskText]")).to_have_text("external", timeout=12000)
     await expect(editor).to_have_text("浏览器草稿")
     assert (base / "draft.txt").read_text() == "external"
-    await pg.click("#adopt")
+    await pg.click("[data-file=adopt]")
     await editor.click()
     await pg.keyboard.press("Control+a")
     await pg.keyboard.insert_text("external + 浏览器草稿")
     await pg.keyboard.press("Control+s")
-    await expect(pg.locator("#fileInfo")).to_contain_text("已保存", timeout=12000)
+    await expect(pg.locator("[data-file=fileInfo]")).to_contain_text("已保存", timeout=12000)
     assert (base / "draft.txt").read_text() == "external + 浏览器草稿"
     await expect(pg.locator(".fileTab.dirty")).to_have_count(0)
-    await pg.click("#discard")
+    await pg.click("[data-file=discard]")
     await expect(editor).to_have_text("external + 浏览器草稿", timeout=12000)
     print(
         "Local edit, external write conflict, draft retention, manual merge and reload OK"

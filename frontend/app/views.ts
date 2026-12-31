@@ -2,10 +2,11 @@ import { parentPath } from "../files/paths.ts";
 import { tabLeaves } from "../workspace/layout.ts";
 import { matchesSearch, searchTerms } from "../workspace/session-search.ts";
 import { isResource, isTerminal, paneKey, samePane, validResource } from "../workspace/target.ts";
+import { filesPath } from "./files.ts";
 import { form } from "./auth.ts";
 import { $, element } from "./dom.ts";
 import { tr } from "./i18n.ts";
-import { displayHost, machine } from "./machines.ts";
+import { displayHost, hostBadge, machine } from "./machines.ts";
 import { terminalDirectory, undoNotice } from "./sessions.ts";
 import {
   assignSession,
@@ -30,7 +31,7 @@ import {
 } from "./workspace.ts";
 
 const resourceKinds = {
-  files: ["文件树", "folder"],
+  files: ["文件", "folder"],
   changes: ["Git 变更", "branch"],
   preview: ["文件预览", "eye"],
 };
@@ -39,7 +40,7 @@ const resourceKinds = {
 // terminal targets may ever open the terminal stream or request an input grant.
 export function resourceInfo(t) {
   const { path, kind } = t.view;
-  const cwd = kind === "preview" ? parentPath(path) : path;
+  const cwd = kind === "preview" ? parentPath(path) : kind === "files" ? filesPath(t) : path;
   return { ...t, cwd, session: t.label, records: [], state: "unknown" };
 }
 export function resourceRevision(base, head) {
@@ -55,7 +56,7 @@ export function resourceLabel({ kind, path, base, head }: import("../workspace/t
 export function localizeResources(tabs) {
   for (const tab of tabs)
     for (const { target } of tabLeaves(tab.layout))
-      if (isResource(target)) target.label = resourceLabel(target.view);
+      if (isResource(target) && target.view.kind !== "files") target.label = resourceLabel(target.view);
 }
 export function openResources() {
   const rows = [];
@@ -63,9 +64,12 @@ export function openResources() {
     for (const tab of group.tabs) {
       for (const { target } of tabLeaves(tab.layout)) {
         if (!isResource(target) || !machine(target.host)?.available) continue;
-        const detail = [displayHost(target.host), group.name, target.view.path]
+        const files = target.view.kind === "files";
+        const path = files ? filesPath(target) : target.view.path;
+        const title = target.label || resourceLabel({ ...target.view, path });
+        const detail = [displayHost(target.host), group.name, path]
           .filter(Boolean).join("  /  ");
-        rows.push({ target, detail, text: [target.label, detail, target.host, tab.name] });
+        rows.push({ target, title, detail, text: [title, detail, target.host, tab.name] });
       }
     }
   }
@@ -78,27 +82,29 @@ const phoneViews = new Map();
 export function resourceRows(grouped) {
   const section = $("#openViews");
   section.hidden = true;
-  if (!grouped && !small.matches) return [];
+
   const terms = searchTerms($("#search").value);
   const rows = openResources();
   const live = new Set();
   for (const row of rows) {
     const { target, detail } = row;
     row.hidden = !matchesSearch(terms, row.text);
-    if (grouped || row.hidden) continue;
+    if (grouped || row.hidden || (!small.matches && target.view.kind !== "files")) continue;
     const key = paneKey(target);
     live.add(key);
     let button = phoneViews.get(key);
     if (!button) {
       button = element("button", "", section);
+      element("i", "", button);
       element("b", "", button);
       element("small", "", button);
       phoneViews.set(key, button);
       button.onclick = () => openPane(button.target);
     }
+    hostBadge(button.querySelector("i"), machine(target.host), resourceKinds[target.view.kind][1]);
     button.target = target;
     button.classList.toggle("active", samePane(target, currentTarget()));
-    button.querySelector("b").textContent = target.label;
+    button.querySelector("b").textContent = row.title;
     button.querySelector("small").textContent = detail;
     if (section.children[live.size - 1] !== button)
       section.insertBefore(button, section.children[live.size - 1] || null);
@@ -115,10 +121,24 @@ export function resourceRows(grouped) {
 
 // Keep a useful terminal width. Stack views in a tall side pane and open a
 // tab when another split would leave neither view enough room to work.
-function placeResource(panel, kind) {
+function placeResource(panel, kind, wholeTab) {
   const empty = !active?.target && panels.has(active)
     ? active : [...panels].find((p) => !p.target);
   if (empty || small.matches || panels.size >= 4) return empty;
+  if (wholeTab) {
+    const width = $("#terminalPanel").clientWidth;
+    function minimum(node) {
+      if (!node?.classList.contains("split")) return 300;
+      const left = node.firstElementChild, right = node.lastElementChild;
+      const a = minimum(left), b = minimum(right);
+      if (node.classList.contains("vertical")) return Math.max(a, b);
+      const share = (Number(left.style.flexGrow) || 1) / 2;
+      return Math.max(a / share, b / (1 - share)) + 10;
+    }
+    const size = Math.max(300, width * 0.3);
+    if (width - size < minimum($("#terminalPanel").firstElementChild)) return;
+    return splitPane(panel, "horizontal", false, false, 2 * (1 - size / width), true);
+  }
   const { width, height } = panel.root.getBoundingClientRect();
   const files = kind === "files";
   const tree = panel.target?.view?.kind === "files";
@@ -137,17 +157,17 @@ export function resourceTarget(host, kind, path, base, head) {
   const view = { kind, path, base, head };
   return {
     host, session_id: "view:" + id, block_id: id,
-    label: resourceLabel(view), view,
+    label: kind === "files" ? "" : resourceLabel(view), view,
   };
 }
-export function openResource(panel, kind, path, host = panel?.target?.host, base?, head?) {
+export function openResource(panel, kind, path, host = panel?.target?.host, base?, head?, wholeTab = false) {
   if (!layoutReady || !form.hidden || !panels.has(panel) || !machine(host)?.files)
     return;
   if (!validResource(kind, path, base, head))
     return undoNotice(tr("无法打开此路径"), null, 3500);
   // Focus the same file in this workspace without replacing any other
   // user's view, in-progress editor, terminal, or pending permission request.
-  for (const tab of terminalTabs) {
+  if (kind !== "files") for (const tab of terminalTabs) {
     for (const { target } of tabLeaves(tab.layout)) {
       if (isResource(target) && target.host === host &&
           target.view.kind === kind && target.view.path === path &&
@@ -157,7 +177,7 @@ export function openResource(panel, kind, path, host = panel?.target?.host, base
   }
   const target = resourceTarget(host, kind, path, base, head);
   navigate("panes");
-  const destination = placeResource(panel, kind);
+  const destination = placeResource(panel, kind, wholeTab);
   if (destination) focusPane(destination);
   assignSession(currentWorkspace, target);
   if (destination) {
@@ -165,6 +185,7 @@ export function openResource(panel, kind, path, host = panel?.target?.host, base
     destination.open(target);
     destination.focus();
   } else openNewTab(target);
+  return target;
 }
 
 // The menu and the palette must agree about the comparison they will open.
@@ -176,8 +197,7 @@ export function directoryCommands(panel) {
     if (active === panel && panel.generation === generation && panel.target === target)
       openDirectoryView(panel, kind);
   };
-  if (target.view?.kind !== "files")
-    commands.push(["在窗格中打开文件树", "folder", open("files")]);
+  commands.push(["在窗格中打开文件树", "folder", open("files")]);
   if (target.view?.kind !== "changes" || target.view.base)
     commands.push([target.view?.base ? "在窗格中打开当前工作树变更" : "在窗格中打开 Git 变更",
       "branch", open("changes")]);

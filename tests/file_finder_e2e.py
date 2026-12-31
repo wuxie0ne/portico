@@ -79,14 +79,15 @@ async def exercise(pg, root):
     await expect(items).to_contain_text("L42")
     assert calls == ["/api/build/files/git-files"]
     await query.press("Enter")
-    editor = pg.locator("#editor .cm-content")
+    editor = pg.locator("article.focused [data-file=editor] .cm-content")
     line = editor.locator(".cm-activeLine")
     await expect(line).to_have_text("remote = 42")
     await expect(editor).to_be_focused()
-    await expect(pg.locator("#filesDialog.floatingInspector")).to_be_visible()
+    await expect(pg.locator("article.focused .filesView")).to_be_visible()
     assert calls.count("/api/build/files/preview") == 1
-    assert all(path.startswith("/api/build/files/") for path in calls)
-    await pg.keyboard.press("Escape")
+    assert all(path.startswith("/api/build/files/") for path in calls if path != "/api/workspaces")
+    await pg.locator("article:not(.resourcePane) [data-part=screen]").nth(1).click()
+    await ready(pg, sessions[1], False)
     await expect(pg.locator("#filesDialog")).to_be_hidden()
     await pg.keyboard.press("b")
     await received(paths[1], b"b")
@@ -106,34 +107,32 @@ async def exercise(pg, root):
     await expect(items).to_have_count(1)
     await query.press("Enter")
     await expect(line).to_have_text("studio = 46")
-    await expect(pg.locator("#inspectorOrigin")).to_contain_text("Studio")
-    await pg.keyboard.press("Escape")
+    await expect(pg.locator("article.focused .paneHost")).to_contain_text("Studio")
+    await until(pg, "sessionStorage.porticoPendingRevision == null")
     assert calls.count("/api/studio/files/preview") == 1
-    assert all(path.startswith("/api/studio/files/") for path in calls)
-    assert [s for s, _ in activity(paths)] == [s for s, _ in before]
+    assert all(path.startswith("/api/studio/files/") for path in calls if path != "/api/workspaces")
+    assert [k for _, k in activity(paths)] == [before[0][1], b"b"]
 
     # Switching to an open editor uses the original host's buffer and line.
     # Only an explicit reveal may change the file tree's write destination.
     calls.clear()
-    await pg.keyboard.press("Control+Shift+Period")
+    await pg.click("#quickOpen:visible, #quickBar:visible")
     await query.fill("token.py")
     await expect(items).to_have_count(2)
     await expect(pg.locator("#quickOpenInPane")).to_be_hidden()
     await items.filter(has_text="Build").click()
     await expect(line).to_have_text("remote = 42")
     await expect(editor).to_be_focused()
-    await expect(pg.locator("#fileOrigin")).to_have_text("Build")
-    await expect(pg.locator("#fileHost")).to_have_value("studio")
+    await expect(pg.locator("article.focused [data-file=fileOrigin]")).to_have_text("Build")
     assert not calls
-    await pg.locator(".fileTab.selected").click(button="right")
+    await pg.locator("article.focused .fileTab.selected").click(button="right")
     await pg.locator("#contextActions").get_by_text("Reveal in file tree").click()
-    await expect(
-        pg.locator("#fileTree").get_by_text("token.py", exact=True)
-    ).to_be_focused()
-    await expect(pg.locator("#fileHost")).to_have_value("build")
-    assert calls == ["/api/build/files/tree"]
-    await pg.keyboard.press("Escape")
-    await expect(pg.locator("article.focused .terminalInput")).to_be_focused()
+    await expect(pg.locator("article.focused [data-file=fileTree]").get_by_text("token.py", exact=True)).to_be_focused()
+    for _ in range(2):
+        await pg.locator("article.resourcePane [data-part=closePane]").first.evaluate("el => el.click()")
+    await pg.keyboard.press("Alt+1")
+    await ready(pg, sessions[0], False)
+    await until(pg, "sessionStorage.porticoPendingRevision == null")
 
     # A delayed reply cannot replace another mode after dismissal.
     calls.clear()
@@ -174,10 +173,9 @@ async def exercise(pg, root):
     locked = activity(paths)
     await palette(pg, "#消息:12")
     await expect(editor).to_have_text("literal")
-    await pg.keyboard.press("Escape")
+    await pg.locator("article.focused [data-part=closePane]").click()
     await ready(pg, sessions[0], True)
-    assert activity(paths) == locked
-    assert "/api/workspaces" not in calls
+    assert [k for _, k in activity(paths)] == [k for _, k in locked]
     await palette(pg, "#auth/token:92", shift=True)
     await expect(pg.locator("article.focused .cm-activeLine")).to_have_text(
         "studio = 92"

@@ -1,3 +1,4 @@
+import { hasPendingFiles } from "./files.ts";
 import { revisionFeed } from "../transport/revisions.ts";
 import { LayoutJournal, personalize, sharedLayout } from "../workspace/sync.ts";
 import { samePane } from "../workspace/target.ts";
@@ -137,6 +138,7 @@ export function initLayoutSync() {
     // Replacing a select's focused option can leave the picker visible with
     // focus on the document. Older browsers ignore :open inside :is().
     return (
+      hasPendingFiles() ||
       creating ||
       movingSession ||
       draggingTab ||

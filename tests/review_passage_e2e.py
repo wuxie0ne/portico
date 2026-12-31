@@ -90,7 +90,7 @@ async def line_links(pg):
     await expect(old).not_to_have_attribute("title", "Jump to line in editor")
     row = lines.locator(".diffLine").filter(has_text="value_117 =")
     await row.locator(".diffNum").first.click()
-    await expect(pg.locator("#editor .cm-activeLine")).to_have_text("value_117 = 117")
+    await expect(pg.locator("[data-file=editor] .cm-activeLine")).to_have_text("value_117 = 117")
     await pg.keyboard.press("Shift+ArrowDown")
     await palette(pg, ">show selected lines")
     await expect(lines.locator("[data-referenced]")).to_have_attribute(

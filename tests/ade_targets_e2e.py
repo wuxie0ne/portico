@@ -7,7 +7,6 @@ from playwright.async_api import async_playwright, expect
 from tests.ade_fixture import paired_ade
 from tests.agents_e2e import chat
 from tests.git_fixture import repository
-from tests.resources_e2e import focused
 from tests.ui import browser_env, delayed, pane_action, sign_in
 
 
@@ -35,13 +34,13 @@ async def inspector(pg, studio, build):
     # The same display name on each host must never select the recipient.
     left = await reviewer(pg, "studio", studio)
     await pg.click("#filesButton")
-    tree = pg.locator("#fileTree")
+    tree = pg.locator("[data-file=fileTree]")
     await expect(tree).to_contain_text("studio.txt")
-    await expect(pg.locator("#target")).to_have_value(str(studio))
+    await expect(pg.locator("[data-file=target]")).to_have_value(str(studio))
     async with delayed(pg, "**/api/studio/files/tree?*") as held:
-        await pg.click("#treeReload")
+        await pg.click("[data-file=treeReload]")
         await asyncio.wait_for(held.wait(), 5)
-        await pg.click("#inspectorClose")
+        await pg.locator("article.focused [data-part=closePane]").click()
         await pg.click("#splitX")
         right = await reviewer(pg, "build", build)
         await right.locator(".agentMode").select_option("delegate")
@@ -49,41 +48,39 @@ async def inspector(pg, studio, build):
         await expect(right.locator(".agentSend")).to_be_disabled()
         await right.locator(".agentMode").select_option("prompt")
         await pane_action(pg, "Open file tree in pane")
-        await expect(focused(pg).get_by_role("treeitem")).to_have_text("build.txt")
-        await focused(pg).get_by_role("button", name="Open in editor").click()
-        # Dock the editor so we can keep reading Build while selecting Studio.
-        await expect(pg.locator("#filesDialog.floatingInspector")).to_be_visible()
-        await pg.click("#inspectorDock")
-        await expect(pg.locator("#editor .cm-content")).to_contain_text(
+        await tree.get_by_role("button", name="build.txt").click()
+        await expect(pg.locator("[data-file=editor] .cm-content")).to_contain_text(
             "build contents"
         )
         await expect(tree).to_contain_text("build.txt")
 
-    await expect(pg.locator("#fileHost")).to_have_value("build")
-    await expect(pg.locator("#fileOrigin")).to_have_text("Build")
-    await expect(pg.locator("#target")).to_have_value(str(build))
-    await expect(pg.locator("#fileName")).to_have_text(str(build / "build.txt"))
+    await expect(pg.locator("article.focused .paneHost")).to_have_text("Build")
+    await expect(pg.locator("[data-file=fileOrigin]")).to_have_text("Build")
+    await expect(pg.locator("[data-file=target]")).to_have_value(str(build))
+    await expect(pg.locator("[data-file=fileName]")).to_have_text(str(build / "build.txt"))
     await expect(tree).to_contain_text("build.txt")
     await expect(tree).not_to_contain_text("studio.txt")
-    await pg.click("#mkdir")
-    await pg.fill("#newFolder input", "artifacts")
+    if await pg.locator("[data-file=fileBack]").is_visible():
+        await pg.click("[data-file=fileBack]")
+    await pg.click("[data-file=mkdir]")
+    await pg.fill("[data-file=newFolder] input", "artifacts")
     async with pg.expect_websocket() as write:
-        await pg.click("#folderAccept")
+        await pg.click("[data-file=folderAccept]")
     assert (await write.value).url.endswith("/api/build/files/write")
     await expect(tree).to_contain_text("artifacts")
     assert (build / "artifacts").is_dir()
     assert not (studio / "artifacts").exists()
 
-    # The inspector follows pane focus, while the open editor keeps its host.
+    # A terminal or conversation focus change cannot retarget a Files pane.
     await left.locator("textarea").click()
-    await expect(tree).to_contain_text("studio.txt")
-    await expect(pg.locator("#fileOrigin")).to_have_text("Build")
-    await pg.click("#quoteToDraft")
-    await expect(pg.locator("#result")).to_contain_text("target host")
+    await expect(tree).to_contain_text("build.txt")
+    await expect(pg.locator("[data-file=fileOrigin]")).to_have_text("Build")
+    if await pg.locator("[data-file=openTabs]").is_visible():
+        await pg.click("[data-file=openTabs]")
     await expect(left.locator("textarea")).to_have_value("studio draft ")
     await expect(right.locator("textarea")).to_have_value("build draft ")
     await right.locator("textarea").press("End")
-    await pg.click("#quoteToDraft")
+    await pg.click("[data-file=quoteToDraft]")
     await expect(right.locator("textarea")).to_have_value("build draft @build.txt ")
     await expect(right.locator("textarea")).to_be_focused()
     await pg.keyboard.press("Enter")
@@ -97,16 +94,13 @@ async def inspector(pg, studio, build):
 async def workspace_changes(pg, studio):
     # The same checkout is visible through both test hosts. It belongs to
     # Studio via the agent and to Build only via this new resource pane.
-    await pg.click("#hideReader")
-    await pg.fill("#target", str(studio))
-    await pg.press("#target", "Enter")
-    await expect(pg.locator("#fileTree")).to_contain_text("studio.txt")
-    await pg.click("#inspectorPane")
-    await expect(focused(pg).locator(".resourceHost")).to_have_text("Build")
-    await expect(focused(pg).locator(".resourcePath")).to_have_text(str(studio))
-    await pg.click("#filesButton")
+    await pg.click("[data-file=hideReader]:visible, [data-file=fileBack]:visible")
+    await pg.fill("[data-file=target]", str(studio))
+    await pg.press("[data-file=target]", "Enter")
+    await expect(pg.locator("[data-file=fileTree]")).to_contain_text("studio.txt")
+    await expect(pg.locator("article.focused .paneHost")).to_have_text("Build")
     changes = pg.locator("#inspectorTabs [data-tab=changes]")
-    await changes.click()
+    await pg.click("#paneChanges")
     await pg.click("#changesScope [data-scope=workspace]")
     headers = pg.locator("#changesList .changesRepoHead")
     await expect(headers).to_have_count(2)
@@ -212,9 +206,9 @@ async def shared_layout(pg, browser, studio):
         await pane_action(peer, "Open file tree in pane")
         # On wide panes the host appears in the title instead of the path bar.
         added = pg.locator("article.resourcePane").filter(
-            has=pg.locator(".resourceHost").filter(has_text="Studio")
+            has=pg.locator(".paneHost").filter(has_text="Studio")
         )
-        await expect(added.get_by_role("treeitem", name="studio.txt")).to_be_visible()
+        await expect(added.get_by_role("button", name="studio.txt")).to_be_visible()
         await expect(
             added.locator(".paneHost:visible, .resourceHost:visible")
         ).to_have_text("Studio")
@@ -245,7 +239,7 @@ async def late_open(pg, studio):
         await expect(field).to_be_focused()
     await expect(field).to_be_focused()
     await expect(field).to_have_value(draft)
-    await expect(pg.locator(".resourceHost")).to_have_text("Build")
+    await expect(pg.locator("article.resourcePane")).to_have_count(0)
 
 
 async def main():

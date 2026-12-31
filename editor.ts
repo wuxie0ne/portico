@@ -20,7 +20,7 @@ type Mode = readonly [
 type EditorArgs = [
   parent: HTMLElement,
   text: string,
-  changed: (docChanged: boolean) => void,
+  changed: (docChanged: boolean, changes: import("@codemirror/state").ChangeSet) => void,
   save: () => void,
 ];
 
@@ -132,7 +132,7 @@ function create(
         ]),
       ),
       EditorView.updateListener.of((u) => {
-        if (u.docChanged || u.selectionSet) changed(u.docChanged);
+        if (u.docChanged || u.selectionSet) changed(u.docChanged, u.changes);
       }),
     ],
   });

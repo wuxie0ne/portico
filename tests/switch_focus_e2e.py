@@ -112,9 +112,9 @@ async def exercise(pg, root, sessions):
     await select_session(pg, sessions["original"])
     await sidebar(pg)
     await pg.click("#filesButton")
-    await pg.locator("#fileTree").get_by_text("draft.txt", exact=True).click()
-    await pg.click("#edit")
-    editor = pg.locator("#editor .cm-content")
+    await pg.locator("[data-file=fileTree]").get_by_text("draft.txt", exact=True).click()
+    await pg.click("[data-file=edit]")
+    editor = pg.locator("[data-file=editor] .cm-content")
     await editor.press("Control+End")
     await pg.keyboard.insert_text(" draft")
     launch_button = pg.locator("#quickOpen")
@@ -126,6 +126,8 @@ async def exercise(pg, root, sessions):
     # Initial attach and a cached view must agree on the next key's owner.
     terminal = pg.locator("article.focused .terminalInput")
     for name in ("second", "original"):
+        if not await editor.is_visible():
+            await palette(pg, "unsaved")
         await editor.focus()
         await launch_button.click()
         await pg.fill("#quickQuery", name)
@@ -151,23 +153,23 @@ async def exercise(pg, root, sessions):
     await expect(search).to_have_value("third")
     await search.clear()
 
-    await editor.focus()
     await palette(pg, ">Split left and right")
     await expect(pg.locator("article.focused .startHere")).to_be_focused()
     delay = await delay_grants(pg)
-    await editor.focus()
     async with delay(lambda: palette(pg, "pending")) as writes:
         await expect(launch_button).to_be_focused()
         await pg.keyboard.press("x")
-        await editor.press("Control+End")
+        await pg.locator("#search").focus()
     await ready(pg, sessions["pending"], False)
-    await expect(editor).to_be_focused()
+    await expect(pg.locator("#search")).to_be_focused()
+    await palette(pg, "unsaved")
+    await editor.press("Control+End")
     await pg.keyboard.press("y")
     await expect(editor).to_have_text("base drafty")
 
     await pg.click("#terminalInputToggle")
     await pg.click("#sidebar")
-    await editor.focus()
+    await palette(pg, "pending")
     await palette(pg, "locked")
     await ready(pg, sessions["locked"], True)
     await expect(pg.locator("#quickBar")).to_be_focused()
@@ -181,7 +183,6 @@ async def exercise(pg, root, sessions):
         ("Focus pane 2", "pending"),
         ("Next tab", "locked"),
     ):
-        await editor.focus()
         await pg.click("#quickBar")
         await pg.fill("#quickQuery", ">" + command)
         await pg.keyboard.down("Enter")
@@ -191,6 +192,7 @@ async def exercise(pg, root, sessions):
         await expect(pg.locator("#quickBar")).to_be_focused()
         await pg.keyboard.press("x")
     await received(root / "third", b"\rb")
+    await palette(pg, "unsaved")
     await expect(editor).to_have_text("base drafty")
 
     # A missing terminal cannot redirect the next key to the previous draft.
@@ -205,6 +207,7 @@ async def exercise(pg, root, sessions):
     await expect(recovery).to_have_attribute("data-state", "missing")
     await expect(pg.locator("#quickBar")).to_be_focused()
     await pg.keyboard.press("q")
+    await palette(pg, "unsaved")
     await expect(editor).to_have_text("base drafty")
     assert not writes
     for name in ("pending", "locked", "unavailable"):

@@ -102,6 +102,7 @@ STANDALONE = {
     "input": "terminal_input_e2e",
     "appearance": "appearance_e2e",
     "files": "file_e2e",
+    "files-panes": "files_panes_e2e",
     "write": "write_e2e",
     "password": "password_e2e",
     "sequence": "e2e",

@@ -32,8 +32,7 @@ async def exercise(pg, peer, root):
     await pg.click("#splitX")
     await select_session(pg, sessions[1], host="studio")
     await split_grid(pg, paths)
-    await pg.click("#filesButton")
-    await pg.click("#inspectorTabs [data-tab=changes]")
+    await pg.click("#paneChanges")
     await pg.click("#changesList [data-file='ui/app.py']")
     row = pg.locator("#diffLines .diffLine.add").first
     await row.hover()

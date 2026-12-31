@@ -92,7 +92,7 @@ async def exercise(pg, work):
         )
 
     await resource("files")
-    tree = focused(pg).get_by_role("treeitem")
+    tree = pg.locator("article.focused [data-file=fileTree] button[data-path]")
     await tree.filter(has_text=log.name).focus()
     dialog = pg.locator(".referenceDialog")
     async with delayed(pg, "**/api/build/files/preview?*") as held:
@@ -103,11 +103,9 @@ async def exercise(pg, work):
     document = await attach(pg, task)
     assert document["source"]["path"] == str(log) and document["partial"]
     await tree.filter(has_text=picture.name).click()
-    await expect(focused(pg).locator("img")).to_be_visible()
+    await expect(pg.locator("article.focused .filesView img")).to_be_visible()
     image = await attach(pg, task)
     assert image["format"] == "image"
-    await pane_action(pg, "Close view")
-    await pg.locator("article.resourcePane .paneTitle").click()
     await pane_action(pg, "Close view")
     await resource("changes")
     await focused(pg).locator(".resourceList button").filter(has_text="app.py").click()

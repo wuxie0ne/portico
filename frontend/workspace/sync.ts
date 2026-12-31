@@ -22,7 +22,7 @@ function sharedTree(node: Layout): Layout {
   const { host, session_id, block_id, label } = node.target;
   const target: Target = { host, session_id, block_id, label: label ?? undefined };
   if (isResource(node.target)) {
-    delete target.label;
+    if (node.target.view.kind !== "files" || !label) delete target.label;
     const { kind, path, base, head } = node.target.view;
     target.view = kind === "changes" && base !== undefined
       ? { kind, path, base, head }

@@ -75,7 +75,7 @@
             <strong>Portico</strong>
           </button>
           <button id="newSession" class="desktop" data-icon="plus" title="新建会话"></button>
-          <button id="filesButton" data-icon="folder" title="文件" aria-controls="filesDialog"></button>
+          <button id="filesButton" data-icon="folder" title="文件"></button>
           <button id="machineOpen" data-icon="settings" title="设置"></button>
         </div>
         <div id="taskNav">
@@ -108,7 +108,7 @@
         <div id="workspaceList" hidden></div>
         <button id="createWorkspace" data-icon="newDir" hidden>新建工作区</button>
         <div id="hosts"></div>
-        <section id="openViews" class="mobile" aria-label="已打开的视图" hidden></section>
+        <section id="openViews" aria-label="已打开的视图" hidden></section>
         <section id="agents" hidden></section>
         <div id="recent" hidden></div>
       </aside>
@@ -278,7 +278,7 @@
                       </div>
                       <button class="primary startHere" data-icon="folderTerm">在当前目录新建终端</button>
                       <div class="launchViews">
-                        <button class="startFiles" data-icon="folder">文件树</button>
+                        <button class="startFiles" data-icon="folder">文件</button>
                         <button class="startChanges" data-icon="branch">Git 变更</button>
                         <button class="startAgent" data-icon="chip" title="在当前目录新建 Agent" hidden>Agent</button>
                       </div>
@@ -429,6 +429,159 @@
           </div>
           <p id="activityEmpty" hidden>没有符合条件的活动</p>
         </div>
+        <div id="filesTemplate" hidden>
+            <div data-file="filesPane" class="filesView" tabindex="0">
+              <div data-file="fileDock">
+            <div class="dockHead">
+              <b>文件</b>
+
+              <input type="file" data-file="pick" multiple hidden />
+              <button data-file="upload" data-icon="upload" title="上传文件"></button>
+              <button data-file="mkdir" data-icon="newDir" title="新建目录"></button>
+              <button
+                data-file="treeReload"
+                data-icon="refresh"
+                title="刷新目录"
+              ></button>
+
+            </div>
+            <div data-file="operations">
+              <button data-file="rootTarget" title="上一级目录" data-icon="up"></button
+              ><input
+                data-file="target"
+                aria-label="文件路径"
+                title="输入目录或文件路径，按回车打开"
+                placeholder="~"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+              /><button
+                data-file="filterFiles"
+                data-icon="search"
+                title="筛选当前目录"
+              ></button>
+            </div>
+            <div
+              data-file="newFolder"
+              class="floating"
+              popover="auto"
+              role="dialog"
+              aria-label="新建目录"
+            >
+              <small data-file="folderSource"><bdi></bdi> · <code dir="ltr"></code></small>
+              <input placeholder="新目录名称" maxlength="255"  />
+              <button data-file="folderAccept">创建</button>
+              <button data-file="folderCancel">取消</button>
+            </div>
+            <div class="transfer">
+              <output data-file="result"></output>
+            </div>
+            <button hidden data-file="openTabs"></button>
+            <div data-file="modalBody">
+              <div data-file="fileTree"></div>
+            </div>
+
+          </div>
+          <div
+            data-file="pairGrip"
+            class="fileGrip"
+            title="拖动调整目录和编辑区宽度，双击均分"
+          ></div>
+          <div class="reader">
+            <div class="tabBar">
+              <button data-file="fileBack" data-icon="back" title="文件树"></button>
+              <div data-file="fileTabs"></div>
+              <button data-file="listOpenFiles" hidden aria-haspopup="dialog" aria-controls="quick"></button>
+              <button
+                data-file="expandReader"
+                data-icon="zoom"
+                title="展开或还原编辑区"
+              ></button>
+              <button
+                data-file="hideReader"
+                data-icon="x"
+                title="收起编辑区，保留标签"
+              ></button>
+            </div>
+            <div class="filesHead">
+              <div class="fileIdentity">
+                <span data-file="fileOrigin"></span><b data-file="fileName"><bdi dir="ltr"></bdi></b>
+              </div>
+              <button
+                data-file="reloadFile"
+                data-icon="refresh"
+                title="重新读取文件"
+              ></button>
+              <button
+                hidden
+                data-file="findFile"
+                data-icon="search"
+                title="查找与替换"
+              ></button>
+              <button
+                hidden
+                data-file="lineWrap"
+                data-icon="wrap"
+                title="自动换行"
+              ></button>
+              <button hidden data-file="edit" data-icon="pencil" title="编辑"></button>
+              <button
+                hidden
+                data-file="save"
+                class="primary"
+                title="保存 Ctrl / Cmd + S"
+              >
+                保存
+              </button>
+              <button hidden data-file="discard" title="退出编辑">退出</button>
+              <div data-file="mdToggle" hidden>
+                <button data-file="sourceMode">源码</button
+                ><button data-file="renderMode">预览</button>
+              </div>
+              <button hidden data-file="annotateFile" data-icon="inbox" title="用 Plannotator 批注"></button>
+              <button hidden data-file="quoteToDraft" data-icon="pencil" title="引用到草稿"></button>
+              <a
+                hidden
+                data-file="download"
+                download
+                title="下载磁盘上的文件"
+                data-icon="download"
+              ></a>
+            </div>
+            <div data-file="conflict" hidden>
+              <b>磁盘版本</b>
+              <pre data-file="diskText"></pre>
+              <button data-file="adopt" hidden>以此版本为基准，保留草稿</button>
+            </div>
+            <div data-file="editor" hidden></div>
+            <div data-file="preview" tabindex="0"></div>
+            <div data-file="fileFoot">
+              <span data-file="fileInfo" aria-live="polite"></span
+              ><span data-file="cursorInfo"></span>
+            </div>
+          </div>
+          </div>
+            <div id="transferCenter">
+              <div class="queueHead">
+                <button
+                  id="toggleTransfers"
+                  aria-expanded="false"
+                  aria-controls="transferList"
+                  disabled
+                  data-icon="rows"
+                >
+                  传输任务</button
+                ><span id="transferCount"></span>
+                <button
+                  id="clearTransfers"
+                  hidden
+                  title="清除已结束记录"
+                  data-icon="trash"
+                ></button>
+              </div>
+              <div id="transferList" hidden></div>
+            </div>
+        </div>
         <div id="filesDialog" tabindex="-1" hidden>
           <div
             id="readerGrip"
@@ -438,7 +591,6 @@
           <div id="inspectorBody">
             <div id="inspectorHead" class="desktop">
               <div id="inspectorTabs" role="tablist" aria-label="检查器">
-                <button role="tab" data-tab="files" aria-selected="true">文件</button>
                 <button role="tab" data-tab="changes" aria-selected="false">变更</button>
                 <button role="tab" data-tab="details" aria-selected="false">详情</button>
                 <button id="plannotatorTab" role="tab" data-tab="plannotator" aria-selected="false" aria-controls="plannotatorPane" data-icon="inbox" title="Plannotator" hidden><span>Plannotator</span></button>
@@ -485,161 +637,6 @@
                 <button id="plannotatorExpand" class="desktop" data-icon="zoom" aria-pressed="false" title="展开或还原面板"></button>
               </div>
             </div>
-            <div id="filesPane">
-              <div id="fileDock">
-            <div class="dockHead">
-              <b>文件</b>
-              <select id="fileHost" aria-label="文件主机"></select>
-              <input type="file" id="pick" multiple hidden />
-              <button id="upload" data-icon="upload" title="上传文件"></button>
-              <button id="mkdir" data-icon="newDir" title="新建目录"></button>
-              <button
-                id="treeReload"
-                data-icon="refresh"
-                title="刷新目录"
-              ></button>
-              <button id="filesClose" data-icon="x" title="收起文件"></button>
-            </div>
-            <div id="operations">
-              <button id="rootTarget" title="上一级目录" data-icon="up"></button
-              ><input
-                id="target"
-                aria-label="文件路径"
-                title="输入目录或文件路径，按回车打开"
-                placeholder="~"
-                autocomplete="off"
-                autocapitalize="off"
-                spellcheck="false"
-              /><button
-                id="followFolder"
-                data-icon="folder"
-                title="回到会话目录"
-              ></button
-              ><button
-                id="filterFiles"
-                data-icon="search"
-                title="筛选当前目录"
-              ></button>
-            </div>
-            <div
-              id="newFolder"
-              class="floating"
-              popover="auto"
-              role="dialog"
-              aria-label="新建目录"
-            >
-              <small id="folderSource"><bdi></bdi> · <code dir="ltr"></code></small>
-              <input placeholder="新目录名称" maxlength="255" aria-describedby="folderSource" />
-              <button id="folderAccept">创建</button>
-              <button id="folderCancel">取消</button>
-            </div>
-            <div class="transfer">
-              <output id="result"></output>
-            </div>
-            <button hidden id="openTabs"></button>
-            <div id="modalBody">
-              <div id="fileTree"></div>
-            </div>
-            <div id="transferCenter">
-              <div class="queueHead">
-                <button
-                  id="toggleTransfers"
-                  aria-expanded="false"
-                  aria-controls="transferList"
-                  disabled
-                  data-icon="rows"
-                >
-                  传输任务</button
-                ><span id="transferCount"></span>
-                <button
-                  id="clearTransfers"
-                  hidden
-                  title="清除已结束记录"
-                  data-icon="trash"
-                ></button>
-              </div>
-              <div id="transferList" hidden></div>
-            </div>
-          </div>
-          <div
-            id="pairGrip"
-            class="fileGrip"
-            title="拖动调整目录和编辑区宽度，双击均分"
-          ></div>
-          <div class="reader">
-            <div class="tabBar">
-              <button id="fileBack" data-icon="back" title="文件树"></button>
-              <div id="fileTabs"></div>
-              <button id="listOpenFiles" hidden aria-haspopup="dialog" aria-controls="quick"></button>
-              <button
-                id="expandReader"
-                data-icon="zoom"
-                title="展开或还原编辑区"
-              ></button>
-              <button
-                id="hideReader"
-                data-icon="x"
-                title="收起编辑区，保留标签"
-              ></button>
-            </div>
-            <div class="filesHead">
-              <div class="fileIdentity">
-                <span id="fileOrigin"></span><b id="fileName"><bdi dir="ltr"></bdi></b>
-              </div>
-              <button
-                id="reloadFile"
-                data-icon="refresh"
-                title="重新读取文件"
-              ></button>
-              <button
-                hidden
-                id="findFile"
-                data-icon="search"
-                title="查找与替换"
-              ></button>
-              <button
-                hidden
-                id="lineWrap"
-                data-icon="wrap"
-                title="自动换行"
-              ></button>
-              <button hidden id="edit" data-icon="pencil" title="编辑"></button>
-              <button
-                hidden
-                id="save"
-                class="primary"
-                title="保存 Ctrl / Cmd + S"
-              >
-                保存
-              </button>
-              <button hidden id="discard" title="退出编辑">退出</button>
-              <div id="mdToggle" hidden>
-                <button id="sourceMode">源码</button
-                ><button id="renderMode">预览</button>
-              </div>
-              <button hidden id="annotateFile" data-icon="inbox" title="用 Plannotator 批注"></button>
-              <button hidden id="quoteToDraft" data-icon="pencil" title="引用到草稿"></button>
-              <a
-                hidden
-                id="download"
-                download
-                title="下载磁盘上的文件"
-                data-icon="download"
-              ></a>
-            </div>
-            <div id="conflict" hidden>
-              <b>磁盘版本</b>
-              <pre id="diskText"></pre>
-              <button id="adopt" hidden>以此版本为基准，保留草稿</button>
-            </div>
-            <div id="editor" hidden></div>
-            <div id="preview" tabindex="0"></div>
-            <div id="fileFoot">
-              <span id="fileInfo" aria-live="polite"></span
-              ><span id="cursorInfo"></span>
-            </div>
-          </div>
-          </div>
           <div id="changesPane" hidden>
             <div class="changesHead">
               <span id="changesBranch"></span>

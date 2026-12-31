@@ -3,7 +3,7 @@ import { mapLayout } from "../workspace/layout.ts";
 import { isAgent, samePane } from "../workspace/target.ts";
 import { fillEmptySplit } from "./arrange.ts";
 import { $, element, icon, icons, localKey, storedJSON } from "./dom.ts";
-import { followFiles, revealTerminal, syncFiles } from "./files.ts";
+import { allowFilesClose, followFiles, revealTerminal, syncFiles } from "./files.ts";
 import { localizeTemplate, tr } from "./i18n.ts";
 import { syncInspectorActions } from "./inspector.ts";
 import { terminalInput } from "./page-input.ts";
@@ -182,7 +182,7 @@ export function canAutoFocusTerminal() {
     !document.querySelector("select:is(:open)") &&
     !document.activeElement?.closest("article.focused :is(.agentScroll, .agentDelivery)") &&
     !document.activeElement?.closest(
-      "#terminalTabs, #tabPreview, #contextActions, #filesDialog, dialog, :popover-open, iframe, input, select, [contenteditable=true]:not(.terminalSurface), textarea:not(.terminalInput)",
+      "#terminalTabs, #tabPreview, #contextActions, #filesDialog, .filesView, dialog, :popover-open, iframe, input, select, [contenteditable=true]:not(.terminalSurface), textarea:not(.terminalInput)",
     )
   );
 }
@@ -312,12 +312,12 @@ export function splitGroup(direction, first, second, ratio = 1) {
   group.append(second);
   return group;
 }
-export function splitPane(p, direction, showChoices = true, before = false, ratio = 1) {
+export function splitPane(p, direction, showChoices = true, before = false, ratio = 1, wholeTab = false) {
   if (!layoutReady || small.matches || panels.size >= 4 || !panels.has(p))
     return;
   const blank = {};
   if (showChoices) paneStart.remember(blank, p.target);
-  selectedTab.layout = mapLayout(selectedTab.layout, (item) =>
+  selectedTab.layout = wholeTab ? { direction, ratio, children: [selectedTab.layout, blank] } : mapLayout(selectedTab.layout, (item) =>
     item !== p.leaf
       ? item
       : {
@@ -382,6 +382,7 @@ export function closePane(p) {
   if (!panels.has(p)) return;
   unzoom();
   if (panels.size === 1) return closeTab(selectedTab);
+  if (!allowFilesClose([p.target])) return;
   if (p.target) rememberClosedView(p);
   const focus = focusAfterClose(p);
   selectedTab.layout = mapLayout(selectedTab.layout, (item) =>

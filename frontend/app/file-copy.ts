@@ -16,7 +16,7 @@ export function bindFileCopy({ area, host, path, signal, refresh }) {
   function targetFor(e) {
     const source = draggedFile(e);
     if (!source || source.host === host || small.matches) return;
-    const row = e.target.closest(".resourceEntry");
+    const row = e.target.closest("[data-kind][data-path]");
     if (row && row.dataset.kind !== "dir") return;
     e.stopPropagation();
     e.preventDefault();

@@ -186,7 +186,7 @@ export function initChanges() {
   const viewed = (key, stamp) => !!stamp && viewedFiles.get(key) === stamp;
   function activeTarget() {
     const pane = active;
-    const targetHost = pane?.target?.host || $("#fileHost").value;
+    const targetHost = pane?.target?.host;
     const cwd =
       pane?.target?.host === targetHost
         ? workInfo(pane.target)?.cwd || ""

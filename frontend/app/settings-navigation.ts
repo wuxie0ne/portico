@@ -33,17 +33,16 @@ export function rememberWork(destination: string) {
   const focusPane = source === "panes" &&
     (terminal || (destination === "machines" && opener?.id === "machineOpen"));
   // The file toolbar and tree reuse their controls across hosts and files.
-  const inspector = opener?.closest("#filesDialog");
+  const inspector = opener?.closest(".filesView");
   const file = inspector?.querySelector(".fileTab.selected");
-  const host = inspector && $("#fileHost").value;
   return () => {
     if (small.matches && source === "filesDialog") {
       navigate("filesDialog");
-      if (!$("#filesDialog").hidden) return restore(opener, "#filesClose");
+      if (!$("#filesDialog").hidden) return restore(opener, "#inspectorClose");
     }
     // A process that exited while away can still have a readable last frame.
     const sameFile = !inspector ||
-      (file === inspector.querySelector(".fileTab.selected") && host === $("#fileHost").value);
+      (file === inspector.querySelector(".fileTab.selected"));
     const same = sameFile && active === pane && active?.target === target && !active?.missing &&
       active?.generation === generation && (!terminal || pane?.root.contains(opener)) &&
       (!active?.socket || active.socket.readyState < WebSocket.CLOSING);

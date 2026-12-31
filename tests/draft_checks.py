@@ -44,8 +44,8 @@ async def links(pg, base):
     await click(7, 1)
     await expect(pg.locator("#filesDialog")).to_be_hidden()
     await click(6, 1)
-    await expect(pg.locator("#fileName")).to_have_text(str(folder / "示例.py"))
-    await expect(pg.locator("#cursorInfo")).to_contain_text("Ln 2")
+    await expect(pg.locator("[data-file=fileName]")).to_have_text(str(folder / "示例.py"))
+    await expect(pg.locator("[data-file=cursorInfo]")).to_contain_text("Ln 2")
     print("Wide text, wrapped terminal links, boundary and line jump OK")
 
 
@@ -211,16 +211,16 @@ async def path_input(pg, base):
     await expect(text).to_be_focused()
     await pg.keyboard.press("Escape")
     await pg.click("#filesButton")
-    file = pg.locator("#fileTree button[data-kind=file]").filter(
+    file = pg.locator("[data-file=fileTree] button[data-kind=file]").filter(
         has_text="hello world.txt"
     )
     await file.click()
-    await expect(pg.locator("#quoteToDraft")).to_be_visible()
+    await expect(pg.locator("[data-file=quoteToDraft]")).to_be_visible()
     (base / "hello world.txt").write_text("updated-on-disk")
     await pg.evaluate("window.dispatchEvent(new Event('focus'))")
-    await expect(pg.locator("#fileInfo")).to_contain_text("Synced with disk update")
+    await expect(pg.locator("[data-file=fileInfo]")).to_contain_text("Synced with disk update")
     (base / "hello world.txt").write_text("sample")
-    await pg.click("#quoteToDraft")
+    await pg.click("[data-file=quoteToDraft]")
     await expect(dialog).to_be_visible()
     await expect(text).to_have_value(
         "Review 'hello world.txt' 'folder/it'\\''s 中文.js'@'hello world.txt' "

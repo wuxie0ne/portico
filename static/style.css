@@ -320,7 +320,7 @@ aside {
 .paneRow,
 nav,
 .pageTitle,
-#operations,
+[data-file="operations"],
 .filesHead,
 #compose,
 #keybar {
@@ -387,8 +387,13 @@ h3 button {
   max-height: 26dvh;
   border-top: 1px solid var(--rule);
 }
+#openViews button > i {
+  grid-row: 1 / 3;
+}
 #openViews button {
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
   width: 100%;
   min-height: 48px;
   text-align: left;
@@ -1169,7 +1174,7 @@ nav button {
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-part="pasteStatus"]:not(:empty),
-  .transfer:has(#result > svg) {
+  .transfer:has([data-file="result"] > svg) {
     animation: notice-in 130ms ease-out;
   }
 }
@@ -1475,16 +1480,16 @@ summary {
     font-size: 11.5px;
   }
 }
-#newFolder button {
+[data-file="newFolder"] button {
   background: var(--hover);
 }
-#conflict {
+[data-file="conflict"] {
   background: var(--hover);
   padding: 12px;
   max-height: 36%;
   overflow: auto;
 }
-#diskText {
+[data-file="diskText"] {
   white-space: pre-wrap;
 }
 @media (width > 760px) and ((width > 960px) or (not (pointer: coarse))) {
@@ -1596,7 +1601,7 @@ summary {
       padding-inline: 3px;
     }
     nav [data-part="hidePane"],
-    nav [data-part="closePane"],
+    article:not(.resourcePane) nav [data-part="closePane"],
     nav [data-part="copy"] {
       display: none;
     }
@@ -1708,6 +1713,7 @@ summary {
   article {
     border-radius: 0;
   }
+  #panes .split > :is(article, .split) { flex-basis: 100%; }
   #panes article:not(.focused),
   #panes .split:not(:has(.focused)) {
     display: none;
@@ -1886,7 +1892,7 @@ summary {
   .pageTitle h1 {
     font-size: 18px;
   }
-  #fileTree button {
+  [data-file="fileTree"] button {
     min-height: 42px;
   }
 }
@@ -1947,21 +1953,17 @@ summary {
     opacity: 0;
   }
 }
-#preview:not(.markdown) img {
+[data-file="preview"]:not(.markdown) img {
   max-width: 100%;
   max-height: 100%;
   display: block;
   margin: 0 auto;
   cursor: zoom-in;
 }
-#preview img.actual {
+[data-file="preview"] img.actual {
   max-width: none;
   max-height: none;
   cursor: zoom-out;
-}
-#fileHost {
-  width: auto;
-  max-width: 38vw;
 }
 .terminalImages {
   position: absolute;
@@ -1977,10 +1979,10 @@ summary {
 }
 
 /* Unified right-side context inspector (Files / Changes / Details). */
-#fileDock,
+[data-file="fileDock"],
 #filesDialog,
 #inspectorBody,
-#filesPane,
+[data-file="filesPane"],
 #changesPane,
 #detailsPane,
 .reader {
@@ -1988,7 +1990,7 @@ summary {
   min-height: 0;
   min-width: 0;
 }
-#fileDock,
+[data-file="fileDock"],
 #inspectorBody,
 #changesPane,
 #detailsPane,
@@ -2048,18 +2050,18 @@ summary {
   min-height: 26px;
   padding: 4px;
 }
-#filesPane {
+[data-file="filesPane"] {
   flex: 1;
   flex-direction: row;
   min-height: 0;
   min-width: 0;
 }
-#filesPane[hidden],
+[data-file="filesPane"][hidden],
 #changesPane[hidden],
 #detailsPane[hidden] {
   display: none;
 }
-#fileDock {
+[data-file="fileDock"] {
   position: relative;
   gap: 5px;
   padding: 6px 8px;
@@ -2478,8 +2480,8 @@ mark.diffWord {
   width: max(6px, var(--gap));
   cursor: col-resize;
 }
-#pairGrip,
-#fileBack {
+[data-file="pairGrip"],
+[data-file="fileBack"] {
   display: none;
 }
 @media (width > 760px) and ((width > 960px) or (not (pointer: coarse))) {
@@ -2489,9 +2491,6 @@ mark.diffWord {
   body[data-placement="right"] :is(#work, #filesDialog) {
     flex-direction: row-reverse;
   }
-  #filesDialog:not(.showReader) .reader {
-    display: none;
-  }
   #filesDialog {
     width: clamp(320px, var(--readerWidth, min(26vw, 460px)), calc(100% - 320px));
     flex-shrink: 0;
@@ -2500,19 +2499,9 @@ mark.diffWord {
   #filesDialog.paired {
     width: clamp(520px, var(--readerWidth, 50%), 72%);
   }
-  #filesDialog.paired #fileDock {
-    flex: 0 0
-      clamp(190px, calc(var(--treeShare, 38%) - 7px), calc(100% - 290px));
-    border-right: 1px solid var(--rule);
-  }
-  #filesDialog.paired #pairGrip {
-    display: block;
-    width: max(6px, var(--gap));
-    cursor: col-resize;
-  }
   body.fullReader #panes,
   body.fullReader #readerGrip,
-  #work.filesOnly :is(#panes, #readerGrip, #expandReader) {
+  #work.filesOnly :is(#panes, #readerGrip, [data-file="expandReader"]) {
     display: none;
   }
   body.fullReader #filesDialog,
@@ -2525,10 +2514,10 @@ mark.diffWord {
 .dockHead,
 .tabBar,
 .fileTab,
-#fileTabs,
-#fileFoot,
+[data-file="fileTabs"],
+[data-file="fileFoot"],
 .transfer,
-#mdToggle {
+[data-file="mdToggle"] {
   display: flex;
   align-items: center;
   min-width: 0;
@@ -2541,20 +2530,11 @@ mark.diffWord {
   font-size: 12px;
   margin-right: auto;
 }
-#fileHost {
-  padding: 3px;
-  font-size: 12px;
-  min-width: 0;
-  border: 0;
-  background: var(--hover);
-  height: 26px;
-  margin-right: 3px;
-}
 .dockHead button,
 .tabBar button,
 .filesHead button,
-#download,
-#operations button {
+[data-file="download"],
+[data-file="operations"] button {
   min-height: 26px;
   padding: 4px 5px;
   border-radius: 5px;
@@ -2564,28 +2544,28 @@ mark.diffWord {
 .dockHead svg,
 .tabBar svg,
 .filesHead svg,
-#operations svg,
-#fileTree svg {
+[data-file="operations"] svg,
+[data-file="fileTree"] svg {
   width: 15px;
   height: 15px;
 }
-#operations {
+[data-file="operations"] {
   background: var(--hover);
   border: 1px solid var(--rule);
   border-radius: 6px;
   gap: 3px;
   padding: 0 4px;
 }
-#target,
-#fileName,
+[data-file="target"],
+[data-file="fileName"],
 .fileTab span,
-#openTabs,
-#fileInfo {
+[data-file="openTabs"],
+[data-file="fileInfo"] {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#target {
+[data-file="target"] {
   flex: 1;
   min-width: 0;
   height: 28px;
@@ -2600,20 +2580,20 @@ mark.diffWord {
     monospace;
   unicode-bidi: plaintext;
 }
-#target:focus {
+[data-file="target"]:focus {
   text-overflow: clip;
   background: var(--card);
 }
-#operations:focus-within {
+[data-file="operations"]:focus-within {
   border-color: var(--accent);
 }
-#newFolder {
+[data-file="newFolder"] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   width: min(370px, calc(100vw - 12px));
   gap: 7px 4px;
 }
-#folderSource {
+[data-file="folderSource"] {
   grid-column: 1 / -1;
   padding-inline: 3px;
   color: var(--sub);
@@ -2623,16 +2603,16 @@ mark.diffWord {
   overflow: auto;
   white-space: pre-wrap;
 }
-#folderSource bdi {
+[data-file="folderSource"] bdi {
   font-weight: 600;
   color: var(--fg);
 }
-#newFolder input {
+[data-file="newFolder"] input {
   width: 100%;
   min-width: 0;
 }
 @media (pointer: coarse) {
-  #newFolder :is(input, button) {
+  [data-file="newFolder"] :is(input, button) {
     min-height: 44px;
     min-width: 44px;
   }
@@ -2643,10 +2623,10 @@ mark.diffWord {
   z-index: 2;
   flex-wrap: wrap;
 }
-.transfer #result {
+.transfer [data-file="result"] {
   width: 100%;
 }
-.transfer #result > span {
+.transfer [data-file="result"] > span {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -2655,21 +2635,21 @@ mark.diffWord {
 .transfer:not(:has(output:not(:empty))) {
   display: none;
 }
-#result {
+[data-file="result"] {
   font-size: 12px;
   color: var(--text);
   overflow-wrap: anywhere;
 }
-#modalBody {
+[data-file="modalBody"] {
   flex: 1;
   overflow: auto;
   scrollbar-width: thin;
 }
-#fileTree {
+[data-file="fileTree"] {
   font-size: 12px;
   padding-bottom: 8px;
 }
-#fileTree button[data-kind] {
+[data-file="fileTree"] button[data-kind] {
   justify-content: flex-start;
   display: flex;
   width: 100%;
@@ -2679,22 +2659,22 @@ mark.diffWord {
   font-size: 12.5px;
   gap: 6px;
 }
-#fileTree button[data-kind].compactLabel {
+[data-file="fileTree"] button[data-kind].compactLabel {
   /* Preserve the indent and horizontal scrolling for deeply nested rows. */
   min-width: 136px;
   gap: 0;
 }
-#fileTree button.compactLabel::before,
-#fileTree button.compactLabel svg {
+[data-file="fileTree"] button.compactLabel::before,
+[data-file="fileTree"] button.compactLabel svg {
   flex: none;
   margin-inline-end: 6px;
 }
-#fileTree button.active,
-#openTabs {
+[data-file="fileTree"] button.active,
+[data-file="openTabs"] {
   background: var(--tint);
   color: var(--accent);
 }
-#fileTree button[data-kind="dir"]:before {
+[data-file="fileTree"] button[data-kind="dir"]:before {
   content: "";
   width: 5px;
   height: 5px;
@@ -2702,19 +2682,19 @@ mark.diffWord {
   border-width: 0 1px 1px 0;
   transform: rotate(-45deg);
 }
-#fileTree button[aria-expanded="true"]:before {
+[data-file="fileTree"] button[aria-expanded="true"]:before {
   transform: rotate(45deg);
 }
-#fileTree button[data-kind="file"] {
+[data-file="fileTree"] button[data-kind="file"] {
   padding-left: 17px;
 }
-#fileTree button svg {
+[data-file="fileTree"] button svg {
   color: var(--sub);
 }
-#fileTree button[data-kind="dir"] svg {
+[data-file="fileTree"] button[data-kind="dir"] svg {
   color: var(--accent);
 }
-#fileTree input {
+[data-file="fileTree"] input {
   width: 100%;
   margin-block: 4px;
 }
@@ -2728,7 +2708,7 @@ mark.diffWord {
   justify-content: space-between;
   align-items: center;
 }
-#fileTree .pager button {
+[data-file="fileTree"] .pager button {
   width: auto;
   font-size: 18px;
 }
@@ -2740,18 +2720,18 @@ mark.diffWord {
   flex: none;
   container: file-tabs / inline-size;
 }
-#fileTabs {
+[data-file="fileTabs"] {
   flex: 1;
   overflow: auto;
   scrollbar-width: thin;
 }
-#listOpenFiles {
+[data-file="listOpenFiles"] {
   flex: none;
   padding-inline: 6px;
   gap: 5px;
   font-variant-numeric: tabular-nums;
 }
-#listOpenFiles::after {
+[data-file="listOpenFiles"]::after {
   content: "";
   width: 5px;
   height: 5px;
@@ -2760,7 +2740,7 @@ mark.diffWord {
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
 }
-#listOpenFiles.dirty {
+[data-file="listOpenFiles"].dirty {
   color: var(--amber);
 }
 .fileTab {
@@ -2788,29 +2768,29 @@ mark.diffWord {
 .fileTab span {
   max-width: 155px;
 }
-#fileTabs .compactLabel > span:last-child {
+[data-file="fileTabs"] .compactLabel > span:last-child {
   max-width: calc(100% - 1.5em);
 }
 @container file-tabs (width < 500px) {
-  #fileTabs.sharedHost .fileTab {
+  [data-file="fileTabs"].sharedHost .fileTab {
     padding-inline: 2px;
   }
-  #fileTabs.sharedHost .fileTab button:first-child svg {
+  [data-file="fileTabs"].sharedHost .fileTab button:first-child svg {
     display: none;
   }
-  #fileTabs.sharedHost:has(> :nth-child(2):last-child) .fileTab {
+  [data-file="fileTabs"].sharedHost:has(> :nth-child(2):last-child) .fileTab {
     flex: 1 1 auto;
     min-width: min(112px, 100%);
     justify-content: space-between;
   }
-  #fileTabs.sharedHost .fileTab button:first-child {
+  [data-file="fileTabs"].sharedHost .fileTab button:first-child {
     padding-inline: 3px;
   }
-  #fileTabs.sharedHost .fileTab span {
+  [data-file="fileTabs"].sharedHost .fileTab span {
     font-size: 11.5px;
   }
 }
-#listOpenFiles.dirty::before,
+[data-file="listOpenFiles"].dirty::before,
 .fileTab.dirty button:first-child::after {
   content: "";
   flex: none;
@@ -2821,7 +2801,7 @@ mark.diffWord {
 }
 .tabBar button:hover,
 .filesHead button:hover,
-#download:hover {
+[data-file="download"]:hover {
   color: var(--fg);
   background: var(--rule);
 }
@@ -2839,7 +2819,7 @@ mark.diffWord {
   min-width: 0;
   gap: 3px;
 }
-#fileOrigin {
+[data-file="fileOrigin"] {
   max-width: 35%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2850,7 +2830,7 @@ mark.diffWord {
   font-size: 11px;
   border-radius: 4px;
 }
-#fileName {
+[data-file="fileName"] {
   flex: 1;
   min-width: 65px;
   /* Ellipsize the parent path, keeping the isolated LTR basename visible. */
@@ -2862,12 +2842,12 @@ mark.diffWord {
   color: var(--text);
   margin: 0 3px;
 }
-#mdToggle {
+[data-file="mdToggle"] {
   background: var(--hover);
   padding: 2px;
   border-radius: 6px;
 }
-#mdToggle button {
+[data-file="mdToggle"] button {
   padding: 3px 8px;
   min-height: 22px;
 }
@@ -2875,16 +2855,16 @@ mark.diffWord {
   color: var(--accent);
   background: var(--tint);
 }
-#mdToggle button.selected {
+[data-file="mdToggle"] button.selected {
   color: var(--fg);
   background: var(--card);
   box-shadow: var(--shade);
 }
-.filesHead #save {
+.filesHead [data-file="save"] {
   padding: 4px 9px;
   color: white;
 }
-#download {
+[data-file="download"] {
   display: flex;
   align-items: center;
   cursor: pointer;
@@ -2893,11 +2873,11 @@ mark.diffWord {
   .filesHead .fileIdentity {
     flex-basis: calc(100% - 45px);
   }
-  .filesHead #reloadFile {
+  .filesHead [data-file="reloadFile"] {
     margin-right: auto;
   }
 }
-#fileFoot {
+[data-file="fileFoot"] {
   padding: 6px 12px;
   gap: 10px;
   justify-content: space-between;
@@ -2905,73 +2885,73 @@ mark.diffWord {
   font-size: 11px;
   color: var(--sub);
 }
-#cursorInfo {
+[data-file="cursorInfo"] {
   flex: none;
 }
-#diskText {
+[data-file="diskText"] {
   font:
     13px/1.5 "JetBrains Mono",
     monospace;
   overflow: auto;
   max-height: 160px;
 }
-#editor,
-#preview {
+[data-file="editor"],
+[data-file="preview"] {
   flex: 1;
   min-height: 0;
   overflow: auto;
 }
-#editor > div,
-#editor .cm-editor {
+[data-file="editor"] > div,
+[data-file="editor"] .cm-editor {
   height: 100%;
 }
-#editor .cm-editor {
+[data-file="editor"] .cm-editor {
   background: var(--card);
   color: var(--fg);
   outline: none;
   font-size: 13px;
 }
-#editor .cm-scroller {
+[data-file="editor"] .cm-scroller {
   font-family: "JetBrains Mono", monospace;
   line-height: 1.65;
 }
-#editor .cm-gutters {
+[data-file="editor"] .cm-gutters {
   background: var(--card);
   color: var(--sub);
   border-color: var(--rule);
 }
-#editor .cm-content {
+[data-file="editor"] .cm-content {
   padding: 12px 0;
 }
-#editor .cm-line {
+[data-file="editor"] .cm-line {
   padding: 0 10px;
 }
-#editor .cm-activeLine,
-#editor .cm-activeLineGutter {
+[data-file="editor"] .cm-activeLine,
+[data-file="editor"] .cm-activeLineGutter {
   background: var(--hover);
 }
-#editor .cm-search {
+[data-file="editor"] .cm-search {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   padding-right: 26px;
 }
-#editor .cm-search input {
+[data-file="editor"] .cm-search input {
   max-width: 100%;
 }
-#preview {
+[data-file="preview"] {
   padding: 14px;
 }
-#preview > div {
+[data-file="preview"] > div {
   height: 100%;
 }
-#preview.markdown {
+[data-file="preview"].markdown {
   padding: clamp(16px, 4cqw, 40px);
   font-size: 15px;
   line-height: 1.72;
   overflow-wrap: anywhere;
 }
-#preview.markdown > div {
+[data-file="preview"].markdown > div {
   height: auto;
   max-width: 830px;
   margin: auto;
@@ -3102,65 +3082,60 @@ mark.diffWord {
     padding-top: env(safe-area-inset-top);
     padding-bottom: env(safe-area-inset-bottom);
   }
-  #fileDock {
+  [data-file="fileDock"] {
     flex: 1;
     padding: 10px;
     gap: 8px;
   }
-  #filesDialog:not(.showReader) .reader,
   .fileGrip,
-  #expandReader,
-  #hideReader {
+  [data-file="expandReader"],
+  [data-file="hideReader"] {
     display: none;
   }
-  #fileBack {
+  [data-file="fileBack"] {
     display: flex;
   }
   .reader {
     border-radius: 0;
   }
-  #fileTree button,
+  [data-file="fileTree"] button,
   .dockHead button,
   .tabBar button,
   .filesHead button,
-  #download,
-  #operations button {
+  [data-file="download"],
+  [data-file="operations"] button {
     min-height: 40px;
     min-width: 35px;
   }
-  #fileTree button {
+  [data-file="fileTree"] button {
     font-size: 14px;
   }
   .fileTab {
     height: 44px;
   }
-  #listOpenFiles {
+  [data-file="listOpenFiles"] {
     min-width: 44px;
     min-height: 44px;
   }
-  #fileHost {
-    height: 36px;
-    font-size: 14px;
-  }
 }
-#filterFiles {
+[data-file="filterFiles"] {
   margin-left: auto;
 }
-#editor .cm-panel.cm-search {
+[data-file="editor"] .cm-panel.cm-search {
   background: var(--card);
   color: var(--text);
   border-top: 1px solid var(--rule);
   padding-block: 6px;
   gap: 3px;
 }
-#editor .cm-search label {
+[data-file="editor"] .cm-search label {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: 12px;
 }
-#editor .cm-search .cm-button,
-#editor .cm-search .cm-textfield {
+[data-file="editor"] .cm-search .cm-button,
+[data-file="editor"] .cm-search .cm-textfield {
   background: var(--hover);
   color: var(--fg);
   border: 1px solid var(--rule);
@@ -3169,11 +3144,11 @@ mark.diffWord {
   border-radius: 5px;
   min-height: 28px;
 }
-#editor .cm-search .cm-button:hover {
+[data-file="editor"] .cm-search .cm-button:hover {
   background: var(--tint);
   color: var(--accent);
 }
-#editor .cm-search input[type="checkbox"] {
+[data-file="editor"] .cm-search input[type="checkbox"] {
   accent-color: var(--accent);
 }
 [data-part="route"] {
@@ -3325,12 +3300,12 @@ mark.diffWord {
   gap: 6px;
   margin-top: 4px;
 }
-#newFolder.floating {
+[data-file="newFolder"].floating {
   padding: 8px;
 }
 @media (max-width: 760px), (pointer: coarse) and (max-width: 960px) {
   .rowRename input,
-  #newFolder input {
+  [data-file="newFolder"] input {
     font-size: 16px;
   }
 }

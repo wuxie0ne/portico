@@ -37,9 +37,9 @@ while data := os.read(0, 4096):
 
 async def visits(pg, work, sid):
     await pg.click("#filesButton")
-    await pg.locator("#fileTree").get_by_text("app.py", exact=True).click()
-    await pg.click("#edit")
-    editor = pg.locator("#editor .cm-content")
+    await pg.locator("[data-file=fileTree]").get_by_text("app.py", exact=True).click()
+    await pg.click("[data-file=edit]")
+    editor = pg.locator("[data-file=editor] .cm-content")
     await editor.press("Control+End")
     await pg.keyboard.insert_text("draft")
     await pg.keyboard.press("Control+Shift+ArrowLeft")
@@ -69,7 +69,7 @@ async def visits(pg, work, sid):
     await pg.click("#machineOpen")
     await pg.click("#terminalHome")
     await expect(editor).to_be_focused()
-    await pg.click("#terminalHome")
+    await pg.locator("article:not(.resourcePane) [data-part=screen]").click()
     await expect(pg.locator(".terminalInput")).to_be_focused()
 
     # Keyboard navigation should instead return to the button that opened Tasks.
@@ -88,8 +88,10 @@ async def visits(pg, work, sid):
     assert not (work / "input").exists()
     assert (work / "project/app.py").read_text() == "value = 2\n"
     await pg.click("#terminalInputToggle")
+    await pg.locator("article:not(.resourcePane) [data-part=screen]").click()
     await ready(pg, sid, False)
-    await pg.click("#inspectorClose")
+    pg.once("dialog", lambda dialog: dialog.accept())
+    await pg.locator("article.resourcePane [data-part=closePane]").click()
 
 
 async def inspector(pg, work):

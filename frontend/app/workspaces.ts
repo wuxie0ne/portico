@@ -409,11 +409,11 @@ export function renderWorkspaces({ primeGit = true } = {}) {
     row.classList.toggle("opened", opened.has(key));
     const info = workInfo?.(t);
     const terminal = isHostTerminal(t);
-    paintProgram(open.querySelector(".programIcon"), terminal ? programIcon(info?.program) : "", t.host);
+    paintProgram(open.querySelector(".programIcon"), terminal ? programIcon(info?.program) : t.view?.kind === "files" ? "folder" : "", t.host);
     row.dataset.state = info?.state || "";
     if (small.matches) item.status.textContent = info?.progressLabel || "";
     const automatic = terminal && defaultTerminalName(t.label);
-    const name = automatic ? info?.work || tr("终端") : info?.conversation || t.label;
+    const name = automatic ? info?.work || tr("终端") : info?.conversation || t.label || source.title;
     const tab = opened.get(key);
     const hint = terminalHint(t, true);
     const description = [
@@ -422,7 +422,7 @@ export function renderWorkspaces({ primeGit = true } = {}) {
       tab !== name && tab !== t.label && tab,
       !automatic && name !== t.label && t.label,
       name === t.label && !hint && !tab && info?.work !== "~" && info?.work !== name && info?.work,
-      t.view?.path,
+      t.view?.kind === "files" ? info?.cwd : t.view?.path,
     ]
       .filter(Boolean)
       .join(" · ");

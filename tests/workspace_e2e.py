@@ -198,7 +198,7 @@ async def check_inspector_width(pg):
         }""")
 
     initial = await geometry()
-    for name in ("changes", "details", "files"):
+    for name in ("changes", "details"):
         button = pg.locator(f"#inspectorTabs [data-tab={name}]")
         await button.press("Enter")
         await expect(pg.locator(f"#{name}Pane")).to_be_visible()
@@ -237,119 +237,63 @@ async def dock(pg, project):
     await pg.click("#machineOpen")
     await expect(pg.locator(".brand #filesButton")).to_have_count(0)
     await pg.click("#machineClose")
+    await pg.click("#paneChanges")
+    await expect(pg.locator("#filesDialog.floatingInspector")).to_be_visible()
+    await pg.click("#inspectorDock")
+    await check_inspector_width(pg)
+    await pg.click("#inspectorClose")
+    await pg.set_viewport_size({"width": 2600, "height": 900})
     baseline = await widths()
-    for control in ("overviewOpen", "filesButton", "machineOpen", "terminalHome"):
-        await pg.click("#" + control)
-        if control == "filesButton":
-            await expect(pg.locator("#filesDialog.floatingInspector")).to_be_visible()
-            await pg.click("#inspectorDock")
-            await expect(pg.locator("#readerGrip")).to_be_visible()
-        assert await widths() == baseline, control
-    await expect(pg.locator("#fileHost")).to_have_value("B")
-    await check_inspector_width(pg)
-    grip = pg.locator("#readerGrip")
-    bounds = await grip.bounding_box()
-    x, y = bounds["x"] + 3, bounds["y"] + 40
-    await pg.mouse.move(x, y)
-    await pg.mouse.down()
-    await pg.mouse.move(x - 210, y, steps=4)
-    await pg.mouse.up()
-    assert (await grip.bounding_box())["x"] < x - 100
-    await check_inspector_width(pg)
-    await grip.dblclick()
-    tree = pg.locator("#fileTree")
-    target = pg.locator("#target")
+    await pg.click("#filesButton")
+    assert await widths() == baseline
+    tree = pg.locator("[data-file=fileTree]")
+    target = pg.locator("[data-file=target]")
+    await expect(tree).to_be_visible()
     await target.fill(str(project.parent))
     await target.press("Enter")
     await tree.get_by_text(project.name, exact=True).click()
     readme = tree.get_by_text("README.md", exact=True)
-    other_draft = pg.locator("article:not(.focused) [data-part=draftOpen]")
+    other_draft = pg.locator("article:not(.focused) [data-part=draftOpen]").first
     await expect(other_draft).to_be_visible()
     assert await pg.evaluate(
         "current.host==='B' && [...panels].some(p=>p!==active && p.target.host==='C')"
     )
     await readme.drag_to(other_draft)
     await expect(draft(pg)).to_have_count(0)
-    await expect(
-        pg.locator("article:not(.focused) .terminalDraft textarea")
-    ).to_have_value("")
-    print("Cross-host path drop rejected OK")
+    await expect(pg.locator("article:not(.focused) .terminalDraft textarea").first).to_have_value("")
     await readme.click(button="right")
     await expect(actions.get_by_text("下载文件")).to_be_visible()
     await actions.get_by_text("打开文件").click()
-    await pg.wait_for_selector("#preview.markdown h1")
-    assert await pg.evaluate("""()=>{
-      const side=document.querySelector('aside').getBoundingClientRect();
-      const tree=document.querySelector('#fileDock').getBoundingClientRect();
-      const p=document.querySelector('#panes').getBoundingClientRect();
-      const r=document.querySelector('.reader').getBoundingClientRect();
-      const dialog=document.querySelector('#filesDialog').getBoundingClientRect();
-      return side.right<=p.left && p.right<=dialog.left && tree.left>=dialog.left && tree.right<=r.left && p.width>300
-    }""")
-    await expect(pg.locator("#edit")).to_be_visible()
-    await check_inspector_width(pg)
-    await expect(pg.locator("#target")).to_have_value(str(project))
+    await pg.wait_for_selector("[data-file=preview].markdown h1")
+    await expect(pg.locator("[data-file=edit]")).to_be_visible()
+    await expect(target).to_have_value(str(project))
     await expect(readme).to_be_visible()
-    await pg.click("#expandReader")
-    await expect(pg.locator("#panes")).to_be_hidden()
-    await check_inspector_width(pg)
-    await pg.click("#expandReader")
-    await pg.locator('#preview a[data-project="docs/results.md"]').first.click()
-    await expect(pg.locator("#fileName")).to_have_text(str(project / "docs/results.md"))
-    await expect(pg.locator("#fileTabs .fileTab")).to_have_count(2)
+    await pg.click("[data-file=expandReader]")
+    await expect(tree).to_be_hidden()
+    await expect(pg.locator("#panes")).to_be_visible()
+    await pg.click("[data-file=expandReader]")
+    await pg.locator('[data-file=preview] a[data-project="docs/results.md"]').first.click()
+    await expect(pg.locator("[data-file=fileName]")).to_have_text(str(project / "docs/results.md"))
     for place in ("right", "top", "bottom", "left"):
         await pg.click("#machineOpen")
         await pg.select_option("#placement", place)
         await pg.click("#machineClose")
-        await pg.wait_for_selector(".reader")
-        assert await pg.evaluate(
-            """place=>{
-           const rect=s=>document.querySelector(s).getBoundingClientRect();
-           const side=rect('aside'),p=rect('#panes'),r=rect('.reader'),d=rect('#fileDock'),dlg=rect('#filesDialog');
-           if (p.width<315 || r.width<280 || !p.height || document.body.scrollWidth>innerWidth)return false;
-           if (d.left<dlg.left-1 || r.right>dlg.right+1 || d.right>r.left+10) return false;
-           if(place==='left')return side.right<=p.left && p.right<=dlg.left;
-           if(place==='right')return dlg.right<=p.left && p.right<=side.left;
-           return p.right<=dlg.left && (place==='top'?side.bottom<=p.top:p.bottom<=side.top)
-        }""",
-            place,
-        ), place
-        if place in ("top", "bottom"):
-            await expect(tree).to_be_visible()
-            await tree.get_by_text("README.md", exact=True).click()
-            await expect(pg.locator("#fileName")).to_have_text(
-                str(project / "README.md")
-            )
-            await expect(pg.locator("#preview.markdown h1")).to_be_visible()
-            await expect(tree).to_be_visible()
-            grip = await pg.locator("#pairGrip").bounding_box()
-            x, y = grip["x"] + 3, grip["y"] + 40
-            await pg.mouse.move(x, y)
-            await pg.mouse.down()
-            await pg.mouse.move(x + 40, y, steps=4)
-            await pg.mouse.up()
-            assert (await pg.locator("#pairGrip").bounding_box())["x"] > x + 20
-            await pg.locator("#pairGrip").dblclick()
-            await pg.click("#expandReader")
-            await expect(tree).to_be_visible()
-            await pg.click("#expandReader")
-            await pg.locator('#preview a[data-project="docs/results.md"]').first.click()
-            await expect(pg.locator("#fileName")).to_have_text(
-                str(project / "docs/results.md")
-            )
         await expect(pg.locator(".fileTab")).to_have_count(2)
+        await expect(pg.locator(".reader")).to_be_visible()
+        assert await pg.evaluate("""()=>{
+            const rect=s=>document.querySelector(s).getBoundingClientRect();
+            const d=rect('[data-file=fileDock]'),r=rect('.reader'),p=rect('.filesView');
+            return d.left>=p.left-1 && d.right<=r.left && r.right<=p.right+1 &&
+              p.height>300 && r.width>280 && document.body.scrollWidth<=innerWidth
+        }""")
     await pg.set_viewport_size({"width": 980, "height": 730})
-    await expect(pg.locator("#panes")).to_be_visible()
-    await expect(pg.locator("#filesDialog")).to_be_visible()
-    await check_inspector_width(pg)
+    await expect(tree).to_be_hidden()
+    await expect(pg.locator("[data-file=fileBack]")).to_be_visible()
     await pg.set_viewport_size({"width": 1410, "height": 880})
     await expect(pg.locator(".fileTab")).to_have_count(2)
-    print("Inspector keeps its width across tabs and four placements OK")
-    await pg.click("#inspectorClose")
+    await part(pg, "closePane").click()
     assert await pg.evaluate("testSocket===socket && socket.readyState===1")
-    print(
-        "Lazy editor, B inspector, project Markdown link, zoom and terminal continuity OK"
-    )
+    print("Independent Files, Markdown links, four placements and terminal continuity OK")
     await pg.wait_for_selector(".horizontal>.divider")
     await until(pg, "[...panels].every(p=>p.term.cols<85)")
     assert not await pg.locator("[data-part=keys]:visible").count()
@@ -364,10 +308,9 @@ async def dock(pg, project):
     assert await pg.evaluate(
         "Array.from(document.querySelectorAll('article')).every(el=>el.clientWidth>=280)"
     )
-    await pg.click("#inspectorClose")
     await part(pg, "closePane").click()
     await pg.set_viewport_size({"width": 1410, "height": 880})
-    print("Nested horizontal split keeps terminals and inspector accessible OK")
+    print("Nested horizontal split keeps terminals and Files accessible OK")
 
 
 async def restore(pg, second, errors, created, sockets):

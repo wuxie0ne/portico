@@ -22,7 +22,7 @@ See [layout synchronization](../frontend/workspace/sync.ts), [template tests](..
 
 ## Give Files its own pane
 
-**Accepted design, pending implementation.** Today the [Files inspector](files.md) can change directories when terminal focus changes, while the separate file tree needs the inspector for editing. In a split workspace, checking a command in a second project can interrupt work in the first.
+The previous [Files](files.md) inspector could change directories when terminal focus changed, while a separate file tree needed the inspector for editing. In a split workspace, checking a command in a second project can interrupt work in the first.
 
 Upgrade saved file trees in place, preserving their hosts, paths and layout positions. Give them the full file management and editing controls. Retire both floating and docked Files inspectors. Keep Quick Look and standalone file previews. Leave Git Changes and Terminal Details unchanged in this migration.
 

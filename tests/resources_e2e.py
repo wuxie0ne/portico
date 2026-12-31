@@ -85,7 +85,7 @@ def focused(pg):
 
 
 async def members(pg, count):
-    await expect(pg.locator(".resourceBody")).to_have_count(count)
+    await expect(pg.locator("article.resourcePane")).to_have_count(count)
     assert await pg.evaluate(
         """count => currentWorkspace.name === 'Review' &&
         currentWorkspace.members.length === count &&
@@ -102,13 +102,13 @@ async def files_and_reload(browser):
         await pg.locator("#byWorkspace").click()
         await create_workspace(pg, "Review")
         await open_pane(pg, "files", root)
-        tree = pg.get_by_role("tree")
-        await expect(focused(pg).locator(".resourceHost")).to_have_text("Studio")
-        await expect(focused(pg).locator(".resourcePath")).to_have_text(str(root))
-        await expect(tree.get_by_role("treeitem", name="blocked")).to_be_disabled()
-        folder = tree.get_by_role("treeitem", name="docs", exact=True)
+        tree = pg.locator(".filesView")
+        await expect(pg.locator("article.focused .paneHost")).to_have_text("Studio")
+        await expect(tree.locator("[data-file=target]")).to_have_value(str(root))
+        await expect(tree.get_by_role("button", name="blocked")).to_be_disabled()
+        folder = tree.get_by_role("button", name="docs", exact=True)
         await folder.press("ArrowRight")
-        guide = tree.get_by_role("treeitem", name="guide.md")
+        guide = tree.get_by_role("button", name="guide.md")
         await expect(guide).to_be_visible()
         await folder.press("ArrowRight")
         await expect(guide).to_be_focused()
@@ -117,7 +117,8 @@ async def files_and_reload(browser):
         await folder.press("ArrowLeft")
         await expect(guide).not_to_be_visible()
         await folder.press("Enter")
-        await guide.press("Enter")
+        await guide.click(button="right")
+        await pg.get_by_text("Preview in pane", exact=True).click()
         await expect(focused(pg).get_by_role("heading", name="Review")).to_be_visible()
         rendered = pg.locator(".resourceMarkdown")
         await expect(rendered.get_by_role("img", name="Local")).to_be_visible()
@@ -136,7 +137,7 @@ async def files_and_reload(browser):
         panes = pg.locator("article.resourcePane")
         await drag(pg, panes.last.locator(".paneTitle"), panes.first, "Swap panes")
         await expect(panes.first.locator(".cm-content")).to_contain_text("sample")
-        await expect(panes.last.get_by_role("tree")).to_be_visible()
+        await expect(panes.last.locator(".filesView")).to_be_visible()
         await pg.reload()
         await pg.wait_for_function("() => layoutReady")
         await members(pg, 3)
@@ -144,26 +145,21 @@ async def files_and_reload(browser):
         await expect(focused(pg).locator(".cm-content")).to_contain_text("sample")
         await pane_action(pg, "Close view")
         await members(pg, 2)
-        # Turning the inspector's current file into a pane preserves the tree.
+        # Open an independent reader from the editable file tab.
         path = root / "app.py"
+        await tree.focus()
         await pg.evaluate("path => openFileAt('studio', path)", str(path))
-        await expect(pg.locator("#fileName")).to_have_text(str(path))
-        await pg.locator("#inspectorPane").click()
+        await expect(tree.locator("[data-file=fileName]")).to_have_text(str(path))
+        await tree.locator(".fileTab.selected").click(button="right")
+        await pg.get_by_text("Preview in pane", exact=True).click()
         await expect(focused(pg).locator(".cm-content")).to_contain_text("value = 2")
-        await expect(pg.locator("#filesDialog")).to_be_hidden()
         await members(pg, 3)
-        await focused(pg).get_by_role("button", name="Open in editor").click()
-        await expect(pg.locator("#fileName")).to_have_text(str(path))
-        await pg.locator("#edit").click()
+        await tree.locator("[data-file=edit]").click()
         await pg.keyboard.insert_text("draft-")
-        await expect(pg.locator("#inspectorPane")).to_be_hidden()
-        await focused(pg).get_by_role("button", name="Refresh").click()
-        await expect(focused(pg).locator(".cm-content")).to_have_text("value = 2")
-        await expect(pg.locator("#editor .cm-content")).to_contain_text("draft-")
-        await pg.locator("#discard").click()
+        await expect(tree.locator(".cm-content")).to_contain_text("draft-")
+        await tree.locator("[data-file=discard]").click()
         await pg.locator(".confirmation .danger").click()
-        await pg.locator("#inspectorPane").click()
-        await members(pg, 3)
+        await expect(tree.locator(".cm-content")).to_contain_text("value = 2")
         for remaining in (2, 1, 0):
             await pane_action(pg, "Close view")
             await members(pg, remaining)
@@ -203,27 +199,28 @@ async def file_lines(browser):
         await at(pane, 50)
         assert await pg.evaluate("JSON.stringify(terminalTabs)") == layout
 
-        # Pinning the inspector reuses the existing pane at the new location.
+        # The Files pane can jump within a draft independently of the reader.
+        await pg.keyboard.press("Alt+1")
         await pg.evaluate("p => openFileAt('studio', p, 160)", str(path))
-        editor = pg.locator("#editor")
+        editor = pg.locator("[data-file=editor]")
         await at(editor, 160)
-        await pg.click("#inspectorPane")
+        await pg.locator(".fileTab.selected").click(button="right")
+        await pg.get_by_text("Preview in pane", exact=True).click()
         await at(pane, 160)
         await expect(pg.locator("article")).to_have_count(2)
+        await pg.keyboard.press("Alt+1")
         await pg.evaluate("p => openFileAt('studio', p, 0)", str(path))
-        await expect(pg.locator("#fileInfo")).to_contain_text("outside preview")
-        await at(editor, 160)
-        await pg.click("#edit")
+        await expect(pg.locator("[data-file=fileInfo]")).to_contain_text("outside preview")
+        await pg.click("[data-file=edit]")
         await pg.keyboard.insert_text("draft ")
         await pg.evaluate("p => openFileAt('studio', p, 60)", str(path))
         await at(editor, 60)
-        await expect(pg.locator("#inspectorPane")).to_be_hidden()
         await pg.evaluate("p => openFileAt('studio', p, 160)", str(path))
         await expect(editor.locator(".cm-activeLine")).to_have_text("draft Section 160")
-        await pg.keyboard.press("Escape")
-        await expect(pg.locator("#filesDialog")).to_be_hidden()
+        await pg.locator(".resourceArea").focus()
         await expect(pane.locator(".resourceArea")).to_be_focused()
 
+        await pg.keyboard.press("Alt+1")
         # Escape while a second file is loading, then move to the other pane.
         async with delayed(pg, "**/api/studio/files/preview?*app.py") as held:
             await pg.evaluate(
@@ -232,8 +229,8 @@ async def file_lines(browser):
             )
             await asyncio.wait_for(held.wait(), timeout=5)
             await pg.keyboard.press("Escape")
-            await pg.keyboard.press("Alt+1")
-            tree = pg.get_by_role("tree")
+            tree = pg.locator(".resourceArea")
+            await tree.focus()
             await expect(tree).to_be_focused()
         await pg.evaluate("window.reading")
         await expect(tree).to_be_focused()
@@ -360,10 +357,10 @@ async def compare_dialog(browser):
 async def resume_reading(browser):
     async with environment(browser) as (pg, root):
         await open_pane(pg, "files", root)
-        tree = pg.get_by_role("tree")
-        await tree.get_by_role("treeitem", name="docs", exact=True).click()
-        guide = tree.get_by_role("treeitem", name="guide.md")
-        await guide.click()
+        tree = pg.locator(".filesView")
+        await tree.get_by_role("button", name="docs", exact=True).click()
+        guide = tree.get_by_role("button", name="guide.md")
+        await open_pane(pg, "preview", root / "docs" / "guide.md")
         await focused(pg).locator(".resourceSourceToggle").click()
         await focused(pg).locator(".resourceWrap").click()
         app = root / "app.py"
@@ -379,7 +376,7 @@ async def resume_reading(browser):
         tabs = tab_buttons(pg)
         await expect(tabs).to_have_count(2)
         await tabs.first.click()
-        await expect(guide).to_have_attribute("aria-selected", "true")
+        await expect(guide).to_be_visible()
         await expect(pg.locator(".resourceSourceToggle")).to_have_attribute(
             "aria-pressed", "true"
         )
@@ -438,17 +435,17 @@ async def presets(browser):
         await expect(pg.locator("article.resourcePane")).to_have_count(3)
         assert await pg.evaluate(shape) == original
         assert await pg.evaluate(
-            """() => openResources().filter(row => row.target.label.startsWith('文件树')).length === 2"""
+            """() => openResources().filter(row => row.target.view.kind === "files" && row.title.startsWith('文件 ·')).length === 2"""
         )
 
 
 async def phone(browser):
     async with environment(browser, touch=True) as (pg, root):
         await open_pane(pg, "files", root)
-        image = pg.get_by_role("treeitem", name="image.png")
+        image = pg.get_by_role("button", name="image.png")
         await expect(image).to_be_visible()
         assert await image.evaluate("el => el.clientHeight >= 44")
-        await image.tap()
+        await open_pane(pg, "preview", root / "image.png")
         await expect(focused(pg).locator("img")).to_be_visible()
         await focused(pg).locator(".resourceImage").tap()
         await expect(focused(pg).locator(".resourceImage")).to_have_attribute(
@@ -463,13 +460,13 @@ async def phone(browser):
         await phone_back(pg).tap()
         views = pg.locator("#openViews button")
         await expect(views).to_have_count(2)
-        tree = views.filter(has_text="文件树")
+        tree = views.filter(has_text="文件 ·")
         await expect(tree).to_contain_text(str(root))
         assert await tree.evaluate("el => el.clientHeight >= 44")
         await tree.tap()
         await expect(image).to_be_visible()
-        await pg.get_by_role("treeitem", name="large.png").tap()
-        await expect(focused(pg)).to_contain_text("超过 12 MiB")
+        await pg.get_by_role("button", name="large.png").tap()
+        await expect(pg.locator(".filesView")).to_contain_text("超过 12 MiB")
         await open_pane(pg, "preview", root / "binary")
         await expect(focused(pg)).to_contain_text("二进制")
         await open_pane(pg, "preview", root / "large.txt")
@@ -488,10 +485,10 @@ async def phone(browser):
 async def quick_look(browser):
     async with environment(browser) as (pg, root):
         await open_pane(pg, "files", root)
-        row = pg.get_by_role("treeitem", name="docs", exact=True)
+        row = pg.get_by_role("button", name="docs", exact=True)
         await row.press("Space")
-        guide = pg.get_by_role("treeitem", name="guide.md")
-        source = pg.get_by_role("treeitem", name="source file.py")
+        guide = pg.get_by_role("button", name="guide.md")
+        source = pg.get_by_role("button", name="source file.py")
         preview = pg.locator(".quickLook")
         body = preview.locator(".referenceBody")
         layout = await pg.evaluate("JSON.stringify(terminalTabs)")
@@ -505,14 +502,14 @@ async def quick_look(browser):
         await pg.keyboard.press("Space")
         await expect(preview).to_have_count(0)
         await expect(source).to_be_focused()
-        await pg.locator(".resourceQuick").click()
+        await source.press("Space")
         await pg.keyboard.press("ArrowUp")
         await expect(body).to_contain_text("<script>")
         assert await pg.evaluate("!window.untrusted")
         await pg.keyboard.press("Escape")
         await expect(guide).to_be_focused()
         await row.press("ArrowLeft")
-        await pg.get_by_role("treeitem", name="image.png", exact=True).press("Space")
+        await pg.get_by_role("button", name="image.png", exact=True).press("Space")
         await expect(body.locator("img")).to_be_visible()
         await pg.keyboard.press("ArrowUp")
         await expect(preview.locator(".referenceStatus")).to_have_attribute(
@@ -525,7 +522,7 @@ async def quick_look(browser):
         await expect(body.locator("img")).to_be_visible()
         await pg.keyboard.press("Enter")
         await expect(preview).to_have_count(0)
-        await expect(pg.locator(".resourceBody")).to_have_count(2)
+        await expect(pg.locator("article.resourcePane")).to_have_count(2)
         await expect(focused(pg).locator("img")).to_be_visible()
 
 
@@ -545,8 +542,8 @@ async def copy_between_hosts(browser):
         await pg.wait_for_function("() => window.activePane && layoutReady")
         await open_pane(pg, "files", left)
         await pg.evaluate("path => openResource(active, 'files', path, 'build')", str(right))
-        row = pg.get_by_role("treeitem", name="sample.bin", exact=True)
-        folder = pg.get_by_role("treeitem", name="out", exact=True)
+        row = pg.get_by_role("button", name="sample.bin", exact=True)
+        folder = pg.get_by_role("button", name="out", exact=True)
         await row.drag_to(folder)
         dialog = pg.get_by_role("alertdialog", name="Copy file between hosts?")
         await expect(dialog).to_contain_text("Studio")
@@ -556,7 +553,7 @@ async def copy_between_hosts(browser):
         await expect(pg.locator(".transferItem")).to_have_attribute("data-state", "done")
         assert (target / source.name).read_bytes() == source.read_bytes()
         await folder.click()
-        await expect(pg.get_by_role("treeitem", name="sample.bin", exact=True)).to_have_count(2)
+        await expect(pg.get_by_role("button", name="sample.bin", exact=True)).to_have_count(2)
 
 
 async def main():

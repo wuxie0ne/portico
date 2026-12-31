@@ -38,8 +38,7 @@ async def exercise(pg, root):
         "request",
         lambda r: statuses.append(1) if "/files/git-status?" in r.url else None,
     )
-    await pg.click("#filesButton")
-    changes = pg.locator("#inspectorTabs [data-tab=changes]")
+    changes = pg.locator("#paneChanges")
     await changes.click()
     file = pg.locator('#changesList [data-file="api/app.py"]')
     await file.click()
@@ -79,7 +78,7 @@ async def exercise(pg, root):
         ]
         assert await lines.evaluate("el => el.scrollTop") == top
 
-    await pg.click("#inspectorTabs [data-tab=files]")
+    await pg.click("#inspectorClose")
     async with pg.expect_response("**/files/git-diff?*"):
         await changes.click()
     await returned()
@@ -92,7 +91,6 @@ async def exercise(pg, root):
         await pg.click("#inspectorClose")
         await pg.keyboard.press(f"Alt+{index + 1}")
         await ready(pg, sessions[index], False)
-        await pg.click("#filesButton")
         await changes.click()
         await expect(file).to_be_visible()
 

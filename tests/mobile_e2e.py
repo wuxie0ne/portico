@@ -186,8 +186,8 @@ async def overview(pg, sid, reported):
         "opacity", "1"
     )
     await pg.tap("#filesButton")
-    await expect(pg.locator("#filesDialog")).to_be_visible()
-    await pg.tap("#filesClose")
+    await expect(pg.locator("article.focused .filesView")).to_be_visible()
+    await phone_back(pg).tap()
     await pg.tap("#overviewOpen")
     await narrow_overview(pg, 360)
     block = pg.locator(f'#overviewGrid [data-host=B] button[data-session="{reported}"]')

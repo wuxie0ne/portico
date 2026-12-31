@@ -214,7 +214,7 @@ export function makePane(root) {
     focus({ terminal = false } = {}) {
       if (!small.matches) {
         if (disposeView) {
-          const selector = isAgent(current) ? ".agentInput" : ".resourceArea";
+          const selector = isAgent(current) ? ".agentInput" : ".resourceArea, .filesView";
           root.querySelector(selector)?.focus({ preventScroll: true });
         } else if (term && !term.options.disableStdin) {
           if (terminal || !draft.restoreFocus()) term.focus();
@@ -270,7 +270,7 @@ export function makePane(root) {
         }
         const host = current ? displayHost(current.host) : tr("返回会话列表");
         const progress = info?.progressLabel || "";
-        hostBadge(phoneBadge, current && machine(current.host));
+        hostBadge(phoneBadge, current && machine(current.host), current?.view?.kind === "files" ? "folder" : "");
         if ($("#phoneName").textContent !== caption)
           $("#phoneName").textContent = caption;
         if ($("#phoneHost").textContent !== host)
@@ -285,7 +285,7 @@ export function makePane(root) {
             .join(" · "),
         );
       }
-      const editable = isTerminal(current) && !panel.missing;
+      const editable = (isTerminal(current) || current?.view?.kind === "files") && !panel.missing;
       if (editable) {
         route.setAttribute("role", "button");
         route.tabIndex = 0;
@@ -296,7 +296,7 @@ export function makePane(root) {
         route.removeAttribute("aria-label");
       }
       if (current) {
-        hostBadge(root.querySelector(".paneGlyph"), machine(current.host));
+        hostBadge(root.querySelector(".paneGlyph"), machine(current.host), current?.view?.kind === "files" ? "folder" : "");
         const detail = isTerminal(current) && !defaultTerminalName(current.label) && (info?.work || info?.conversation);
         const context = hint || (detail && detail !== name ? detail : "");
         // In a split, keep the actual name ahead of a shared directory.
@@ -388,7 +388,7 @@ export function makePane(root) {
     heading.hidden = false;
   }
   route.onclick = () => {
-    if (!isTerminal(current) || panel.missing || rename.disabled) return;
+    if ((!isTerminal(current) && current?.view?.kind !== "files") || panel.missing || rename.disabled) return;
     const target = current;
     rename.value = target.label;
     heading.hidden = true;
@@ -405,6 +405,14 @@ export function makePane(root) {
       }
       if (e.key !== "Enter" || rename.disabled) return;
       const label = rename.value.trim();
+      if (target.view?.kind === "files") {
+        target.label = label;
+        endRename();
+        panel.title();
+        saveLayout();
+        panel.focus();
+        return;
+      }
       if (!label) return;
       if (label === target.label) {
         endRename();

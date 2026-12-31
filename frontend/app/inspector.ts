@@ -9,7 +9,7 @@ import { active, page, prefs, small } from "./workspace.ts";
 
 let syncInspectorActions;
 
-// Files, Git and Details share one inspector and one editor. A short look
+// Git and Details share an inspector. A short look
 // into a split should leave the foreground and background PTY grids alone.
 export function inspectorLayout(panel, close) {
   const work = $("#work"), panes = $("#panes"), grid = $("#terminalPanel");
@@ -26,8 +26,6 @@ export function inspectorLayout(panel, close) {
       : git;
     if (files.nextElementSibling !== anchor) anchor.before(files);
     const tab = !panel.hidden && panel.dataset.inspector;
-    files.classList.toggle("selected", tab === "files");
-    files.setAttribute("aria-pressed", String(tab === "files"));
     git.setAttribute("aria-pressed", String(tab === "changes" && !!reviewingPane?.()));
     const pane = active;
     const host = pane?.target && machine(pane.target.host);

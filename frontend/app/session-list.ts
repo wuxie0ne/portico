@@ -14,6 +14,7 @@ import {
   syncFleet,
 } from "./machines.ts";
 import { paintActivity, restartActivity, workInfo } from "./overview.ts";
+import { newFiles } from "./files.ts";
 import { paneStart } from "./pane-start.ts";
 import { createSession, sessionMenu, updateNewSession } from "./sessions.ts";
 import { tabForTarget, workspaceOf } from "./tabs.ts";
@@ -137,6 +138,7 @@ export function sessionHeader(host, reuse = false) {
   more.onclick = () => createSession(host);
   contextActions(h, () => [
     [tr("新建会话"), "plus", () => createSession(host)],
+    machine(host)?.files && [tr("文件"), "folder", () => newFiles(host)],
     [tr("刷新会话"), "refresh", () => list(host)],
   ]);
   return { box, h, tag };
@@ -213,6 +215,7 @@ function workName(t) {
   return item?.work || "";
 }
 export function paneLabel(t, info) {
+  if (t?.view?.kind === "files") return t.label || info?.cwd?.split("/").filter(Boolean).at(-1) || "/";
   if (isAgent(t)) return info?.conversation || t.label;
   if (isHostTerminal(t) && defaultTerminalName(t.label ?? info?.session))
     return [sessionNumber(t), info?.work || tr("终端")].filter(Boolean).join(" ");

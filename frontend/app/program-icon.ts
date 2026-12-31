@@ -19,7 +19,7 @@ export function programIcon(program?: string) {
   }
 }
 
-export function paintProgram(node: HTMLElement, glyph: ReturnType<typeof programIcon>, host?: string) {
+export function paintProgram(node: HTMLElement, glyph: ReturnType<typeof programIcon> | "folder", host?: string) {
   const owner = glyph && host && machine(host);
   if (owner) hostBadge(node, owner, glyph);
   else if (node.dataset.program) {

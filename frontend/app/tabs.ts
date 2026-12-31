@@ -6,7 +6,7 @@ import { preserveAgentReaders } from "./agent-reader.ts";
 import { arrangeView } from "./arrange.ts";
 import { setCompactLabel } from "./compact-label.ts";
 import { $, element, icon, localKey } from "./dom.ts";
-import { fitFiles, revealTerminal } from "./files.ts";
+import { allowFilesClose, filesPath, fitFiles, pruneFiles, revealTerminal, saveFilePositions } from "./files.ts";
 import { countLabel, tr } from "./i18n.ts";
 import { layoutSync } from "./layout-sync.ts";
 import { displayHost, machine } from "./machines.ts";
@@ -60,6 +60,10 @@ function tabTitle(tab, target) {
   return info?.conversation || info?.session || target?.label || tr("终端");
 }
 function tabCaption(tab, target) {
+  if (target?.view?.kind === "files" && !tab.layout.children) {
+    const path = filesPath(target);
+    return { title: tab.name || target.label || path.split("/").filter(Boolean).at(-1) || "/", automatic: false, glyph: "folder" as const };
+  }
   const saved = tabTitle(tab, target);
   const info = isHostTerminal(target) && workInfo?.(target);
   const automatic = !tab.name && isHostTerminal(target) && defaultTerminalName(saved);
@@ -193,6 +197,7 @@ export function mountTab(tab, { target: requested, focus, closing }: TabOptions 
   const previous = [...panels];
   const container = $("#terminalPanel");
   // Scroll events can lag a frame. Offsets read as zero once detached.
+  const restoreFiles = saveFilePositions();
   const restorePositions = resources?.savePositions();
   const restoreConversations = saveAgentPositions();
   const restoreReaders = preserveAgentReaders();
@@ -252,6 +257,7 @@ export function mountTab(tab, { target: requested, focus, closing }: TabOptions 
   container.append(load(tab.layout));
   restoreReaders?.();
   restorePositions?.();
+  restoreFiles();
   restoreConversations();
   for (const p of panels) if (p.term) p.term.refresh?.(0, p.term.rows - 1);
   focusPane(next);
@@ -285,11 +291,13 @@ export function removeTab(tab, group = currentWorkspace) {
 export function closeTab(tab) {
   const index = terminalTabs.indexOf(tab);
   if (index < 0 || !layoutReady) return;
+  if (!allowFilesClose(tabLeaves(tab.layout).map(leaf => leaf.target))) return;
   if (tab === selectedTab && panels.size === 1 && active.target)
     rememberClosedView(active);
   const closed = tabLeaves(tab.layout);
   terminalCache.invalidate(target => closed.some(item => samePane(item.target, target)));
   removeTab(tab);
+  queueMicrotask(pruneFiles);
   if (tab === selectedTab) {
     if (!terminalTabs.length) terminalTabs.push({ layout: {} });
     selectTab(terminalTabs[Math.min(index, terminalTabs.length - 1)], {

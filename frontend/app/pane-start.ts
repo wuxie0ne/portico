@@ -73,7 +73,7 @@ export function initPaneStart() {
       directory.title = path;
       const supported = machine(host).files;
       const view = source.target.view;
-      files.hidden = !supported || view?.kind === "files";
+      files.hidden = !supported;
       changes.hidden = !supported || (view?.kind === "changes" && !view.base);
       el.querySelector(".launchViews").hidden = files.hidden && changes.hidden && localAgent.hidden;
     }

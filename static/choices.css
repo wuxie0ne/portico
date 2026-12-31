@@ -10,7 +10,7 @@ select:enabled:hover {
   border-color: color-mix(in srgb, var(--sub) 40%, transparent);
 }
 @media (pointer: coarse) {
-  #loginLanguage, #workspacePicker, #fileHost {
+  #loginLanguage, #workspacePicker {
     min-width: 44px;
     min-height: 44px;
   }

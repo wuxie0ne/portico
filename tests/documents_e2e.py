@@ -55,12 +55,12 @@ async def pdf_page(pg, number):
 async def desktop(browser):
     async with environment(browser) as (pg, root):
         reports = documents(root)
+        await pg.set_viewport_size({"width": 2300, "height": 920})
         await open_pane(pg, "files", reports)
-        tree = pg.get_by_role("tree")
-        index = tree.get_by_role("treeitem", name="index.html")
-        await index.press("Alt+p")
+        tree = pg.locator("[data-file=fileTree]")
+        index = tree.get_by_role("button", name="index.html")
         await index.click()
-        inline = pg.locator(".treePreview")
+        inline = pg.locator(".filesView")
         frame = inline.frame_locator(".htmlPreview iframe")
         await expect(frame.locator("h1")).to_have_css("color", "rgb(12, 34, 56)")
         await expect(frame.locator("h1")).to_have_text("Report")
@@ -73,7 +73,7 @@ async def desktop(browser):
         await expect(frame.locator("h1")).to_have_text("Report")
         await inline.locator("select[name=root]").select_option(str(root))
         await expect(frame.locator("#shared")).to_have_js_property("naturalWidth", 1)
-        await inline.locator(".treeKeep").press("Enter")
+        await open_pane(pg, "preview", reports / "index.html")
         pane = focused(pg)
         site = pane.locator(".htmlPreview")
         frame = site.frame_locator("iframe")
@@ -112,7 +112,9 @@ async def desktop(browser):
         pdf_loaded = """performance.getEntriesByType("resource")
             .some(r => new URL(r.name).pathname === "/pdf.js")"""
         assert not await pg.evaluate(pdf_loaded)
-        await tree.get_by_role("treeitem", name="report.pdf").click()
+        if await inline.locator("[data-file=fileBack]").is_visible():
+            await inline.locator("[data-file=fileBack]").click()
+        await tree.get_by_role("button", name="report.pdf").click()
         await pdf_page(pg, 1)
         assert await pg.evaluate(pdf_loaded)
         await inline.locator(".pdfNext").press("Enter")
@@ -127,20 +129,23 @@ async def desktop(browser):
         await inline.locator(".pdfFit").click()
         await inline.locator(".pdfPrevious").click()
         await pdf_page(pg, 1)
-        await tree.get_by_role("treeitem", name="large.pdf").click()
+        if await inline.locator("[data-file=fileBack]").is_visible():
+            await inline.locator("[data-file=fileBack]").click()
+        await tree.get_by_role("button", name="large.pdf").click()
         await expect(inline.locator(".pdfNotice")).to_contain_text("32 MiB")
-        await expect(inline.locator(".resourceDownload")).to_be_enabled()
+        await expect(inline.locator("[data-file=download]")).to_be_enabled()
         await expect(inline.locator("canvas")).to_have_count(0)
         await pg.locator('.resourceBody[data-kind="preview"] .resourceEdit').click()
-        await expect(pg.locator("#editor .cm-content")).to_be_visible()
-        await pg.locator("#edit").click()
+        editor = pg.locator("article.focused .filesView")
+        await expect(editor.locator("[data-file=editor] .cm-content")).to_be_visible()
+        await editor.locator("[data-file=edit]").click()
         await pg.keyboard.press("Control+a")
         await pg.keyboard.insert_text("<h1>Updated report</h1>")
-        await expect(pg.locator("#renderMode")).to_be_disabled()
+        await expect(editor.locator("[data-file=renderMode]")).to_be_disabled()
         await pg.keyboard.press("Control+s")
-        await expect(pg.locator("#renderMode")).to_be_enabled()
-        await pg.locator("#renderMode").click()
-        await expect(pg.frame_locator("#preview iframe").locator("h1")).to_have_text(
+        await expect(editor.locator("[data-file=renderMode]")).to_be_enabled()
+        await editor.locator("[data-file=renderMode]").click()
+        await expect(editor.frame_locator("[data-file=preview] iframe").locator("h1")).to_have_text(
             "Updated report"
         )
 
@@ -255,17 +260,17 @@ async def phone(browser):
         await pg.evaluate(
             "path => openFileAt('studio', path)", str(reports / "index.html")
         )
-        preview = pg.locator("#preview")
+        preview = pg.locator("[data-file=preview]")
         frame = preview.frame_locator(".htmlPreview iframe")
         await expect(frame.locator("h1")).to_have_text("Report")
-        await pg.locator("#sourceMode").tap()
-        await expect(pg.locator("#editor .cm-content")).to_contain_text(
+        await pg.locator("[data-file=sourceMode]").tap()
+        await expect(pg.locator("[data-file=editor] .cm-content")).to_contain_text(
             "<h1>Report</h1>"
         )
-        await pg.locator("#renderMode").tap()
+        await pg.locator("[data-file=renderMode]").tap()
         await expect(frame.locator("h1")).to_have_text("Report")
-        await pg.locator("#fileBack").tap()
-        await pg.locator("#fileTree").get_by_text("report.pdf", exact=True).tap()
+        await pg.locator("[data-file=fileBack]").tap()
+        await pg.locator("[data-file=fileTree]").get_by_text("report.pdf", exact=True).tap()
         await pdf_page(pg, 1)
         next_page = preview.locator(".pdfNext")
         assert await next_page.evaluate(
@@ -275,7 +280,7 @@ async def phone(browser):
         await pdf_page(pg, 2)
         assert await preview.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
         async with pg.expect_download() as event:
-            await pg.locator("#download").tap()
+            await pg.locator("[data-file=download]").tap()
         assert (await (await event.value).path()).read_bytes() == (
             reports / "report.pdf"
         ).read_bytes()

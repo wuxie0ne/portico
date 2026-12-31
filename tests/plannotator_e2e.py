@@ -57,7 +57,7 @@ async def exercise(browser, url, root):
     await expect(pg.locator("#panes")).to_be_visible()
     panes = pg.locator("#panes")
     width = (await panes.bounding_box())["width"]
-    await pg.locator('#inspectorTabs [data-tab="files"]').click()
+    await pg.locator('#inspectorTabs [data-tab="changes"]').click()
     assert (await panes.bounding_box())["width"] == width
     await pg.click("#plannotatorTab")
     await pg.click("#inspectorClose")

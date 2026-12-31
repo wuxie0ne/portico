@@ -80,13 +80,6 @@
   border-inline-start: 1px solid var(--rule);
 }
 @media (width > 760px) and ((width > 960px) or (not (pointer: coarse))) {
-  #fileDock .dockHead > b,
-  #filesClose {
-    display: none;
-  }
-  #fileHost {
-    margin-right: auto;
-  }
   #work {
     position: relative;
   }
@@ -116,22 +109,6 @@
   }
   .floatingInspector #inspectorOrigin {
     flex: 1;
-  }
-  @container inspector (width < 600px) {
-    #filesDialog.floatingInspector.showReader :is(#fileDock, #pairGrip, #hideReader) {
-      display: none;
-    }
-    #filesDialog.floatingInspector.showReader #fileBack {
-      display: inline-flex;
-    }
-  }
-  @container inspector (width < 470px) {
-    #filesDialog.showReader :is(#fileDock, #pairGrip, #hideReader) {
-      display: none;
-    }
-    #filesDialog.showReader #fileBack {
-      display: inline-flex;
-    }
   }
   @container inspector (width < 440px) {
     .diffCommentForm {

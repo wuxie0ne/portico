@@ -252,10 +252,9 @@ export function initCommands() {
           run: () => openPane(t),
         });
       }
-      for (const { target, detail, text } of openResources()) {
-        const title = target.label;
+      for (const { target, title, detail, text } of openResources()) {
         all.push({
-          target, title, detail, programs: [], text,
+          target, title, detail, programs: [], text, programGlyph: target.view.kind === "files" ? "folder" : "",
           recentIndex: -1, rank: samePane(target, currentTarget()) ? 100 : 10,
           run: () => {
             if (locatePane(target)) openPane(target);
@@ -782,9 +781,8 @@ export function initCommands() {
     localize();
     window.addEventListener("portico-language", localize);
     // Keep the previous editor or terminal as the dialog's return focus.
-    for (const button of [trigger, $("#quickBar"), $("#listOpenFiles")])
+    for (const button of [trigger, $("#quickBar")])
       button.onmousedown = e => { if (e.button === 0) e.preventDefault(); };
-    $("#listOpenFiles").onclick = () => showQuick("", "editors");
     $("#quickBar").onclick = () => showQuick();
     trigger.onclick = () => showQuick($("#search").value, "sidebar");
     $("#search").onkeydown = (e) => {

@@ -2,57 +2,53 @@
 
 [Documentation](README.md) · [Daily work](guide.md) · [Transfers](#file-transfers) · [Editing limits](#file-operations-and-limits)
 
-Choose a view based on how long you need the file. Before writing, check the host and path in that view. The inspector can browse a different host from the focused terminal.
+Choose a view based on how long you need the file. Before writing, check the host and path in that view. Each Files pane stays on one host.
 
 | Goal | Start here |
 | --- | --- |
 | Find a file in the current repository | Open [Quick switch](guide.md#switch-sessions-and-run-commands) and enter `#` followed by part of the path. |
-| Read or edit a file without changing the split | Choose **Files** in the tab bar. |
+| Open a new file browser and editor | Choose **Files** in the tab bar. |
 | Keep a tree or a diff beside a terminal | Use **Open file tree in pane** or **Open Git changes in pane** in the terminal’s **…** menu. |
 | Skim a file without keeping a new pane | Focus a file in a tree or working diff and press **Space**. |
 
 ## Find a file by name
 
-On desktop, focus the terminal, conversation or working file pane and open [Quick switch](guide.md#switch-sessions-and-run-commands). Choose **Files** or type `#`. Check the host and repository above the results. The search uses the active pane's working directory even if the inspector was last browsing a different machine.
+On desktop, focus the terminal, conversation or working file pane and open [Quick switch](guide.md#switch-sessions-and-run-commands). Choose **Files** or type `#`. Check the host and repository above the results. The search uses the active pane's working directory.
 
 Type `#auth/token:42` to find a path such as `src/auth/handlers/token.py` and jump to line 42. Spaces can also separate fragments. A literal filename ending in `:42` takes precedence. Use ↑ and ↓ to choose a result.
 
-- **Enter** opens the file in the inspector, reusing any unsaved copy there. Press **Esc** to leave a floating inspector.
-- **Shift+Enter** opens a read-only file pane. An existing pane for this path and host is reused. You can also keep a clean file from the inspector with **Open in pane**. This carries the visible source line across. Markdown line jumps use the source view.
+- **Enter** opens the file in Files. An active Files pane on the same host can open it directly.
+- **Shift+Enter** opens a read-only file pane. An existing pane for this path and host is reused. Markdown line jumps use the source view.
 
 Search covers tracked paths and new files Git does not ignore. The switcher displays up to 50 matches. Narrow your query for more. When the list is incomplete or a host lacks search support, use **Files** to browse. A listed file may have moved or been deleted. For a fixed commit comparison use its file list to stay on the recorded revision.
 
 ## Inspect without rearranging the tab
 
-On desktop the folder and Git buttons sit beside the split controls, even with the sidebar closed. Click the active button again to return to the pane. The Git button and **Inspect Git changes for current pane** in the command palette always show the working tree for that pane, even after a workspace or task review. To keep changes against a task's starting commit, use [Review changes](tasks.md#review-a-task) on the task.
+On desktop the Git button and **Inspect Git changes for current pane** in the command palette show the working tree for that pane. To compare against a task’s starting commit, use [Review changes](tasks.md#review-a-task) on the task.
 
-With multiple panes or limited space, the inspector floats over the workspace. Its heading identifies the source pane. In a narrow inspector, use **File tree** to return from the reader. Use Left and Right on the inspector tabs to switch between Files, Changes and Details.
-
-Press **Esc** inside the floating inspector to return to the source. Changing panes also dismisses the overlay. The editor keeps its unsaved text. To keep both panes accessible, use the pin button to **Dock beside panes**. Choose **Float over panes** to restore the terminal space. This choice lasts for the current page. **Open in a separate pane** keeps a resource in the workspace on its own host and path.
+With multiple panes or limited space the Git inspector floats over the workspace. Press **Esc** to return to the source. Choose **Dock beside panes** to keep the inspector visible or **Float over panes** to restore terminal space. The placement lasts for the current page.
 
 ## Keep files and changes beside a terminal
 
-In the pane’s **…** menu, choose the view you want to keep.
+Each click on **Files** creates a new pane, even for the same directory. An empty pane takes priority. Otherwise Files opens on the right of the whole tab at about 30% width. With too little space or four panes already open, it opens a new tab. Choose **Files** from a host’s context menu to start at home without opening a terminal.
 
-- Choose **Open file tree in pane**. Use the arrow keys to browse and Enter to expand a folder or open a preview. Markdown, text and images stay read-only. **Open in editor** takes you to Files for editing. You can also open a clean file from the inspector in its own pane.
-- To read several files next to a running terminal, turn on **Preview** in that tree. Click a file or move with the arrow keys to reuse the preview. Double-click, press **Enter** or choose **Open in pane** to keep one separately. **Esc** in the tree closes its preview. With Preview off, clicking a file opens its own pane as usual.
-- To skim files without changing the split, focus a file in the tree and press **Space** or choose **Quick Look**. **↑** and **↓** move through the files already visible in the tree. Press **Space** or **Esc** to return to the current file, or **Enter** to keep it in a pane. Quick Look shows plain source text and images.
+- For a local split, use the terminal’s **…** menu and choose **Open file tree in pane**, or choose **Files** in a blank split. Move or swap the pane by dragging its title. Click the title to name it. Clear the name to show the directory again.
+- Use the arrow keys to browse. Press **Space** on a file for Quick Look, then **↑** or **↓** to skim nearby files. Press **Esc** to return. The file’s context menu also offers a separate read-only preview.
 - Choose **Open Git changes in pane**. Select a file to see its diff. **Refresh** reads the latest changes. Press **Space** on a working file to skim its current contents while keeping the diff in place. **Preview in pane** opens the working file alongside the diff. Comparisons between two commits keep both endpoints fixed and omit the working file actions. Use [task review](tasks.md#review-a-task) for comments and checkpoints.
 
-A new view uses an empty pane, splits the current pane when space permits, or opens a tab. Each view stays on its original host and path when you switch terminals or change directories. Drag the title to move or swap panes. Use [Quick switch](guide.md#switch-sessions-and-run-commands) to find open views. On a phone, use the sidebar to switch views without changing the desktop split.
-
-When you switch tabs, the browser remembers expanded folders, the selected diff, preview settings and reading positions for up to 32 recently hidden resource panes. It reads the current files when you return. These positions stay in the current page and clear on reload or sign-out.
+Use [Quick switch](guide.md#switch-sessions-and-run-commands) to find open views. On a phone, switch views from the sidebar without rearranging the desktop split.
 
 ## Browse and edit files
 
-**Files** starts in the pane's working directory or falls back to the account's home. Enter an absolute or relative path, filename or `~` and press Enter. You can switch hosts independently of the terminal.
+Files starts in the source pane’s directory or the account’s home. Changing directories or closing the terminal leaves Files alone. Enter an absolute or relative path, filename or `~` and press Enter. Open another Files pane for another host.
 
-Local and remote connections support the same file operations. Confirm the displayed host and full path before a save, rename, transfer or deletion. A disconnect during a write can leave its outcome uncertain. Refresh before retrying.
+The workspace shares pane placement, host and starting directory. This browser remembers the current directory, open tabs, expanded folders and reading positions. Unsaved text stays in the page. Refreshing or closing the page discards it.
 
-- **Layout** — On desktop, **Files**, **Changes** and **Details** share one resizable panel. Switching tabs keeps the panel width, expanded view and current folder. Opening a file makes room for the editor alongside the tree. Drag either divider to resize and double-click to reset. On a phone, the tree and file contents appear separately.
-- **Navigation** — Folders load on demand in pages of 80. Search filters the current directory. Open up to ten tabs. Older non-editing tabs are reused first. Each tab keeps its host and path when you switch the tree to another host. Tabs with the same filename on one host show enough of the parent path to tell them apart. When several tabs share a host, the reader shows that host beside the path. Open files from different hosts and each tab names its host.
+- **Layout** — Wide panes show the tree and reader side by side. Drag the divider to resize them. Narrow panes show one at a time. Use **File tree** to go back. Opening a file keeps the surrounding split unchanged.
+- **Navigation** — Folders load in pages of 80. Search filters the current directory. Click to reuse a temporary preview tab. Double-click, press Enter or start editing to keep the tab. Middle-click a tab to close it. Each pane holds up to ten tabs.
+- **Shared drafts** — Two Files panes on the same page show the same edits for the same host and path. Closing the last view of unsaved work asks for confirmation. Separate pages check the disk version on save. Check the host and path before writing. If disconnected during a write, verify the result before retrying.
 - **Switch open files** — If the tabs overflow, click the file count beside them or use the command of the same name in [Quick switch](guide.md#switch-sessions-and-run-commands). Type part of a path, a host or `unsaved`. Choose a result to resume the existing tab and its edits. Quick switch also searches open files alongside sessions when you type without a prefix.
-- **Closing tabs** — On desktop, right-click the file tab you want to keep and choose **Close other tabs**. This closes other file tabs across hosts, keeping unsaved drafts, files being saved and files with conflicts. The menu item appears only when at least one other tab can close.
+- **Closing tabs** — On desktop, right-click the file tab you want to keep and choose **Close other tabs**. This closes other file tabs in this pane, keeping unsaved drafts, files being saved and files with conflicts. The menu item appears only when at least one other tab can close.
 - **Returning to a file** — On desktop, choose **File tree** or **Hide editor and keep tabs** to focus the file's row if it is still in the tree. Press Enter to reopen it. Choose **Open** beside the file count to return directly to the most recent tab and resume an edit.
 - **Editing** — Click the pencil for CodeMirror syntax highlighting, line numbers, undo, indentation, wrapping and search. Use Ctrl/Cmd+F to find and Ctrl/Cmd+S to save. A dot marks unsaved edits. Drafts survive tab switches within Files and layout changes. Refreshing or closing the page discards them.
 - **Preview** — Markdown opens rendered. Switch to source or preview the draft. The preview keeps its scroll position across host refreshes, file tab switches and visits to the source editor. Relative links stay on the file's host. External HTTP(S) links open on click. Downloads use the saved version.
@@ -62,7 +58,7 @@ Local and remote connections support the same file operations. Confirm the displ
 
 ## Read HTML and PDF files
 
-Open an HTML or PDF file from **Files**, a file tree's preview area or a separate preview pane. Both viewers use the current gateway connection. The download action still returns the original file.
+Open an HTML or PDF file from **Files** or a separate preview pane. Both viewers use the current gateway connection. The download action still returns the original file.
 
 **HTML.** Open `index.html` and follow relative links in the preview. The folder selector starts at the file's parent. For example, if `pages/detail.html` needs `../images/chart.png`, select the folder containing both `pages` and `images`. Choose the smallest folder containing the site. The refresh button returns to the entry page. Switch to **Source** to inspect the markup. Save edits before previewing them.
 
@@ -94,7 +90,7 @@ Use **Changes** for the focused pane’s uncommitted work. For work committed si
 
 ## File transfers
 
-On desktop, open **File tree** panes on two different hosts side by side. Drag one regular file onto a directory in the other pane, or onto blank tree space for its root. Check both host IDs and paths before choosing **Copy**. Files in the inspector can also be dragged to a tree pane. The destination receives only the file contents under the same name. Existing entries are never overwritten. Directories, symlinks, permissions and timestamps are excluded. Avoid changing the source during transfer. The gateway checks the listed size but a same-size edit can go undetected.
+On desktop, open **Files** panes on two different hosts side by side. Drag one regular file onto a directory in the other pane, or onto blank tree space for its root. Check both host IDs and paths before choosing **Copy**. Files in the inspector can also be dragged to a tree pane. The destination receives only the file contents under the same name. Existing entries are never overwritten. Directories, symlinks, permissions and timestamps are excluded. Avoid changing the source during transfer. The gateway checks the listed size but a same-size edit can go undetected.
 
 In a desktop pane’s **…** menu, choose **Upload to working directory** to select local files. **Download from working directory** asks for a single filename in that directory. The host supplies the directory from the foreground process or its child shell. If neither is available, the shortcut stops. Use **Files** on a phone or to specify a path.
 
