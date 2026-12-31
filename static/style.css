@@ -491,6 +491,28 @@ nav b {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.sessionHeading {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.sessionNumber:empty {
+  display: none;
+}
+.sessionNumber {
+  flex: none;
+  color: var(--sub);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.paneRow small:empty {
+  display: none;
+}
+.paneRow .sessionHeading:has(+ small:empty),
+.paneRow small:empty + .activity {
+  grid-row: 1 / 3;
+}
 .paneRow b {
   font-size: 13px;
   font-weight: 550;
@@ -521,37 +543,19 @@ nav b {
   width: 24px;
   height: 24px;
 }
-.programIcon {
+.programIcon:empty {
   display: none;
 }
-.programIcon[data-program] {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  color: var(--accent);
+.programIcon.hostBadge {
+  width: 19px;
+  height: 19px;
+  border-radius: 5px;
   margin-right: 5px;
 }
-.programIcon[data-program="vim"] {
-  color: var(--green);
-}
-.programIcon svg {
-  width: 17px;
-  height: 17px;
+.hostBadge[data-program] svg {
+  width: 85%;
+  height: 85%;
   stroke-width: 2.2;
-}
-.paneRow .tile:has(+ [data-program]) {
-  display: none;
-}
-.paneRow .programIcon[data-program] {
-  grid-row: 1/3;
-  margin: 0;
-  aspect-ratio: 1;
-  border-radius: 7px;
-  background: color-mix(in srgb, currentColor 16%, transparent);
-}
-.paneRow .programIcon svg {
-  width: 20px;
-  height: 20px;
 }
 .workspaceSession > button:first-child:has(> [data-program]) {
   position: relative;
@@ -611,7 +615,7 @@ nav .paneGlyph.hostBadge {
 .activity.idle {
   color: var(--sub);
 }
-.paneRow b:has(~ .activity[hidden]) {
+.sessionHeading:has(~ .activity[hidden]) {
   grid-column: 2 / -1;
 }
 .blocked {

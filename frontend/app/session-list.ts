@@ -1,4 +1,4 @@
-import { isAgent, samePane, validTarget } from "../workspace/target.ts";
+import { isAgent, isHostTerminal, samePane, validTarget, type Target } from "../workspace/target.ts";
 import { agents } from "./agents.ts";
 import { login } from "./auth.ts";
 import { $, element, icon, storedJSON } from "./dom.ts";
@@ -18,8 +18,16 @@ import { paneStart } from "./pane-start.ts";
 import { createSession, sessionMenu, updateNewSession } from "./sessions.ts";
 import { tabForTarget, workspaceOf } from "./tabs.ts";
 import { ade } from "./tasks.ts";
-import { terminalHint } from "./terminal-identity.ts";
+import { defaultTerminalName, terminalHint } from "./terminal-identity.ts";
 import { active, contextActions, currentTarget, openPane, panels, small, visitPane } from "./workspace.ts";
+
+export function sessionHeading(button: HTMLElement) {
+  const heading = element("span", "", button);
+  heading.className = "sessionHeading";
+  const number = element("span", "", heading);
+  number.className = "sessionNumber";
+  return { number, title: element("b", "", heading) };
+}
 
 function createSessionRow(box, host, session, block) {
   const row = element("div", "", box);
@@ -36,8 +44,7 @@ function createSessionRow(box, host, session, block) {
   row.classList.toggle("active", samePane(target, currentTarget()));
   btn.dataset.session = session.session_id;
   element("i", "", btn).className = "tile";
-  element("i", "", btn).className = "programIcon";
-  element("b", "", btn);
+  sessionHeading(btn);
   element("small", "", btn);
   element("span", "", btn).className = "activity";
   const menu = element("button", "", row);
@@ -52,6 +59,15 @@ function createSessionRow(box, host, session, block) {
   return row;
 }
 
+// Derive positions from the full host list, including filtered rows. Keep the
+// snapshot tied to its section so removing a host discards its numbers too.
+const positions = new WeakMap<HTMLElement, Map<string, string>>();
+
+export function sessionNumber(target: Target) {
+  const section = hostSection(target.host);
+  return section ? positions.get(section)?.get(target.session_id) || "" : "";
+}
+
 // A background title can change between pointerdown and pointerup. Keep
 // the original button attached so the browser still delivers the click.
 function syncSessionRows(box, host, sessions) {
@@ -62,6 +78,8 @@ function syncSessionRows(box, host, sessions) {
   box.querySelector(":scope > p")?.remove();
   if (!sessions.length) setMessage(element("p", "", box), "暂无会话");
   const ordered = [];
+  const numbers = new Map<string, string>();
+  positions.set(box, numbers);
   for (const session of sessions) {
     const [terminal] = session.items;
     const key = JSON.stringify([session.session_id, terminal.block_id]);
@@ -70,8 +88,11 @@ function syncSessionRows(box, host, sessions) {
     ordered.push(row);
     row.applyLabel(session.label);
     const btn = row.querySelector("button");
+    const number = "#" + ordered.length;
+    numbers.set(session.session_id, number);
+    const rank = btn.querySelector(".sessionNumber");
+    if (rank.textContent !== number) rank.textContent = number;
     btn.draggable = !small.matches;
-    hostBadge(btn.querySelector(".tile"), machine(host));
     btn.dataset.detail = terminal.label || "Shell";
   }
   for (const row of existing.values()) row.remove();
@@ -193,7 +214,9 @@ function workName(t) {
 }
 export function paneLabel(t, info) {
   if (isAgent(t)) return info?.conversation || t.label;
-  return t.label;
+  if (isHostTerminal(t) && defaultTerminalName(t.label ?? info?.session))
+    return [sessionNumber(t), info?.work || tr("终端")].filter(Boolean).join(" ");
+  return t.label ?? info?.session;
 }
 export function routeName(t) {
   const info = workInfo?.(t);
@@ -201,7 +224,7 @@ export function routeName(t) {
   const label = paneLabel(t, info);
   return [
     label,
-    terminalHint(t, true) || (heading !== label && heading !== t.label && heading),
+    terminalHint(t, true) || (heading !== label && !defaultTerminalName(t.label) && heading),
     displayHost(t.host),
   ]
     .filter(Boolean)

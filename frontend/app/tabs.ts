@@ -9,18 +9,18 @@ import { $, element, icon, localKey } from "./dom.ts";
 import { fitFiles, revealTerminal } from "./files.ts";
 import { countLabel, tr } from "./i18n.ts";
 import { layoutSync } from "./layout-sync.ts";
-import { machine } from "./machines.ts";
+import { displayHost, machine } from "./machines.ts";
 import { workInfo } from "./overview.ts";
 import { paneHistory } from "./pane-history.ts";
 import { makePane } from "./pane.ts";
 import { resources } from "./resources.ts";
-import { drawRecent } from "./session-list.ts";
+import { drawRecent, sessionNumber } from "./session-list.ts";
 import { createSession, endTerminal, rememberClosedView } from "./sessions.ts";
 import { mac } from "./shortcuts.ts";
 import { tabPreview } from "./tab-preview.ts";
 import { terminalCache } from "./terminal-cache.ts";
 import { paintProgram, programIcon } from "./program-icon.ts";
-import { terminalHint } from "./terminal-identity.ts";
+import { defaultTerminalName, terminalHint } from "./terminal-identity.ts";
 import { localizeResources } from "./views.ts";
 import {
   active,
@@ -59,6 +59,13 @@ function tabTitle(tab, target) {
   const info = target && workInfo?.(target);
   return info?.conversation || info?.session || target?.label || tr("终端");
 }
+function tabCaption(tab, target) {
+  const saved = tabTitle(tab, target);
+  const info = isHostTerminal(target) && workInfo?.(target);
+  const automatic = !tab.name && isHostTerminal(target) && defaultTerminalName(saved);
+  const title = automatic ? info?.work || tr("终端") : saved;
+  return { title, automatic, glyph: programIcon(info?.program) };
+}
 export function openPaneLabels() {
   const opened = new Map();
   for (const group of workspaces) {
@@ -66,7 +73,7 @@ export function openPaneLabels() {
       const leaves = tabLeaves(tab.layout);
       const label =
         leaves.length > 1
-          ? tabTitle(tab, leaves.find((leaf) => leaf.target)?.target)
+          ? tabCaption(tab, leaves.find((leaf) => leaf.target)?.target).title
           : tab.name || "";
       for (const { target } of leaves)
         if (target) opened.set(paneKey(target), label);
@@ -474,26 +481,26 @@ function buildTab(tab) {
 export function renderTabs() {
   if (!layoutReady) return;
   let anchor: HTMLElement | null | undefined;
-  const counts = new Map<string, number>();
+  const owners = new Map<string, string[]>();
   const captions = terminalTabs.map((tab) => {
     const leaves = tabLeaves(tab.layout);
     const targets = leaves.map((item) => item.target).filter(Boolean);
     const target = targets[0];
-    const info = isHostTerminal(target) && workInfo?.(target);
-    const saved = tabTitle(tab, target);
-    const automatic = !tab.name && info?.work && /^(Terminal|终端) [1-9]\d*$/.test(saved);
-    const title = automatic ? info.work : saved;
-    counts.set(title, (counts.get(title) || 0) + 1);
-    return { tab, leaves, targets, saved, title, automatic, glyph: programIcon(info?.program) };
+    const { title, automatic, glyph } = tabCaption(tab, target);
+    if (!owners.has(title)) owners.set(title, []);
+    owners.get(title).push(target?.host);
+    return { tab, leaves, targets, title, automatic, glyph };
   });
-  captions.forEach(({ tab, leaves, targets, saved, title, automatic, glyph }, index) => {
+  captions.forEach(({ tab, leaves, targets, title, automatic, glyph }, index) => {
     if (!tab.row) buildTab(tab);
     const { row, button, close } = tab;
     const selected = tab === selectedTab;
     const hint = tab.name ? "" : isHostTerminal(targets[0]) ? terminalHint(targets[0]) :
       isAgent(targets[0]) ? workInfo?.(targets[0])?.hostHint : "";
-    const number = automatic && counts.get(title)! > 1 ? "#" + saved.split(" ")[1] : "";
-    const suffix = [number, hint].filter(Boolean).map(text => " · " + text).join("");
+    const hosts = owners.get(title);
+    const number = automatic && hosts.length > 1 ? sessionNumber(targets[0]) : "";
+    const host = automatic && hosts.some(id => id !== targets[0].host) ? displayHost(targets[0].host) : "";
+    const suffix = [number, host || hint].filter(Boolean).map(text => " · " + text).join("");
     const caption = title + suffix;
     if (selected) {
       $("#terminalPanel").classList.toggle(
@@ -517,7 +524,7 @@ export function renderTabs() {
     row.classList.toggle("selected", selected);
     button.setAttribute("aria-selected", selected);
     button.tabIndex = close.tabIndex = selected ? 0 : -1;
-    paintProgram(mark, glyph);
+    paintProgram(mark, glyph, targets[0]?.host);
     setCompactLabel(name, title);
     setCompactLabel(context, suffix);
     button.setAttribute("aria-description", tabPreview.description(targets));

@@ -533,7 +533,7 @@ async def restore(pg, second, errors, created, sockets):
             await field.fill("取消本次改名")
             await field.press("Escape")
         await expect(field).to_have_count(0)
-        await expect(session_button(pg, sid, h).locator("small")).to_have_text(label)
+        await expect(session_button(pg, sid, h).locator("b")).to_have_text(label)
         assert await geometry() == before
         await menu.click(button="right")
         assert await actions.get_by_role("menuitem").all_text_contents() == choices
@@ -592,7 +592,7 @@ async def shell(pg, host, created, verify):
         assert res.request.post_data_json["label"] == label
         assert label == ("终端 1" if host == "C" else "终端 2")
         assert label and not await pg.locator(".rowRename").is_visible()
-        await expect(part(pg, "route")).to_contain_text(label)
+        await expect(part(pg, "route")).not_to_contain_text(label)
         latency = part(pg, "latency")
         await expect(latency).to_contain_text(" ms")
         print(host, "control RTT", await latency.inner_text())
@@ -611,7 +611,7 @@ async def shell(pg, host, created, verify):
         await expect(row.locator("b")).to_have_text(
             directory.split("/")[-1], timeout=15000
         )
-        await expect(row.locator("small")).to_have_text(label)
+        await expect(row.locator("small")).to_be_empty()
         await expect(part(pg, "route")).to_contain_text(directory.split("/")[-1])
     return row
 

@@ -32,7 +32,7 @@ import { resources } from "./resources.ts";
 import { highlight, list, paneLabel, rememberPane, routeName } from "./session-list.ts";
 import { changeSession, createHere, endTerminal } from "./sessions.ts";
 import { layoutReady, renderTabs, saveLayout, terminalTabs } from "./tabs.ts";
-import { terminalHint } from "./terminal-identity.ts";
+import { defaultTerminalName, terminalHint } from "./terminal-identity.ts";
 import { taskReferences } from "./task-references.ts";
 import { ade } from "./tasks.ts";
 import { terminalCache } from "./terminal-cache.ts";
@@ -297,7 +297,7 @@ export function makePane(root) {
       }
       if (current) {
         hostBadge(root.querySelector(".paneGlyph"), machine(current.host));
-        const detail = isTerminal(current) && (info?.work || info?.conversation);
+        const detail = isTerminal(current) && !defaultTerminalName(current.label) && (info?.work || info?.conversation);
         const context = hint || (detail && detail !== name ? detail : "");
         // In a split, keep the actual name ahead of a shared directory.
         // A single tab that already shows the name can omit it in CSS.

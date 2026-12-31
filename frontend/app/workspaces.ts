@@ -17,10 +17,10 @@ import { tr } from "./i18n.ts";
 import { bindLayoutPresets } from "./layout-presets.ts";
 import { deniedHosts, displayHost, machine } from "./machines.ts";
 import { terminalActivity, workInfo } from "./overview.ts";
-import { routeName } from "./session-list.ts";
+import { routeName, sessionHeading, sessionNumber } from "./session-list.ts";
 import { filterSessions, sessionActions } from "./sessions.ts";
 import { paintProgram, programIcon } from "./program-icon.ts";
-import { terminalHint, terminalHost } from "./terminal-identity.ts";
+import { defaultTerminalName, terminalHint, terminalHost } from "./terminal-identity.ts";
 import {
   appendWorkspaceTab,
   currentWorkspace,
@@ -246,8 +246,8 @@ function workspaceRow(target) {
   const open = element("button", "", row);
   open.draggable = !small.matches;
   element("i", "", open).className = "programIcon";
-  const title = element("b", "", open),
-    detail = element("small", "", open);
+  const { number, title } = sessionHeading(open);
+  const detail = element("small", "", open);
   open.ondragstart = (e) => {
     movingSession = target;
     e.dataTransfer.effectAllowed = "move";
@@ -269,7 +269,7 @@ function workspaceRow(target) {
   contextActions(row, () => sessionActions(row, more, { target }), more);
   const status = element("span", "", open);
   status.className = "phoneState";
-  return { row, open, title, detail, target, more, status };
+  return { row, open, number, title, detail, target, more, status };
 }
 
 // Use one membership snapshot for the sidebar and Git badges. An inspector
@@ -408,24 +408,29 @@ export function renderWorkspaces({ primeGit = true } = {}) {
     row.classList.toggle("active", samePane(t, currentTarget()));
     row.classList.toggle("opened", opened.has(key));
     const info = workInfo?.(t);
-    paintProgram(open.querySelector(".programIcon"), programIcon(isHostTerminal(t) && info?.program || ""));
+    const terminal = isHostTerminal(t);
+    paintProgram(open.querySelector(".programIcon"), terminal ? programIcon(info?.program) : "", t.host);
     row.dataset.state = info?.state || "";
     if (small.matches) item.status.textContent = info?.progressLabel || "";
-    const name = info?.conversation || t.label;
+    const automatic = terminal && defaultTerminalName(t.label);
+    const name = automatic ? info?.work || tr("终端") : info?.conversation || t.label;
     const tab = opened.get(key);
     const hint = terminalHint(t, true);
     const description = [
       terminalHost(t, displayHost(t.host)),
       hint,
-      tab !== name && tab,
-      name !== t.label ? t.label : !hint && !tab && info?.work !== "~" && info?.work,
+      tab !== name && tab !== t.label && tab,
+      !automatic && name !== t.label && t.label,
+      name === t.label && !hint && !tab && info?.work !== "~" && info?.work !== name && info?.work,
       t.view?.path,
     ]
       .filter(Boolean)
       .join(" · ");
+    const number = terminal ? sessionNumber(t) : "";
+    if (item.number.textContent !== number) item.number.textContent = number;
     setCompactLabel(title, name);
     setCompactLabel(detail, description);
-    const caption = [name, description, small.matches && item.status.textContent].filter(Boolean).join(" ");
+    const caption = [number, name, description, small.matches && item.status.textContent].filter(Boolean).join(" ");
     if (open.ariaLabel !== caption) open.ariaLabel = caption;
     open.title = [routeName(t), tab && tr("标签页") + " · " + tab, info?.status]
       .filter(Boolean)

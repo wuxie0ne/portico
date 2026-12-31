@@ -89,6 +89,9 @@ async def long_titles(pg, root):
     for sid in ids:
         await select_session(pg, sid, host="B")
 
+    manual = session_button(pg, ids[0], "B")
+    await expect(manual.locator("b")).to_have_text("dev")
+    await expect(manual.locator("small")).to_have_text("local · cat")
     strip = pg.locator("#terminalTabs")
     current = strip.locator(".selected")
     button = current.get_by_role("tab")
@@ -153,7 +156,7 @@ async def foreground(pg, root):
     project = root / "demo"
     project.mkdir()
     # Stand-ins exercise real foreground process changes without a model account.
-    for program in ("codex", "vi"):
+    for program in ("codex", "vi", "pi"):
         shutil.copy("/bin/cat", project / program)
     socket = root / "left" / "host.sock"
     sid = await launch_terminal(socket, "Terminal 7", "sh", cwd=project)
@@ -163,7 +166,11 @@ async def foreground(pg, root):
     tab = pg.locator("#terminalTabs .selected [role=tab]")
     row = session_button(pg, sid, "B")
     await expect(tab.locator("bdi")).to_have_text("demo")
-    for program, glyph in (("codex", "codex"), ("vi", "vim")):
+    await expect(row.locator("b")).to_have_text("demo")
+    await expect(row).not_to_contain_text("Terminal 7")
+    await expect(row.locator("small")).to_be_empty()
+    await expect(part(pg, "route")).not_to_contain_text("Terminal 7")
+    for program, glyph in (("codex", "codex"), ("vi", "vim"), ("pi", "pi")):
         await pg.keyboard.type("./" + program)
         await pg.keyboard.press("Enter")
         await expect(tab).to_contain_text(program, timeout=15000)
@@ -171,7 +178,7 @@ async def foreground(pg, root):
             await expect(button.locator(f'[data-program="{glyph}"]')).to_be_visible()
         await pg.keyboard.press("Control+d")
         await expect(tab).to_have_text("demo", timeout=15000)
-        await expect(row.locator(".tile")).to_be_visible()
+        await expect(row.locator(".tile:not([data-program])")).to_be_visible()
     await tab.press("F2")
     field = pg.locator("#terminalTabs .rowRename input")
     await expect(field).to_have_value("Terminal 7")
@@ -179,13 +186,40 @@ async def foreground(pg, root):
     await select_session(pg, peer, host="B")
     await expect(tab).to_have_text("demo · #8")
     await expect(pg.locator("#terminalTabs")).to_contain_text("demo · #7")
+    other = session_button(pg, peer, "B")
+    await other.click(button="right")
+    await pg.get_by_role("menuitem", name="Move to top").click()
+    await expect(other.locator(".sessionNumber")).to_have_text("#1")
+    await expect(tab).to_have_text("demo · #1")
+    await expect(row.locator(".sessionNumber")).to_have_text("#8")
+    await pg.fill("#search", "Terminal 7")
+    await expect(other).to_be_hidden()
+    await expect(row.locator(".sessionNumber")).to_have_text("#8")
+    await pg.fill("#search", "")
+    await other.click()
     await pg.keyboard.type("./codex")
     await pg.keyboard.press("Enter")
     await expect(tab).to_have_text("demo · codex", timeout=15000)
+    # Restyle a running program without a new foreground event.
+    await pg.evaluate("""async () => {
+        const {revision} = await machineRequest();
+        await machineRequest({action:"appearance", id:"B", color:"rose", icon:"bolt", revision});
+        await syncFleet(true);
+    }""")
+    await expect(row.locator(".tile")).to_have_attribute("data-badge", "rose-bolt")
+    for button in (other, tab):
+        await expect(button.locator("[data-program]")).to_have_attribute(
+            "data-badge", "rose-codex"
+        )
+    await expect(
+        pg.locator('#hosts [data-host="C"] .tile').first
+    ).not_to_have_attribute("data-badge", re.compile("rose-.*"))
     await pg.click("#byWorkspace")
-    entry = pg.locator(".workspaceSession").filter(has_text="终端 8")
+    entry = pg.locator(".workspaceSession").filter(has_text="demo · codex")
+    await expect(entry).not_to_contain_text("终端 8")
     mark = entry.locator('[data-program="codex"]')
     await expect(mark).to_be_visible()
+    await expect(mark).to_have_attribute("data-badge", "rose-codex")
     bounds = await mark.bounding_box()
     assert (
         bounds["x"] + bounds["width"] < (await entry.locator("b").bounding_box())["x"]

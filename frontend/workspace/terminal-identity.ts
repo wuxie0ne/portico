@@ -15,6 +15,20 @@ function group<T>(items: T[], field: (item: T) => string) {
   return groups;
 }
 
+// Expand only ambiguous folder names, independently of the foreground app.
+export function terminalFolders(items: Terminal[]) {
+  const folders = new Map<string, string>();
+  for (const entries of group(items, t => t.host).values()) {
+    for (const peers of group(entries, t => t.cwd.split("/").filter(Boolean).at(-1) || t.cwd).values()) {
+      const paths = [...new Set(peers.map(t => t.cwd))];
+      if (paths.length < 2) continue;
+      for (const item of peers)
+        folders.set(paneKey(item), pathHint(item.cwd, paths));
+    }
+  }
+  return folders;
+}
+
 function shortId(item: Terminal, peers: Terminal[]) {
   let size = 6;
   while (size < item.block_id.length && peers.some(other =>

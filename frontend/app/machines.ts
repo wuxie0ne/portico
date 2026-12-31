@@ -146,8 +146,12 @@ export function setFleet(data) {
     if (root.children[index] !== box)
       root.insertBefore(box, root.children[index] || null);
     box.dataset.host = h.id;
-    if (h.available) sessionHeader(h.id);
-    else {
+    if (h.available) {
+      sessionHeader(h.id);
+      // A color change need not produce another terminal event.
+      for (const tile of box.querySelectorAll(".tile"))
+        hostBadge(tile, h, tile.dataset.program);
+    } else {
       box.replaceChildren();
       const title = element("h3", displayHost(h.id), box);
       hostBadge(element("i", "", title), h);
@@ -331,22 +335,24 @@ const hostIcons = {
   bolt: "闪电",
   chip: "芯片",
 };
-export function hostBadge(el, h) {
+export function hostBadge(el, h, program = "") {
   const color = Object.hasOwn(hostColors, h?.color)
     ? h.color
     : h?.fixed
       ? "slate"
       : "violet";
-  const glyph = Object.hasOwn(hostIcons, h?.icon)
+  const glyph = program || (Object.hasOwn(hostIcons, h?.icon)
     ? h.icon
     : !h
       ? "terminal"
       : h.fixed
         ? "host"
-        : "remote";
+        : "remote");
   const key = h ? color + "-" + glyph : "empty";
   if (el.dataset.badge === key) return;
   el.dataset.badge = key;
+  if (program) el.dataset.program = program;
+  else delete el.dataset.program;
   el.classList.toggle("hostBadge", !!h);
   el.style.setProperty("--host-color", h ? hostColors[color][0] : "");
   el.replaceChildren();

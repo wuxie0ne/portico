@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { terminalHints } from "./terminal-identity.ts";
+import { terminalFolders, terminalHints } from "./terminal-identity.ts";
 import { paneKey } from "./target.ts";
 
 const terminal = (block_id: string, cwd: string, host = "one", session = "build") =>
@@ -30,4 +30,16 @@ test("same host names, absent folders and short ID collisions remain distinguish
     { host: "Remote · one", local: "c123456" }, { host: "Remote · two", local: "" },
   ]);
   assert.equal(terminalHints(items.slice(0, 1), () => "Remote").size, 0);
+});
+
+test("only distinct directories sharing a basename on one host need parent paths", () => {
+  const items = [
+    terminal("a", "/app/src", "one", "Terminal 1"), terminal("b", "/lib/src"),
+    terminal("c", "/app/src"), terminal("d", "/lib/src", "two"),
+    terminal("e", "/tmp"), terminal("f", "/tmp"),
+  ];
+  const folders = terminalFolders(items);
+  assert.deepEqual(items.map(item => folders.get(paneKey(item))), [
+    "app/src", "lib/src", "app/src", undefined, undefined, undefined,
+  ]);
 });

@@ -66,6 +66,7 @@ export const icons = {
   newDir: "M2 5h7l2 3h10v12H2zM12 11v6m-3-3h6",
   wrap: "M3 6h18M3 11h13a3 3 0 0 1 0 6h-4m2-3-3 3 3 3M3 17h4",
   document: "M5 3h9l5 5v13H5zM14 3v6h5M8 13h8M8 17h6",
+  pi: "M3 9q1-3 4-3h14M9 6q0 10-3 13M16 6v10q0 5 5 2",
   codex: "M12 2l9 5v10l-9 5-9-5V7zM8 9l3 3-3 3m5 0h3",
   vim: "M12 2l10 10-10 10L2 12zM8 9l3 7 5-8",
   sparkles: "M10 4q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9zM19 2v6m-3-3h6",

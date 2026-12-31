@@ -18,12 +18,12 @@ import {
   setHostDenied,
   syncFleet,
 } from "./machines.ts";
-import { list, renderSessionTree } from "./session-list.ts";
+import { list, paneLabel, renderSessionTree } from "./session-list.ts";
 import { terminalSnapshot } from "./sessions.ts";
 import { renderTabs, workspaceOf } from "./tabs.ts";
 import { ade } from "./tasks.ts";
-import { paintProgram, programIcon } from "./program-icon.ts";
-import { refreshTerminalHints, terminalHint, terminalHost } from "./terminal-identity.ts";
+import { programIcon } from "./program-icon.ts";
+import { defaultTerminalName, refreshTerminalHints, terminalFolder, terminalHint, terminalHost } from "./terminal-identity.ts";
 import { refreshTerminalSize } from "./terminal-tools.ts";
 import { nextWaitingPane, triage } from "./triage.ts";
 import { resourceInfo } from "./views.ts";
@@ -93,7 +93,9 @@ export function initOverview() {
             .join(" ");
         },
         cwd,
-        work: [folder, app].filter(Boolean).join(" · "),
+        get work() {
+          return [terminalFolder(this) || folder, app].filter(Boolean).join(" · ");
+        },
       };
     }
     // Conversation identities are never passed to the terminal capture, input
@@ -163,27 +165,19 @@ export function initOverview() {
     }
     paintActivity = (host) => {
       const rows = cache.get(host);
-      const sharedTitles = new Set<string>();
-      const seen = new Set<string>();
-      for (const item of rows?.values() || []) {
-        if (item.work && seen.has(item.work)) sharedTitles.add(item.work);
-        seen.add(item.work);
-      }
       for (const el of hostSection(host)?.querySelectorAll<HTMLElement>(".paneRow") || []) {
         const item = rows?.get(el.dataset.block);
         const records = item?.records || [];
         const btn = el.querySelector<HTMLButtonElement>("button[data-session]");
-        paintProgram(btn.querySelector(".programIcon"), programIcon(item?.program));
+        hostBadge(btn.querySelector(".tile"), machine(host), programIcon(item?.program));
         const { label, detail } = btn.dataset;
         const check = ade?.checkFor(item);
         const hint = terminalHint(item, true);
-        const leadWithName = hint || sharedTitles.has(item?.work);
-        const title = leadWithName ? label : item?.work || label;
-        const subtitle = leadWithName ? hint || item.work : item?.work
-          ? (label === item.work ? item.cwd : label)
-          : detail;
-        const heading = check ? check.name : title;
-        const description = check ? check.cwd || label : subtitle;
+        const automatic = defaultTerminalName(label);
+        const work = item?.work;
+        const heading = check?.name || (automatic ? work || tr("终端") : label);
+        const description = check ? check.cwd || (automatic ? "" : label) :
+          hint || (!automatic && work && work !== heading ? work : "");
         setCompactLabel(btn.querySelector("b"), heading);
         setCompactLabel(btn.querySelector("small"), description);
         btn.dataset.cwd = item?.cwd || "";
@@ -191,7 +185,7 @@ export function initOverview() {
           hint,
           item?.cwd,
           item?.program,
-          label,
+          !automatic && label,
           detail,
           tr("打开终端"),
         ]
@@ -206,7 +200,7 @@ export function initOverview() {
           activity.className = "activity " + (states[check.state] || "unknown");
           activity.hidden = false;
           updateText(activity, status);
-          btn.title = [check.name, check.cwd, label, status].join(" · ");
+          btn.title = [check.name, check.cwd, !automatic && label, status].filter(Boolean).join(" · ");
         } else {
           activity.className = "activity " + state;
           activity.hidden = state === "unknown";
@@ -218,7 +212,10 @@ export function initOverview() {
           btn.title = tooltip;
         }
         // Flex items otherwise introduce a space in the middle of a path.
-        const name = [heading, description, !activity.hidden && activity.textContent].filter(Boolean).join(" ");
+        const name = [
+          btn.querySelector(".sessionNumber").textContent, heading, description,
+          !activity.hidden && activity.textContent,
+        ].filter(Boolean).join(" ");
         if (btn.ariaLabel !== name) btn.ariaLabel = name;
         activity.title = [
           item?.status,
@@ -467,7 +464,7 @@ export function initOverview() {
       const head = element("div", "", frag);
       head.className = "overviewDetailHead";
       const titleWrap = element("div", "", head);
-      const title = item.conversation || item.session;
+      const title = paneLabel(activityTarget(item), item);
       element("b", title, titleWrap);
       element(
         "small",
@@ -530,7 +527,7 @@ export function initOverview() {
       const button = wrap.firstElementChild;
       button.dataset.session = item.session_id;
       button.dataset.block = item.block_id;
-      const title = item.conversation || item.session;
+      const title = paneLabel(activityTarget(item), item);
       const caption = button.firstElementChild;
       if (groupBy !== "host") hostBadge(caption.firstElementChild, machine(item.host));
       updateText(caption.lastElementChild, title);
@@ -542,7 +539,7 @@ export function initOverview() {
       const details = [
         host,
         disambiguate && hint,
-        title !== item.session && item.session,
+        item.conversation && title !== item.session && item.session,
         !item.conversation && item.program,
         item.cwd,
       ].filter(Boolean);

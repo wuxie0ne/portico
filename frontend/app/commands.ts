@@ -186,19 +186,17 @@ export function initCommands() {
           };
           const info = workInfo(t);
           const programs = terminalPrograms(info);
-          const identity = terminalHint(t);
           const local = terminalHint(t, true);
-          const title = identity ? [t.label, local].filter(Boolean).join(" · ") : info?.work || t.label;
+          const title = [paneLabel(t, info), local].filter(Boolean).join(" · ");
           const tab = opened.get(paneKey(t));
           const context = [
             terminalHost(t, displayHost(host.id)),
             ade.find(t)?.title,
             workspaceOf(t).name,
             tab !== title && tab !== t.label && tab,
-            !identity && title !== t.label && t.label,
             !local && info?.cwd,
           ].filter(Boolean);
-          const detail = [...context, identity && info?.program]
+          const detail = [...context, !title.split(" · ").includes(info?.program) && info?.program]
             .filter(Boolean)
             .join("  /  ");
           const programDetail = [
@@ -229,7 +227,7 @@ export function initCommands() {
             state: info?.state,
             hint: info?.status,
             pathDetail: local && info?.cwd,
-            text: [title, detail, host.id, info?.cwd, info?.work, ...programs, btn.dataset.detail],
+            text: [title, t.label, detail, host.id, info?.cwd, info?.work, ...programs, btn.dataset.detail],
             recentIndex: isCurrent ? -1 : index,
             rank,
             run: () => openPane(t),
@@ -402,7 +400,7 @@ export function initCommands() {
         "重新打开关闭的视图",
         "previous",
         reopen && (() => reopen.restore()),
-        reopen?.target.label,
+        reopen && paneLabel(reopen.target, workInfo(reopen.target)),
       );
       // Tab belongs to the foreground program while the terminal has focus.
       if (inside && !small.matches)
@@ -484,7 +482,7 @@ export function initCommands() {
             "重新连接",
             "refresh",
             isTerminal(target) && (() => pane.target === target && pane.open(target)),
-            target.label,
+            paneLabel(target, workInfo(target)),
           );
         }
       }
