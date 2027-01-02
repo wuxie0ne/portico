@@ -240,6 +240,9 @@ async def exercise(root):
 
         for name in ("engines.js", "terminal-input.js"):
             await page.route(url + "/" + name, module)
+        await page.add_init_script(
+            "Object.defineProperty(navigator, 'platform', {value: 'MacIntel'})"
+        )
         await page.goto(url)
         await page.evaluate("""async () => {
           const {mountTerminal} = await import("/engines.js");
@@ -294,6 +297,33 @@ async def exercise(root):
 
         insert = page.keyboard.insert_text
         press = page.keyboard.press
+
+        # macOS can report Option as AltGraph along with a translated glyph.
+        await page.evaluate("""() => {
+          for (const [code, key, modifierAltGraph, shiftKey = false] of [
+            ["KeyB", "∫", false], ["KeyF", "ƒ", true], ["KeyE", "Dead", false],
+            ["Digit2", "™", true], ["Slash", "÷", false], ["KeyB", "ı", true, true],
+          ]) {
+            term.textarea.dispatchEvent(new KeyboardEvent("keydown", {
+              code, key, shiftKey, altKey: true, modifierAltGraph, bubbles: true, cancelable: true
+            }));
+          }
+        }""")
+        await check("\x1bb", "\x1bf", "\x1be", "\x1b2", "\x1b/", "\x1bB")
+
+        # Kitty reports both press and release. Both must identify the same key.
+        await page.evaluate(r"""async () => {
+          const write = data => new Promise(done => term.write(data, done));
+          await write("\x1b[>3u");
+          for (const type of ["keydown", "keyup"]) {
+            term.textarea.dispatchEvent(new KeyboardEvent(type, {
+              code: "KeyB", key: "∫", altKey: true, modifierAltGraph: true,
+              bubbles: true, cancelable: true
+            }));
+          }
+          await write("\x1b[<u");
+        }""")
+        await check("\x1b[98;3u", "\x1b[98;3:3u")
 
         async def cursor(sequence=""):
             await page.evaluate(
@@ -485,6 +515,7 @@ async def exercise(root):
         await press("Control+v")
         await press("Shift+Enter")
         await press("Control+Enter")
+        await press("Alt+b")
         await check()
         await browser.close()
         print("Terminal cursor focus, IME, repeated text and multiline keys passed")

@@ -1,3 +1,4 @@
+import { normalizeMacOption } from "../frontend/terminal/mac-option.ts";
 import { scrollMotion } from "../frontend/terminal/scroll-motion.ts";
 import { cursorMotion } from "../frontend/terminal/cursor-motion.ts";
 import { Ghostty, SearchAddon, Terminal, type Cell, type RenderFrame, type VT } from "./ghostty-web.js";
@@ -278,6 +279,10 @@ class GhosttyTerminal extends Terminal {
   }
 
   attachCustomKeyEventHandler(handle: (event: KeyboardEvent) => boolean) {
+    if (navigator.platform.startsWith("Mac") && !navigator.maxTouchPoints) {
+      this.element.addEventListener("keydown", normalizeMacOption, true);
+      this.element.addEventListener("keyup", normalizeMacOption, true);
+    }
     // Returning "handled" to Ghostty also prevents the browser default.
     // Native paste needs propagation stopped but its default left intact.
     this.element.addEventListener(

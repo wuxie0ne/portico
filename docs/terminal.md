@@ -4,6 +4,8 @@
 
 Check the host, focused pane and page input switch before typing. The same switch covers all terminals on this browser page. For a slow connection, write in the local draft first. If the connection drops, [check what reached the host](guide.md#recover-after-a-disconnection) before trying again.
 
+On macOS, either Option key acts as Alt when you type directly in the terminal. For example, Option+B sends Alt+B. Letter, digit and punctuation shortcuts use US key positions. To type an Option symbol or accented character, use the local draft or paste it.
+
 ## Compose terminal input
 
 With input enabled, click the pencil in the terminal toolbar on desktop or tap **Write a message** on a phone. Type, paste or dictate in the native text box. Enter adds a line. **Insert only** pastes the draft into the terminal. **Send with Enter** (Ctrl+Enter or Cmd+Enter) also presses Enter. In a shell, this can run commands. Esc closes the dialog and keeps the draft. A dot on the pencil means there is a draft to resume.
