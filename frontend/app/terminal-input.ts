@@ -215,47 +215,7 @@ export function bindTerminalKeys(t, copyText, paneActive) {
     },
     true,
   );
-  t.attachCustomKeyEventHandler((e) => {
-    if (
-      e.key === "Enter" &&
-      (e.shiftKey || e.ctrlKey) &&
-      !e.altKey &&
-      !e.metaKey &&
-      !e.isComposing &&
-      e.keyCode !== 229
-    ) {
-      e.preventDefault();
-      if (e.type === "keydown" && paneActive() && !t.options.disableStdin) {
-        // Paste a literal line break when supported. Otherwise encode
-        // Shift+Enter for TUIs that decode extended keyboard sequences.
-        t.input(
-          t.modes.bracketedPasteMode ? "\x1b[200~\n\x1b[201~" : "\x1b[13;2u",
-        );
-      }
-      return false;
-    }
-    // Without a selection Ctrl+C keeps its terminal meaning.
-    if (!(e.ctrlKey || e.metaKey) || e.altKey) return true;
-    const key = e.key.toLowerCase();
-    if (key === "v") {
-      // Keep native paste events for Ctrl+Shift+V and Command+V.
-      if (e.metaKey || e.shiftKey) return false;
-      if (e.isComposing || e.keyCode === 229) return true;
-      e.preventDefault();
-      if (e.type === "keydown" && paneActive() && !t.options.disableStdin)
-        t.input("\x16");
-      return false;
-    }
-    const copyOnly =
-      (key === "c" && (e.shiftKey || e.metaKey)) ||
-      (key === "insert" && e.ctrlKey);
-    if (!copyOnly && (key !== "c" || !t.hasSelection())) return true;
-    if (e.type === "keydown") {
-      e.preventDefault();
-      if (!e.repeat) copyText(t.getSelection());
-    }
-    return false;
-  });
+  t.bindKeys(() => copyText(t.getSelection()), paneActive);
 
   // Shell commands and editors can copy without a pointer gesture.
   // Only the active writable pane may write. Never answer OSC 52 queries.

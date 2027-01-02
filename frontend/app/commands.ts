@@ -63,7 +63,7 @@ export function initCommands() {
       [
         "终端",
         [
-          ["插入换行", "Shift+Enter", "Ctrl+Enter"],
+          ["换行（Kitty 协议下由程序决定）", "Shift+Enter", "Ctrl+Enter"],
           [
             "复制选区",
             ...(appleClipboard ? ["⌘C"] : ["Ctrl+Insert", "Ctrl+Shift+C"]),

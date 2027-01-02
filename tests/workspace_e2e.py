@@ -149,6 +149,11 @@ async def clipboard(pg, row):
     await pg.mouse.up()
     await pg.keyboard.up("Shift")
     assert await pg.evaluate("term.getSelection()") == "web-text"
+    for chord in ("Meta+c", "Control+c", "Control+Shift+c", "Control+Insert"):
+        await pg.evaluate('navigator.clipboard.writeText("before-copy")')
+        await pg.keyboard.press(chord)
+        await pg.wait_for_function("async () => await navigator.clipboard.readText() === 'web-text'")
+    await pg.evaluate('navigator.clipboard.writeText("before-menu")')
     await screen.click(button="right")
     await actions.get_by_text("复制", exact=True).click()
     assert await pg.evaluate("navigator.clipboard.readText()") == "web-text"

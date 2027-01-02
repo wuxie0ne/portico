@@ -224,6 +224,8 @@ async def exercise(pg, root):
     await expect(pg.locator(".terminalInput")).to_be_focused()
     await press("Control+f")
     await press("Control+v")
+    await press("Control+BracketLeft")
+    await press("Control+Alt+v")
     await press("ArrowUp")
     await pg.evaluate("term.select(0, 0, 3)")
     await press("Control+Shift+f")
@@ -232,7 +234,7 @@ async def exercise(pg, root):
     await press("Escape")
     await press("q")
     await until(pg, "term.buffer.active.type==='normal'")
-    expected = b"spma\x06\x16\x1bOAq"
+    expected = b"spma\x06\x16\x1b\x1b\x16\x1bOAq"
     assert keys.read_bytes() == expected
 
     await pg.click("#machineOpen")

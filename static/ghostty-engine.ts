@@ -1,3 +1,4 @@
+import { terminalKey } from "../frontend/terminal/keyboard.ts";
 import { normalizeMacOption } from "../frontend/terminal/mac-option.ts";
 import { scrollMotion } from "../frontend/terminal/scroll-motion.ts";
 import { cursorMotion } from "../frontend/terminal/cursor-motion.ts";
@@ -278,39 +279,37 @@ class GhosttyTerminal extends Terminal {
     super.input(data, true);
   }
 
-  attachCustomKeyEventHandler(handle: (event: KeyboardEvent) => boolean) {
-    if (navigator.platform.startsWith("Mac") && !navigator.maxTouchPoints) {
-      this.element.addEventListener("keydown", normalizeMacOption, true);
-      this.element.addEventListener("keyup", normalizeMacOption, true);
-    }
-    // Returning "handled" to Ghostty also prevents the browser default.
-    // Native paste needs propagation stopped but its default left intact.
-    this.element.addEventListener(
-      "keydown",
-      (event) => {
-        if (!handle(event) || (event.key === "Insert" && event.shiftKey)) {
-          event.stopImmediatePropagation();
-          return;
-        }
-        // Keep Tab and Return aliases for shells without the Kitty keyboard
-        // protocol. libghostty encodes Ctrl+I/M as CSI-u even in legacy mode.
-        if (
-          event.ctrlKey &&
-          !event.altKey &&
-          !event.shiftKey &&
-          !event.metaKey &&
-          !event.isComposing &&
-          event.keyCode !== 229 &&
-          /^[im]$/i.test(event.key) &&
-          !this.wasmTerm.getKittyKeyboardFlags()
-        ) {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          this.input(event.key.toLowerCase() === "i" ? "\t" : "\r");
-        }
-      },
-      true,
-    );
+  bindKeys(copy: () => void, paneActive: () => boolean) {
+    const apple = /Mac|iPad|iPhone/.test(navigator.platform);
+    const option = navigator.platform.startsWith("Mac") && !navigator.maxTouchPoints;
+    if (option) this.element.addEventListener("keyup", normalizeMacOption, true);
+    this.element.addEventListener("keydown", (event) => {
+      // Ghostty's bubbling listener also encodes canceled keydowns.
+      if (event.defaultPrevented) {
+        event.stopImmediatePropagation();
+        return;
+      }
+      if (this.inputHandler?.isComposing || event.isComposing ||
+          event.keyCode === 229 || event.key === "Process") return;
+      if (option) normalizeMacOption(event);
+      const action = terminalKey(event, this, apple);
+      if (action === "engine") return;
+      event.stopImmediatePropagation();
+      if (action === "browser") return;
+      event.preventDefault();
+      if (action === "copy") {
+        if (!event.repeat) copy();
+        return;
+      }
+      if (action === "cancel" || this.options.disableStdin || !paneActive()) return;
+      if (action === "encode") {
+        // Bypass only ghostty-web's paste shortcut. Its encoder tracks the
+        // corresponding release and honors the application's keyboard flags.
+        this.inputHandler?.encodeNativeKey(event, event.repeat ? 2 : 1, this.wasmTerm);
+      } else {
+        this.input(action.input);
+      }
+    }, true);
   }
 
   registerPathProvider(provider: {

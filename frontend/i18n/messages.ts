@@ -472,7 +472,7 @@ export const messages = Object.freeze({
   "其他页面已更改快捷键": "Shortcuts changed in another tab",
   "部分快捷键可能被浏览器或系统占用。": "Your browser or operating system may reserve some shortcuts.",
   "切换标签页": "Switch tabs",
-  "插入换行": "Insert a line break",
+  "换行（Kitty 协议下由程序决定）": "Line break (app decides in Kitty mode)",
   "粘贴文字": "Paste text",
   "粘贴图片": "Paste image",
   "标签栏获得焦点时": "When the tab bar has focus",

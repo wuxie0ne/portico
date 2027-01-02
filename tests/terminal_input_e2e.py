@@ -213,6 +213,113 @@ async def run():
         await exercise(Path(directory))
 
 
+async def terminal_shortcuts(page, check):
+    press = page.keyboard.press
+    # macOS can report Option as AltGraph along with a translated glyph.
+    await page.evaluate("""() => {
+      for (const [code, key, modifierAltGraph, shiftKey = false] of [
+        ["KeyB", "∫", false], ["KeyF", "ƒ", true], ["KeyE", "Dead", false],
+        ["Digit2", "™", true], ["Slash", "÷", false], ["KeyB", "ı", true, true],
+      ]) {
+        term.textarea.dispatchEvent(new KeyboardEvent("keydown", {
+          code, key, shiftKey, altKey: true, modifierAltGraph, bubbles: true, cancelable: true
+        }));
+      }
+    }""")
+    await check("\x1bb", "\x1bf", "\x1be", "\x1b2", "\x1b/", "\x1bB")
+
+    # Kitty reports both press and release. Both must identify the same key.
+    await page.evaluate(r"""async () => {
+      const write = data => new Promise(done => term.write(data, done));
+      await write("\x1b[>3u");
+      for (const type of ["keydown", "keyup"]) {
+        term.textarea.dispatchEvent(new KeyboardEvent(type, {
+          code: "KeyB", key: "∫", altKey: true, modifierAltGraph: true,
+          bubbles: true, cancelable: true
+        }));
+      }
+      await write("\x1b[<u");
+    }""")
+    await check("\x1b[98;3u", "\x1b[98;3:3u")
+
+    for chord in ("Meta+b", "Meta+Backspace", "Meta+Delete", "Meta+Enter"):
+        await press(chord)
+    await check()
+
+    # A shortcut already consumed by an earlier listener cannot leak to the PTY.
+    await page.evaluate("""() => {
+      for (const key of ["b", "Backspace", "Enter"]) {
+        const event = new KeyboardEvent("keydown", {
+          key, code: key === "b" ? "KeyB" : key, metaKey: true, bubbles: true, cancelable: true
+        });
+        event.preventDefault();
+        term.textarea.dispatchEvent(event);
+      }
+    }""")
+    await check()
+
+    # Native paste and browser shortcuts retain their defaults. A non-Latin
+    # input source can report the key's position without a Latin letter.
+    assert await page.evaluate("""() => {
+      const down = init => term.textarea.dispatchEvent(new KeyboardEvent(
+        "keydown", { bubbles: true, cancelable: true, ...init }
+      ));
+      return [
+        down({key: "с", code: "KeyC", metaKey: true}),
+        down({key: "м", code: "KeyV", metaKey: true}),
+        down({key: "V", code: "KeyV", ctrlKey: true, shiftKey: true}),
+        down({key: "Insert", shiftKey: true}),
+        down({key: "v", code: "KeyV", ctrlKey: true, isComposing: true}),
+        down({key: "b", code: "KeyB", metaKey: true}),
+      ];
+    }""") == [False, True, True, True, True, True]
+    assert await page.evaluate("copies.splice(0)") == [""]
+    await check()
+
+    # macOS supplies the native paste after Command+V. Check both text and
+    # a PNG with fallback text, followed by a duplicate beforeinput.
+    await page.evaluate("""async () => {
+      const {bindTerminalPaste} = await import("/terminal-input.js");
+      const received = [];
+      bindTerminalPaste(term, text => received.push(text), file => received.push(file.type));
+      for (const image of [false, true]) {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/plain", "sample");
+        if (image) clipboardData.items.add(new File(["."], "sample.png", {type: "image/png"}));
+        term.textarea.dispatchEvent(new ClipboardEvent("paste", {
+          clipboardData, bubbles: true, cancelable: true
+        }));
+        term.textarea.dispatchEvent(new InputEvent("beforeinput", {
+          inputType: "insertFromPaste", data: "sample", bubbles: true, cancelable: true
+        }));
+      }
+      if (received.join() !== "sample,image/png") throw Error("Unexpected paste delivery");
+    }""")
+    await check()
+
+    for chord in ("Control+BracketLeft", "Control+Alt+i", "Control+Alt+m", "Control+Alt+v"):
+        await press(chord)
+    await check("\x1b", "\x1b\t", "\x1b\r", "\x1b\x16")
+
+    # With enhanced keys, the application owns Enter and Ctrl+V even
+    # when bracketed paste is on. Copy and native paste remain available.
+    await page.evaluate(r'new Promise(done => term.write("\x1b[>3u\x1b[?2004h", done))')
+    await press("Control+v")
+    await press("Control+Alt+v")
+    await press("Control+BracketLeft")
+    await press("Control+Enter")
+    await press("Shift+Enter")
+    await check(
+        "\x1b[118;5u", "\x1b[118;5:3u", "\x1b[118;7u", "\x1b[118;7:3u",
+        "\x1b[91;5u", "\x1b[91;5:3u", "\x1b[13;5u", "\x1b[13;2u",
+    )
+    await press("Meta+c")
+    await press("Meta+v")
+    await check()
+    assert await page.evaluate("copies.splice(0)") == [""]
+    await page.evaluate(r'new Promise(done => term.write("\x1b[<u\x1b[?2004l", done))')
+
+
 async def exercise(root):
     async def index(route):
         await route.fulfill(
@@ -279,7 +386,7 @@ async def exercise(root):
           for (const data of ["c;?", "c;!bad", "c;AA==", "c;/w==", "p;YmFk"])
             await write(data);
         }""")
-        assert await page.evaluate("copies") == ["yank", "中文"]
+        assert await page.evaluate("copies.splice(0)") == ["yank", "中文"]
         assert await page.evaluate("keys") == []
         cdp = await page.context.new_cdp_session(page)
 
@@ -298,32 +405,7 @@ async def exercise(root):
         insert = page.keyboard.insert_text
         press = page.keyboard.press
 
-        # macOS can report Option as AltGraph along with a translated glyph.
-        await page.evaluate("""() => {
-          for (const [code, key, modifierAltGraph, shiftKey = false] of [
-            ["KeyB", "∫", false], ["KeyF", "ƒ", true], ["KeyE", "Dead", false],
-            ["Digit2", "™", true], ["Slash", "÷", false], ["KeyB", "ı", true, true],
-          ]) {
-            term.textarea.dispatchEvent(new KeyboardEvent("keydown", {
-              code, key, shiftKey, altKey: true, modifierAltGraph, bubbles: true, cancelable: true
-            }));
-          }
-        }""")
-        await check("\x1bb", "\x1bf", "\x1be", "\x1b2", "\x1b/", "\x1bB")
-
-        # Kitty reports both press and release. Both must identify the same key.
-        await page.evaluate(r"""async () => {
-          const write = data => new Promise(done => term.write(data, done));
-          await write("\x1b[>3u");
-          for (const type of ["keydown", "keyup"]) {
-            term.textarea.dispatchEvent(new KeyboardEvent(type, {
-              code: "KeyB", key: "∫", altKey: true, modifierAltGraph: true,
-              bubbles: true, cancelable: true
-            }));
-          }
-          await write("\x1b[<u");
-        }""")
-        await check("\x1b[98;3u", "\x1b[98;3:3u")
+        await terminal_shortcuts(page, check)
 
         async def cursor(sequence=""):
             await page.evaluate(

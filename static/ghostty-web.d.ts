@@ -53,7 +53,11 @@ export class Terminal {
     theme: { background: string; foreground: string; cursor?: string };
   };
   browserSurface: { observeFocus(grid: HTMLElement, onFocus: (focused: boolean) => void): void };
-  inputHandler?: { lastCompositionData: string | null };
+  inputHandler?: {
+    lastCompositionData: string | null;
+    isComposing: boolean;
+    encodeNativeKey(event: KeyboardEvent, action: 1 | 2, term: VT): void;
+  };
   renderer: {
     getMetrics(): { width: number; height: number };
     render(...args: unknown[]): unknown;
